@@ -10,7 +10,9 @@ import type {
   FieldError,
   FormValues,
   PatientRowVM,
+  PatientSuggestionVM,
   PersonRef,
+  PickVM,
   PortalFieldName,
   RecordDetailsVM,
   SiteConfig,
@@ -18,6 +20,7 @@ import type {
   StaffRef,
 } from '@clinic/shared/core'
 import { PATIENT_NUMBERS, PORTAL_NAMES } from '@clinic/shared/fixtures'
+import { eraseStates } from './admin-erase.js'
 import { portalStaffChromeOf, type PortalStaffState } from './staff.js'
 
 export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
@@ -25,6 +28,12 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
   const admin = portalStaffChromeOf(lang, 'admin')()
   const assistant = portalStaffChromeOf(lang, 'assistant')()
   const dr: StaffRef = { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' }
+  const optometrist: StaffRef = {
+    id: 3,
+    name: fa ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+    role: 'doctor',
+    title: 'optometrist',
+  }
   const sec: StaffRef = {
     id: 5,
     name: fa ? 'منشی نمونه' : 'Sample Assistant',
@@ -152,6 +161,11 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
           : '40 Second Lane, Sample Street, Tehran',
       },
       { field: 'postal', old: '', new: '1234567890' },
+      // (cr-11) The four names of CHANGEABLE_NAME_FIELDS.
+      { field: 'first_en' as PortalFieldName, old: '', new: 'Sample' },
+      { field: 'last_en' as PortalFieldName, old: 'Parrent', new: 'Parent' },
+      { field: 'em_first' as PortalFieldName, old: '', new: fa ? 'زهرا' : 'Zahra' },
+      { field: 'em_last' as PortalFieldName, old: '', new: fa ? 'نمونه' : 'Sample' },
       {
         field: 'province',
         old: config.portal.provinces[0]?.key ?? '',
@@ -215,6 +229,33 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
     differing: [],
     moves: { visits: 0, notes: 0, messages: 0, payments: 0, links: 0 },
   }
+  /** (cr-11-T92, Q16) The records the look-ups of the choose step offer. */
+  const found = (id: number, number: string, first: string, last: string): PatientSuggestionVM => ({
+    id,
+    number,
+    first,
+    last,
+    birth: '1982-04-04',
+    birthYear: 1982,
+    telEnd: '0000',
+    verified: id === mother.id,
+    possibleDuplicate: id !== mother.id,
+    archived: false,
+  })
+  const one = found(mother.id, mother.number, mother.first, mother.last)
+  const two = found(son.id, son.number, mother.first, `${mother.last}${fa ? '‌فر' : 'far'}`)
+  const nobody: PickVM<PatientSuggestionVM> = { q: '', chosen: null, results: null, more: false }
+  const choosing = (
+    pick: NonNullable<AdminMergeVM['pick']>,
+    form: Partial<AdminMergeVM['form']> = {},
+  ): AdminMergeVM => ({
+    ...mergeBase,
+    step: 'choose',
+    keep: null,
+    other: null,
+    pick,
+    form: mform(form),
+  })
   const compare: AdminMergeVM = {
     ...mergeBase,
     step: 'compare',
@@ -258,7 +299,45 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
     moves: { visits: 1, notes: 0, messages: 0, payments: 0, links: 0 },
     form: mform({ values: { keep: String(mother.id), other: String(son.id) } }),
   }
+  /** (cr-11) The English spelling differs, and the emergency contact written in two names. */
+  const compareNames: AdminMergeVM = {
+    ...compare,
+    keep: {
+      ...row(mother, true),
+      details: details(mother.first, mother.last, {
+        firstEn: 'Sample',
+        lastEn: 'Parent',
+        emFirst: fa ? 'زهرا' : 'Zahra',
+        emLast: fa ? 'نمونه' : 'Sample',
+      }),
+    },
+    other: {
+      ...row(son, false),
+      details: details(mother.first, mother.last, { firstEn: 'Sampel', lastEn: 'Parrent' }),
+    },
+    differing: ['first_en', 'last_en', 'em_name'] as PortalFieldName[],
+  }
   const auditRows: AdminAuditVM['rows'] = [
+    {
+      at: '2026-12-12T15:30:00Z',
+      actor: boss,
+      actingAdmin: null,
+      action: 'patient_erase',
+      patient: PATIENT_NUMBERS.son,
+      targetLogin: null,
+      fields: ['asked_by=phone'],
+      reason: null,
+    },
+    {
+      at: '2026-12-12T15:20:00Z',
+      actor: sec,
+      actingAdmin: null,
+      action: 'suggest_limit',
+      patient: null,
+      targetLogin: null,
+      fields: ['place=check_in'],
+      reason: null,
+    },
     {
       at: '2026-12-12T15:10:00Z',
       actor: dr,
@@ -318,6 +397,17 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
       patient: PATIENT_NUMBERS.mother,
       targetLogin: null,
       fields: ['delete'],
+      reason: null,
+    },
+    // (cr-11-sit4-functional-01, R103) the patient's information, not the record
+    {
+      at: '2026-12-12T12:38:00Z',
+      actor: sec,
+      actingAdmin: null,
+      action: 'admin_request_raise',
+      patient: PATIENT_NUMBERS.son,
+      targetLogin: null,
+      fields: ['delete', 'erase'],
       reason: null,
     },
     {
@@ -498,6 +588,22 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
         }),
     },
     {
+      id: 'own-requests-erase-refused',
+      label:
+        'cr-11-sit4-functional-01 (422): deleting the patient’s information asked with no reason',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: assistant,
+          items: items.map((x) => ({ ...x, can: { decide: false } })),
+          filter: noFilter,
+          form: form({
+            values: { kind: 'delete', erase: 'on', patient: '42', reason: '' },
+            errors: [{ field: 'reason', code: 'required' }],
+          }),
+          subject: subject42,
+        }),
+    },
+    {
       id: 'own-requests-doctor',
       label: 'cr-8-T43, BA-74: a doctor’s own requests, the general kind only',
       render: (r) =>
@@ -578,6 +684,52 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
           form: form(),
         }),
     },
+    // (cr-11-T54, DS-112, BA-105) the calendar question of a doctor's account, unanswered; the names
+    // refused, with the calendar's number of bookings not sent; an assistant is asked nothing
+    ...(
+      [
+        ['admin-new-user-calendar', 'cr-11-T54, DS-112: a doctor, the calendar not chosen (422)'],
+        ['admin-new-user-names', 'cr-11-T54, Q1: the names refused (422); no number of bookings'],
+        ['admin-new-user-assistant', 'cr-11-T54, BA-105: an assistant has no calendar question'],
+      ] as const
+    ).map(([id, label]): PortalStaffState => {
+      const names = id === 'admin-new-user-names'
+      return {
+        id,
+        label,
+        render: (r) =>
+          r.admin.newUser({
+            chrome: admin,
+            calendarsWithoutLogin: [
+              names ? dr : { ...dr, upcoming: 1 },
+              ...(names ? [] : [{ ...optometrist, upcoming: 4 }]),
+            ],
+            form: {
+              token: 'sample-form-token',
+              values: {
+                first_fa: names ? '' : 'نمونه',
+                last_fa: names ? 'Sample' : 'بینایی‌سنج',
+                first_en: 'Sample',
+                last_en: names ? '' : 'Optometrist',
+                role: id === 'admin-new-user-assistant' ? 'assistant' : 'doctor',
+                title: names ? '' : 'optometrist',
+                email: id === 'admin-new-user-assistant' ? 'sample' : 'optometrist2@example.com',
+                doctor: names ? 'new' : '',
+              },
+              errors: names
+                ? [
+                    { field: 'first_fa', code: 'required' },
+                    { field: 'last_fa', code: 'chars' },
+                    { field: 'last_en', code: 'required' },
+                  ]
+                : id === 'admin-new-user-assistant'
+                  ? [{ field: 'email', code: 'invalid' }]
+                  : [{ field: 'doctor', code: 'required' }],
+              problem: null,
+            },
+          }),
+      }
+    }),
     {
       id: 'admin-merge',
       label: 'cr-8-T40 part 2, R63: choose the two records',
@@ -616,7 +768,62 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
             values: { keep: PATIENT_NUMBERS.mother, other: PATIENT_NUMBERS.mother },
             problem: 'same',
           }),
+          pick: { keep: { ...nobody, chosen: one }, other: { ...nobody, chosen: one } },
         }),
+    },
+    {
+      id: 'admin-merge-pick',
+      label: 'cr-11-T92, DS-145: the first record chosen, the second searched; it is not offered',
+      render: (r) =>
+        r.admin.merge(
+          choosing({
+            keep: { ...nobody, chosen: one },
+            other: { ...nobody, q: mother.first, results: [two] },
+          }),
+        ),
+    },
+    {
+      id: 'admin-merge-pick-unchosen',
+      label: 'cr-11-T92, Q16: compared with a name typed and nobody chosen (422 choose, required)',
+      render: (r) =>
+        r.admin.merge(
+          choosing(
+            { keep: { ...nobody, q: mother.first, results: [one, two] }, other: nobody },
+            {
+              errors: [
+                { field: 'keep', code: 'choose' },
+                { field: 'other', code: 'required' },
+              ],
+            },
+          ),
+        ),
+    },
+    {
+      id: 'admin-merge-pick-none',
+      label: 'cr-11-T92: nobody found in the second field',
+      render: (r) =>
+        r.admin.merge(
+          choosing({
+            keep: { ...nobody, chosen: one },
+            other: { ...nobody, q: fa ? 'رضایی' : 'rezaei', results: [] },
+          }),
+        ),
+    },
+    {
+      id: 'admin-merge-pick-limited',
+      label: 'cr-11-T92, Q17: too many searches (429); what was typed stays',
+      render: (r) =>
+        r.admin.merge(
+          choosing(
+            { keep: { ...nobody, chosen: one }, other: { ...nobody, q: mother.first } },
+            { problem: 'search_limited' },
+          ),
+        ),
+    },
+    {
+      id: 'admin-merge-compare-names',
+      label: 'cr-11: two records whose English names differ',
+      render: (r) => r.admin.merge(compareNames),
     },
     {
       id: 'admin-merge-compare',
@@ -716,5 +923,6 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
           }),
         ),
     },
+    ...eraseStates(config, lang),
   ]
 }

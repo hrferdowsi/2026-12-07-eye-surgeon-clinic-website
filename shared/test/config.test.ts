@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../src/config.js'
 import { loadConfig, readBuiltConfig, writeBuiltConfig } from '../src/config-files.js'
 import { readYaml } from '../src/release.js'
-import { SAMPLE_CONFIG_PATH, writeConfig } from '../src/fixtures/index.js'
+import { configTree, SAMPLE_CONFIG_PATH, writeConfig } from '../src/fixtures/index.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'clinic-config-'))
 
@@ -40,12 +40,20 @@ describe('loadConfig', () => {
     }
   })
 
+  it('cr-11-41: a file that names a retired photograph slot is refused', () => {
+    for (const slot of ['slot_3', 'slot_4']) {
+      const tree = configTree('sample') as { photos: { slots: { value: Record<string, unknown> } } }
+      tree.photos.slots.value[slot] = 'placeholder'
+      expect(() => parseConfig(tree, 'retired')).toThrow(new RegExp(slot))
+    }
+  })
+
   it('cr-4: holds the Latin name Ferdousi, the Dushanbe practice and the photo with its consent mark on (cr-5, BA-36)', () => {
     const c = loadConfig(SAMPLE_CONFIG_PATH)
     expect(c.doctor.name.en).toBe('Dr Ahmadali Ferdousi')
     expect(c.doctor.other_spellings).toEqual(['Ahmad Ali Ferdosi'])
     expect(c.site.url).toBe('https://drferdousi.com')
-    expect(c.first_language.persian_if_listed).toBe(true)
+    expect(c.first_language).not.toHaveProperty('persian_if_listed')
     expect(c.menu.show_topics).toBe(true)
     expect(c.dushanbe.phone).toBe('+992446400102')
     expect(c.dushanbe.place?.en).toBe('Ibn Sina International Clinic')
@@ -54,6 +62,12 @@ describe('loadConfig', () => {
       consent_confirmed: true,
     })
     expect(c.office.optometrist.line.en).toContain('optometrist')
+  })
+
+  it('cr-11-T151: a site.yaml with abroad.form_on is refused, naming the key', () => {
+    const tree = configTree('sample') as { abroad: Record<string, unknown> }
+    tree.abroad.form_on = { value: true, class: 1, source: 'x' }
+    expect(() => parseConfig(tree, 'retired')).toThrow(/retired: abroad: .*"form_on"/)
   })
 
   it('cr-4 (BA-31): links.whatsapp is set exactly when abroad.ways holds whatsapp', () => {

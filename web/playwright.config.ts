@@ -4,6 +4,8 @@
 // suite runs in Persian, so a test that opens / keeps testing the Persian page; the first-language
 // tests set their own locales. (cr-4-T8) Service workers are blocked so `page.route` sees every
 // request as before; sw.spec.ts allows them.
+// (cr-11-T167) The run's temporary folders go when it ends.
+import '../tools/run-tmp.mjs'
 import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
@@ -15,5 +17,11 @@ export default defineConfig({
   fullyParallel: true,
   timeout: 120_000,
   reporter: 'list',
-  use: { browserName: 'chromium', locale: 'fa', serviceWorkers: 'block' },
+  // (cr-11, approved in c14-devsecops-screenshots) A picture of a test that fails in the pipeline.
+  use: {
+    browserName: 'chromium',
+    locale: 'fa',
+    serviceWorkers: 'block',
+    screenshot: process.env.CI ? 'only-on-failure' : 'off',
+  },
 })

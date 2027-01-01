@@ -1,50 +1,67 @@
 // (cr-4-T15; R15b, R15c; design spec "Dushanbe (cr-4)", DS-39 to DS-41) One set of parts in two
-// places: the `#dushanbe` section of the abroad page (the contact page in Arabic and Tajik) and
+// places: the `#dushanbe` section of the abroad page (the contact page in Arabic and Tajik; not in
+// Persian, cr-11-T85) and
 // the panel on the Tajik home page. The place's number is shown only inside the sentence that
 // tells the caller to ask for Dr Ferdousi by name, and the way to his own office comes first.
 // The photograph is rendered here and nowhere else, only while the patient's consent is
 // confirmed (standards 13c); otherwise no figure and no empty box.
-import { paths, type Lang, type SiteConfig } from '@clinic/shared/core'
+import { paths, type SiteConfig } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import type { Inline } from '../content/markdown.js'
 import { formatPhoneIntl, telHref } from '../format.js'
-import { dict } from '../i18n/index.js'
+import { dict, dushanbeWords, type DushanbeLang } from '../i18n/index.js'
 import { DUSHANBE } from '../images/manifest.js'
 import type { PageContext } from './context.js'
 import { Icon } from './icons.js'
 import { Picture } from './picture.js'
 import { WhatsAppChip } from './whatsapp.js'
+import { Notice } from './notice.js'
+import { serviceOn } from './service.js'
 
 /** The form the Dushanbe button leads to: the same language's abroad page, its heading. */
-export const formTarget = (lang: Lang, samePage: boolean): string =>
+const formTarget = (lang: DushanbeLang, samePage: boolean): string =>
   `${samePage ? '' : paths.abroad(lang)}#h-form`
 
-/** The filled button to the office's form (absent when the form is off, R15a), the map chip, and
- *  the WhatsApp chip when configured. */
+/** The filled button to the office's form, the map chip, and the WhatsApp chip when configured.
+ *  (cr-11-T148, MK-101) While the form is off, a line with the office number as a call link stands
+ *  above the chips in place of the button: in the section, whose own words say why to call, only
+ *  "Call the office"; in the panel, the whole sentence. */
 export function DushanbeActions({
-  config,
+  ctx,
   lang,
-  to,
+  samePage,
 }: {
-  config: SiteConfig
-  lang: Lang
-  to: string
+  ctx: Pick<PageContext, 'config' | 'switches'>
+  lang: DushanbeLang
+  samePage: boolean
 }): ReactElement {
-  const t = dict(lang).dushanbe
+  const { config } = ctx
+  const t = dushanbeWords(lang)
+  const form = serviceOn(ctx, 'abroad')
   return (
-    <div className="btn-row dush__acts">
-      {config.abroad.form_on ? (
-        <a className="btn" href={to}>
-          {t.button}
-          <Icon name="chev" />
+    <>
+      {form ? null : (
+        <p className="dush__ask">
+          {`${samePage ? dict(lang).cant.call : t.ask} `}
+          <a href={telHref(config.office.phone)}>
+            <bdi dir="ltr">{formatPhoneIntl(config.office.phone, lang)}</bdi>
+          </a>
+        </p>
+      )}
+      <div className="btn-row dush__acts">
+        {form ? (
+          <a className="btn" href={formTarget(lang, samePage)}>
+            {t.button}
+            <Icon name="chev" />
+          </a>
+        ) : null}
+        <a className="chip" href={config.dushanbe.map} rel="noopener noreferrer">
+          <Icon name="map" />
+          {t.map}
         </a>
-      ) : null}
-      <a className="chip" href={config.dushanbe.map} rel="noopener noreferrer">
-        <Icon name="map" />
-        {t.map}
-      </a>
-      <WhatsAppChip config={config} lang={lang} />
-    </div>
+        <WhatsAppChip config={config} lang={lang} />
+      </div>
+    </>
   )
 }
 
@@ -56,30 +73,27 @@ export function DushanbeCall({
   children,
 }: {
   config: SiteConfig
-  lang: Lang
+  lang: DushanbeLang
   children: ReactNode
 }): ReactElement {
-  const say = dict(lang).dushanbe.sayName
+  const say = dushanbeWords(lang).sayName
   return (
-    <p className="notice notice--key dush__call">
-      <Icon name="phone" />
-      <span>
-        {children}
-        {say === null ? null : (
-          <span className="dush__say">
-            {say}{' '}
-            <b lang="tg" dir="ltr">
-              {config.doctor.name.tg}
-            </b>
-          </span>
-        )}
-      </span>
-    </p>
+    <Notice line lang={lang} className="dush__call">
+      {children}
+      {say === null ? null : (
+        <span className="dush__say">
+          {say}{' '}
+          <b lang="tg" dir="ltr">
+            {config.doctor.name.tg}
+          </b>
+        </span>
+      )}
+    </Notice>
   )
 }
 
 /** The place's number as the call line writes it: a `tel:` link, international form, digits in
- *  a left-to-right element (Persian digits on the Persian page). With `paren`, the brackets
+ *  a left-to-right element. With `paren`, the brackets
  *  around it are kept on its line (marketing's suggestion S1, design review). */
 export function DushanbePhone({
   config,
@@ -87,7 +101,7 @@ export function DushanbePhone({
   paren = false,
 }: {
   config: SiteConfig
-  lang: Lang
+  lang: DushanbeLang
   paren?: boolean
 }): ReactElement {
   const link = (
@@ -122,29 +136,41 @@ export function splitAtPhone(c: readonly Inline[]): {
 }
 
 /** The photograph, whole; null unless the consent mark is set and the build made the image. */
-export function DushanbePhoto({ ctx }: { ctx: PageContext }): ReactElement | null {
+export function DushanbePhoto({
+  ctx,
+  lang,
+}: {
+  ctx: PageContext
+  lang: DushanbeLang
+}): ReactElement | null {
   if (!ctx.config.photos.dushanbe.consent_confirmed) return null
   const image = ctx.images.get(DUSHANBE)
   if (image === undefined) return null
   return (
     <figure className="dush__photo">
-      <Picture image={image} alt={dict(ctx.lang).dushanbe.photoAlt} />
+      <Picture image={image} alt={dushanbeWords(lang).photoAlt} />
     </figure>
   )
 }
 
 /** (DS-40) The Tajik home page's panel, first on the sheet: the photograph, the heading, the
  *  lead, the place and its address, the actions, the call line. */
-export function DushanbePanel({ ctx }: { ctx: PageContext }): ReactElement {
-  const { config, lang } = ctx
-  const t = dict(lang).dushanbe
+export function DushanbePanel({
+  ctx,
+  lang,
+}: {
+  ctx: PageContext
+  lang: DushanbeLang
+}): ReactElement {
+  const { config } = ctx
+  const t = dushanbeWords(lang)
   const place = config.dushanbe.place?.[lang] ?? null
   const [before, after] = place === null ? [null, null] : t.callLine(place)
   return (
     <section className="sec" aria-labelledby="h-dushanbe">
       <div className="wrap">
         <div className="dush dush--panel">
-          <DushanbePhoto ctx={ctx} />
+          <DushanbePhoto ctx={ctx} lang={lang} />
           <div className="stack">
             <h2 id="h-dushanbe">{t.heading}</h2>
             <p className="lead">{t.lead}</p>
@@ -162,7 +188,7 @@ export function DushanbePanel({ ctx }: { ctx: PageContext }): ReactElement {
                 </span>
               </li>
             </ul>
-            <DushanbeActions config={config} lang={lang} to={formTarget(lang, false)} />
+            <DushanbeActions ctx={ctx} lang={lang} samePage={false} />
             {before === null ? null : (
               <DushanbeCall config={config} lang={lang}>
                 {before.replace(/\($/, '')}

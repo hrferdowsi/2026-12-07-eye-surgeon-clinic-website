@@ -12,10 +12,11 @@ import {
   type FormValues,
   type Lang,
 } from '@clinic/shared/core'
-import { bookingByReference, type BookingRecord } from '../db/index.js'
-import { bookingOfPair, canCancel, cancelByPatient, ticketOf } from '../diary/index.js'
+import { bookingByReference, bookingMustChange, type BookingRecord } from '../db/index.js'
+import { bookingOfPair, canCancel, cancelByPatient, detailsOf, ticketOf } from '../diary/index.js'
 import { limitWindows, takeCheckPlace } from '../limits.js'
 import { tell } from './notify.js'
+import { phoneOpens, renewPrefs } from './preferences.js'
 import { html, seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
 
@@ -24,14 +25,29 @@ function formStep(
   values: FormValues,
   errors: FieldError[],
   problem: 'not_found' | 'limited' | null,
+  ctx: Ctx,
 ): CheckVM {
-  return { step: 'form', form: { token: '', values, errors, problem } }
+  return {
+    step: 'form',
+    form: { token: '', values, errors, problem },
+    phoneCountry: phoneOpens(ctx),
+  }
 }
 
-function shown(step: 'result' | 'confirm' | 'cancelled', b: BookingRecord, can: boolean): CheckVM {
+/** Every step after the pair matched shows the details, the email masked (R27, BA-101). */
+async function shown(
+  ctx: Ctx,
+  step: 'result' | 'confirm' | 'cancelled',
+  b: BookingRecord,
+  can: boolean,
+): Promise<CheckVM> {
   return {
     step,
-    ticket: ticketOf(b),
+    ticket: {
+      ...ticketOf(ctx.config, b),
+      details: detailsOf(b, true),
+      mustChange: await bookingMustChange(ctx.db, b.id),
+    },
     canCancel: can,
     // The hidden fields of the cancel form: the pair, as stored.
     form: { token: '', values: { ref: b.reference, tel: b.phone }, errors: [], problem: null },
@@ -48,13 +64,13 @@ type Looked = { vm: CheckVM; status: number } | { data: CheckData; booking: Book
  *  (a wrong try for each), a right pair gives them back. */
 async function lookUp(ctx: Ctx, body: FormBody): Promise<Looked> {
   const form = checkForm(body)
-  if (!form.ok) return { status: 422, vm: formStep(form.values, form.errors, null) }
+  if (!form.ok) return { status: 422, vm: formStep(form.values, form.errors, null, ctx) }
   const window = limitWindows(ctx.config).check
   const [client, phone] = await Promise.all([ctx.client(), ctx.phone(form.data.phone.e164)])
   const place = await takeCheckPlace(ctx.db, ctx.now, client, phone, window)
-  if (place === null) return { status: 429, vm: formStep(form.values, [], 'limited') }
+  if (place === null) return { status: 429, vm: formStep(form.values, [], 'limited', ctx) }
   const b = await bookingOfPair(ctx.db, form.data.ref, form.data.phone.e164)
-  if (b === null) return { status: 404, vm: formStep(form.values, [], 'not_found') }
+  if (b === null) return { status: 404, vm: formStep(form.values, [], 'not_found', ctx) }
   await place.release()
   return { data: form.data, booking: b }
 }
@@ -62,14 +78,14 @@ async function lookUp(ctx: Ctx, body: FormBody): Promise<Looked> {
 export function registerCheck(routes: RouteTable): void {
   for (const lang of ALL_LANGS) {
     routes.get(paths.check(lang), ({ ctx }) =>
-      Promise.resolve(send(ctx, lang, 200, formStep({}, [], null))),
+      Promise.resolve(renewPrefs(ctx, send(ctx, lang, 200, formStep({}, [], null, ctx)))),
     )
 
     routes.post(paths.check(lang), async ({ ctx, body }) => {
       const found = await lookUp(ctx, body)
       if ('vm' in found) return send(ctx, lang, found.status, found.vm)
       const can = canCancel(ctx.config, ctx.now, found.booking)
-      return send(ctx, lang, 200, shown('result', found.booking, can))
+      return send(ctx, lang, 200, await shown(ctx, 'result', found.booking, can))
     })
 
     routes.get(paths.checkCancel(lang), () => Promise.resolve(seeOther(paths.check(lang))))
@@ -77,14 +93,16 @@ export function registerCheck(routes: RouteTable): void {
       const found = await lookUp(ctx, body)
       if ('vm' in found) return send(ctx, lang, found.status, found.vm)
       const b = found.booking
-      if (b.status === 'cancelled') return send(ctx, lang, 200, shown('cancelled', b, false))
-      if (!canCancel(ctx.config, ctx.now, b)) return send(ctx, lang, 409, shown('result', b, false))
-      if (!found.data.confirm) return send(ctx, lang, 200, shown('confirm', b, true))
+      if (b.status === 'cancelled')
+        return send(ctx, lang, 200, await shown(ctx, 'cancelled', b, false))
+      if (!canCancel(ctx.config, ctx.now, b))
+        return send(ctx, lang, 409, await shown(ctx, 'result', b, false))
+      if (!found.data.confirm) return send(ctx, lang, 200, await shown(ctx, 'confirm', b, true))
 
       const outcome = await cancelByPatient(ctx.db, ctx.config, ctx.now, b)
-      if (outcome === 'too_late') return send(ctx, lang, 409, shown('result', b, false))
+      if (outcome === 'too_late') return send(ctx, lang, 409, await shown(ctx, 'result', b, false))
       if (outcome === 'cancelled') {
-        const t = ticketOf(b)
+        const t = ticketOf(ctx.config, b)
         tell(ctx.log, () => {
           ctx.notify.bookingCancelled({
             bookingId: b.id,
@@ -95,7 +113,7 @@ export function registerCheck(routes: RouteTable): void {
         })
       }
       const after = (await bookingByReference(ctx.db, b.reference)) ?? b
-      return send(ctx, lang, 200, shown('cancelled', after, false))
+      return send(ctx, lang, 200, await shown(ctx, 'cancelled', after, false))
     })
   }
 }

@@ -1,0 +1,40 @@
+/* (cr-11-T56) Booking on the patient page (patient.*.html#book, #book-time): what slots.css needs beside the
+   portal's own spacing. */
+.portal-main .who {
+  margin-block-start: 0;
+}
+.portal-main .week-head {
+  margin-block: 0 16px;
+}
+.portal-main .week-block + .week-block {
+  margin-block-start: 0;
+}
+.portal-main .days fieldset {
+  margin: 0;
+  min-width: 0;
+}
+/* The page's own heading is smaller than the public one's, so the week's stays under it. */
+.portal-main .week-head h2 {
+  font-size: var(--t-h3);
+}
+/* The mockup's days take the width of the page; one narrow column would break each day's name. */
+.portal-main form[data-weeks] {
+  max-width: none;
+}
+.portal-main form[data-weeks] .btn--wide {
+  max-width: 36rem;
+}
+/* (bug cr-11-sit4-mobile-1; BA-107) A name far longer than usual, with no space in it, wraps in every
+   heading, question, button and line of these pages, the page of the booked visit included. */
+.portal-main :is(h1, h2, legend, .label, p) {
+  overflow-wrap: anywhere;
+}
+.portal-main :is(.done-head, .chosen, .pnext, .btn-row) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+/* (bug cr-11-sit4-functional-2-02, S8b) "Ask to be called" inside the message: a button, not a line's link. */
+.notice .btn {
+  display: inline-flex;
+  padding-block: 4px;
+}

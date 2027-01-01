@@ -221,26 +221,21 @@ describe('cr-8 forms', () => {
     )
   })
 
-  it('R53: 7 refused and 8 accepted for a patient; 11 and 12 for staff; mismatch; weak; P4', () => {
-    const run = (role: 'patient' | 'admin', pw: string, again = pw) =>
-      passwordForm(
-        { current: 'old', new: pw, again },
-        { role, mustChange: false, avoid: ['2000011'] },
-      )
-    expect(run('patient', '1234567').ok).toBe(false)
-    expect(run('patient', '12345678').ok).toBe(true)
-    expect(run('admin', '12345678901').ok).toBe(false)
-    expect(run('admin', '123456789012').ok).toBe(true)
-    const mismatch = run('patient', 'abcdefgh', 'abcdefgx')
+  it('R53, Q7: 7 refused and 8 accepted; mismatch; weak; P4', () => {
+    const run = (pw: string, again = pw) =>
+      passwordForm({ current: 'old', new: pw, again }, { mustChange: false, avoid: ['2000011'] })
+    expect(run('1234567').ok).toBe(false)
+    expect(run('12345678').ok).toBe(true)
+    const mismatch = run('abcdefgh', 'abcdefgx')
     expect(!mismatch.ok && mismatch.errors).toEqual([{ field: 'again', code: 'mismatch' }])
     const weak = passwordForm(
       { new: '2000011', again: '2000011' },
-      { role: 'patient', mustChange: true, avoid: ['2000011'] },
+      { mustChange: true, avoid: ['2000011'] },
     )
     expect(!weak.ok && weak.errors).toEqual([{ field: 'new', code: 'too_short' }])
     const weak2 = passwordForm(
       { new: 'Mother@Example.com', again: 'Mother@Example.com' },
-      { role: 'patient', mustChange: true, avoid: [PORTAL_EMAILS.mother] },
+      { mustChange: true, avoid: [PORTAL_EMAILS.mother] },
     )
     expect(!weak2.ok && weak2.errors).toEqual([{ field: 'new', code: 'weak' }])
     expect(Object.keys(mismatch.values)).toEqual([])

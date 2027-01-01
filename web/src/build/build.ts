@@ -2,21 +2,24 @@
 // fingerprinted assets with Brotli and gzip copies, manifest.json and the budget report.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import {
   ALL_LANGS,
   CORE_LANGS,
   paths,
+  statesOf,
   toInstant,
   writeBuiltConfig,
   type BuildManifest,
   type CoreLang,
   type Lang,
   type SiteConfig,
+  type StateCode,
+  type SwitchesVM,
 } from '@clinic/shared'
 import { createElement, type ReactElement } from 'react'
 import { now } from '../clock.js'
+import { yearsInMedicine } from './account.js'
 import type { PageContext } from '../components/context.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { coreLang, isCoreLang, keyAlternates, type Alternates } from '../i18n/langs.js'
@@ -27,9 +30,10 @@ import { HomePage } from '../pages/home.js'
 import { OfficePage } from '../pages/office.js'
 import { TestPage } from '../pages/test-page.js'
 import { renderDocument, type ShellProps } from '../shell.js'
-import { FONTS, fontFor, fontsOf } from '../styles/fonts.js'
-import { fontSource } from './font-source.js'
-import { buildStylesheet } from '../styles/stylesheet.js'
+import { fontFor, fontsOf } from '../styles/fonts.js'
+import { servedFonts } from './font-source.js'
+import { classesIn, pruneStylesheet } from '../styles/prune.js'
+import { buildStylesheet, taskStylesheet } from '../styles/stylesheet.js'
 import { ASSET_PREFIX, PublicDir, brotliSize, sha256Base64 } from './assets.js'
 import {
   BUDGETS,
@@ -46,11 +50,10 @@ import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
 import { assertTajikIcu, tgWordsFromIntl } from '../locale-words.js'
 import { minifyScript, readScript, seenScript, serviceWorker } from './scripts.js'
-import { glyphPath } from './glyph.js'
+import { checkDecor, type DECOR_LIMITS } from './decor-check.js'
 import { drawnText, missingGlyphs, woff2Cmap } from './font-check.js'
 import {
   ARTICLES_DESCRIPTION,
-  favicon,
   PAGE_TEXT,
   robots,
   seoFor,
@@ -59,23 +62,22 @@ import {
   type ServiceArea,
 } from './seo.js'
 
+/** (bug cr-11-sit2-accessibility-3-2) Classes no built page has, only a server's answer that forms.js
+ *  puts into one; served-styles.test.ts reads every such answer. */
+const ANSWER_ONLY: ReadonlySet<string> = new Set(['refused', 'error'])
+
 /** The committed sharing images (D9; `npm run share-images -w web` writes them). */
 export const SHARE_DIR = new URL('../../assets/', import.meta.url)
 export const shareFile = (lang: Lang) => new URL(`share-${lang}.png`, SHARE_DIR)
 /** (cr-2) The language a page's manifest `counterpart` names: the other core language, and for
  *  Arabic and Tajik the English page (D18's fall-back language). */
 const COUNTERPART: Record<Lang, Lang> = { fa: 'en', en: 'fa', ar: 'en', tg: 'en' }
-/** The letter icon as files for the browsers and apps that ask for them at the root (seo-8;
- *  standing decision 7): copies of design/icons/, served when the tab icon is the letter. */
-export const ROOT_ICONS = ['favicon.ico', 'apple-touch-icon.png'] as const
-
-/** The tab icon's letter (design-spec standing decision 7). */
-const ICON_LETTER = 'ف'
-function iconGlyph(): ReturnType<typeof glyphPath> {
-  const require = createRequire(import.meta.url)
-  const ttf = require.resolve('vazirmatn/fonts/ttf/Vazirmatn-ExtraBold.ttf')
-  return glyphPath(readFileSync(ttf), ICON_LETTER)
-}
+/** (cr-11-T97; standing decision 7) The site's icons, in the order every page links them: the
+ *  leaves mark, or with `identity.mark` off the letter «ف». Copies of design/icons/ and
+ *  design/icons/mark-off/, served at the same three addresses. */
+export const ROOT_ICONS = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png'] as const
+export const iconFile = (mark: boolean, name: (typeof ROOT_ICONS)[number]): URL =>
+  new URL(`icons/${mark ? 'mark' : 'letter'}/${name}`, SHARE_DIR)
 
 export interface BuildOptions {
   productRoot: string
@@ -92,6 +94,11 @@ export interface BuildOptions {
   swKill?: boolean
   /** Replaces the build id written into sw.js (tests); by default a hash of what was built. */
   buildId?: string
+  /** (cr-11-T148) false: leave out the pages of the other states (`_state`), for a test that reads
+   *  none of them; they are most of a build's time. */
+  states?: boolean
+  /** (cr-11-T125) Replaces the limits on the drawings (tests). */
+  decor?: typeof DECOR_LIMITS
 }
 
 export interface BuildResult {
@@ -99,12 +106,27 @@ export interface BuildResult {
   weights: PageWeight[]
   /** Brotli size of the shell page (the test page) per language (Persian and English). */
   shell: Record<CoreLang, number>
-  css: { public: string; staff: string; portal: string }
+  /** `public`: the pages the server renders; `reading` and `form`: the built pages without and with
+   *  a patient form (cr-11). */
+  css: { public: string; reading: string; form: string; staff: string; portal: string }
   report: string
 }
 
 const LANGS: readonly Lang[] = ALL_LANGS
 const PUBLIC = 'public'
+
+/** The id written into sw.js: a hash of what was built. The assets are listed by name: pictures are
+ *  written as each is ready, so their order is not the same in two builds of one tree. */
+export const buildIdOf = (
+  assets: Readonly<Record<string, string>>,
+  pages: readonly Pick<Page, 'path' | 'html'>[],
+): string => {
+  const named = Object.entries(assets).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return createHash('sha256')
+    .update(JSON.stringify([named, pages.map((p) => [p.path, p.html])]))
+    .digest('hex')
+    .slice(0, 12)
+}
 
 interface Page {
   path: string
@@ -121,6 +143,7 @@ interface Page {
 }
 
 export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
+  const started = performance.now()
   const { productRoot, outDir } = opts
   // (cr-7-T14) The Tajik words in web-render.json come from this Node's ICU: refuse one without.
   assertTajikIcu()
@@ -128,24 +151,41 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   rmSync(join(outDir, PUBLIC), { recursive: true, force: true })
   const out = new PublicDir(join(outDir, PUBLIC))
 
-  for (const font of FONTS) out.emit(font.name, readFileSync(fontSource(font)))
+  const fontFiles = await servedFonts()
+  for (const [file, bytes] of fontFiles) out.emit(file, bytes)
+  // What a page in each language fetches: every file it may draw with (BA-8, DS-8).
+  const fontBytes = Object.fromEntries(
+    LANGS.map((l) => [l, fontsOf(l).reduce((n, f) => n + (fontFiles.get(f.name)?.length ?? 0), 0)]),
+  ) as Record<Lang, number>
 
-  const css = {
-    public: buildStylesheet('public', (n) => out.served(n)),
+  // Every page is built with the whole public stylesheet; each group then keeps what it can use.
+  const whole = buildStylesheet('public', (n) => out.served(n))
+  const served = {
+    public: taskStylesheet(whole),
     staff: buildStylesheet('staff', (n) => out.served(n)),
     portal: buildStylesheet('portal', (n) => out.served(n)),
+    switches: buildStylesheet('switches', (n) => out.served(n)),
+    hours: buildStylesheet('hours', (n) => out.served(n)),
+    book: buildStylesheet('book', (n) => out.served(n)),
+    erase: buildStylesheet('erase', (n) => out.served(n)),
+    record: buildStylesheet('record', (n) => out.served(n)),
   }
-  // (D28) The root's font preload is added by its script, only when the visitor stays on Persian.
-  const rootFont = out.served(fontFor('fa').name)
-  const seen = seenScript(config.first_language.persian_if_listed, rootFont)
+  const seen = seenScript()
   const siteJs = out.emit('site.js', minifyScript(readScript('site.js')))
   const siteJsSize = brotliSize(minifyScript(readScript('site.js')))
   const formsJs = out.emit('forms.js', minifyScript(readScript('forms.js')))
-  const formsJsSize = brotliSize(minifyScript(readScript('forms.js')))
+  // (cr-11-T16, T17) what the name and phone fields do: the public forms and sign-up
+  const fieldsJs = out.emit('fields.js', minifyScript(readScript('fields.js')))
+  const formsJsSize =
+    brotliSize(minifyScript(readScript('forms.js'))) +
+    brotliSize(minifyScript(readScript('fields.js')))
   // (cr-8-T6, T7) The portal's scripts: served for the pages the server renders; never on a
   // built public page.
   out.emit('session.js', minifyScript(readScript('session.js')))
   out.emit('account.js', minifyScript(readScript('account.js')))
+  // (cr-11-T88) only on a page with a look-up
+  out.emit('combo.js', minifyScript(readScript('combo.js')))
+  out.emit('sees.js', minifyScript(readScript('sees.js')))
   const seenSize = brotliSize(seen)
 
   const images = await processImages((opts.images ?? imageEntries)(config), productRoot, out.emit)
@@ -155,7 +195,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const summary = (lang: Lang) => areaSummaries(content[lang], config)
   writeRenderData(outDir, {
     version: 1,
-    css,
+    css: served,
     areas: { fa: summary('fa'), en: summary('en'), ar: summary('ar'), tg: summary('tg') },
     images: Object.fromEntries([...images].filter(([name]) => name.startsWith('licence'))),
     // (cr-7-T14, standards 13f) Tajik words from Node's ICU, for the Worker, whose Intl has none.
@@ -169,37 +209,40 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     const file = shareFile(lang)
     share[lang] = existsSync(file) ? out.emit(`share-${lang}.png`, readFileSync(file)) : null
   }
-  out.write(
-    '/favicon.svg',
-    favicon(config.identity.tab_icon, config.identity.tab_icon === 'letter' ? iconGlyph() : null),
-  )
-  // The plain-square fallback has no raster copy: with it, only the SVG is served and linked.
-  const rootIcons = config.identity.tab_icon === 'letter'
-  if (rootIcons)
-    for (const name of ROOT_ICONS) out.write(`/${name}`, readFileSync(new URL(name, SHARE_DIR)))
+  for (const name of ROOT_ICONS)
+    out.write(`/${name}`, readFileSync(iconFile(config.identity.mark, name)))
 
   const pages: Page[] = []
   const shell = {} as Record<CoreLang, number>
-  for (const lang of LANGS) {
+  const testPages = new Map<CoreLang, string>()
+  const statePages: (Page & { code: StateCode })[] = []
+  const codes = (lang: Lang) => (opts.states === false ? [] : statesOf(lang))
+  // (cr-11-T122, Q20) Each language's pages once with everything on, then once for every state of
+  // its own public rows. Neither another language nor the portal changes them.
+  for (const [lang, code] of LANGS.flatMap((l) =>
+    [null, ...codes(l)].map((c) => [l, c] as const),
+  )) {
+    const add = (page: Page) => {
+      if (code === null) pages.push(page)
+      else statePages.push({ ...page, code })
+    }
     const ctx: PageContext = {
       config,
       lang,
       areas: summary(lang),
       articles: content[lang].articles,
       images,
+      switches: switchesOf(lang, code),
     }
     const t = dict(lang)
     const name = config.doctor.name[lang]
     const font = fontFor(lang)
     const base: Omit<ShellProps, 'children' | 'title'> = {
       lang,
-      rootIcons,
-      css: css.public,
+      css: whole,
       font: out.served(font.name),
       siteScript: siteJs,
     }
-    // The first load's font bytes: every file the page's language may draw with (BA-8, DS-8).
-    const fontBytes = fontsOf(lang).reduce((n, f) => n + readFileSync(fontSource(f)).length, 0)
     const homes = keyAlternates(paths.home)
     const text = PAGE_TEXT[lang]
     const describe = (sentence: string) =>
@@ -230,7 +273,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         .filter((f) => f.format === 'avif')
         .sort((a, b) => b.width - a.width)[0]?.bytes ?? 0
     const homeTitle = t.title(name, config.doctor.role[lang])
-    pages.push({
+    add({
       path: paths.home(lang),
       lang,
       type: 'home',
@@ -246,15 +289,12 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
           { page: { type: 'WebPage', name: homeTitle } },
         ),
         seen,
-        // (cr-4-performance-p1-1, D28) no static font preload on `/`: the scanner would fetch it
-        // before a redirect; the seen script adds it for a visitor who stays.
-        preloadFont: paths.home(lang) !== '/',
         ...(hero === undefined ? {} : { hero }),
         bodyClass: 'has-bar',
         children: el(HomePage, { ctx }),
       }),
       scripts: siteJsSize + seenSize,
-      extra: fontBytes + heroBytes + theatreBytes,
+      extra: fontBytes[lang] + heroBytes + theatreBytes,
     })
 
     for (const [type, page, path] of [
@@ -264,7 +304,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       const alternates = keyAlternates(path)
       const title =
         type === 'about' ? text.about(name, config.doctor.role[lang]) : text.office(name)
-      pages.push({
+      add({
         path: path(lang),
         lang,
         type,
@@ -275,7 +315,9 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
           seo: seo(
             path(lang),
             alternates,
-            type === 'about' ? text.aboutDescription(name) : text.officeDescription(name),
+            type === 'about'
+              ? text.aboutDescription(name, yearsInMedicine(config, lang))
+              : text.officeDescription(name),
             true,
             { page: { type: 'WebPage', name: title } },
           ),
@@ -288,19 +330,19 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     }
 
     // The shell's test page: Persian and English only.
-    if (isCoreLang(lang)) {
+    if (code === null && isCoreLang(lang)) {
       const testHtml = renderDocument({
         ...base,
         title: coreDict(lang).testPage.heading,
         children: el(TestPage, { lang }),
       })
-      shell[lang] = brotliSize(testHtml)
+      testPages.set(lang, testHtml)
       if (opts.testPages === true)
         pages.push({
-          path: `${paths.home(lang)}_test/`,
+          path: paths.site(lang, '/_test/'),
           lang,
           type: 'test',
-          alternates: Object.fromEntries(CORE_LANGS.map((l) => [l, `${paths.home(l)}_test/`])),
+          alternates: Object.fromEntries(CORE_LANGS.map((l) => [l, paths.site(l, '/_test/')])),
           html: testHtml,
           scripts: siteJsSize,
           extra: null,
@@ -309,48 +351,84 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     for (const built of readingPages(
       { ...ctx, content: content[lang] },
       base,
-      formsJs,
+      { formsScript: formsJs, scripts: [fieldsJs] },
       (path, alternates, d, extra) =>
         seo(path, alternates, d ?? ARTICLES_DESCRIPTION[coreLang(lang)](name), false, extra),
     ))
-      pages.push({
+      add({
         ...built,
         scripts: siteJsSize + (built.html.includes(formsJs) ? formsJsSize : 0),
         extra: null,
       })
   }
 
+  // (cr-11, standards 13h) A reading page does without the forms' rules, a form without the home's.
+  const all: Page[] = [...pages, ...statePages]
+  const css = { ...served, reading: whole, form: whole }
+  const formPage = (page: Page) => page.html.includes(formsJs)
+  const script = (name: 'site.js' | 'forms.js' | 'fields.js') => minifyScript(readScript(name))
+  const readingScripts = [seen, script('site.js')]
+  for (const [group, own, scripts] of [
+    ['reading', all.filter((p) => !formPage(p)), readingScripts],
+    ['form', all.filter(formPage), [...readingScripts, script('forms.js'), script('fields.js')]],
+  ] as const) {
+    const used = classesIn([...own.map((p) => p.html), ...testPages.values()], scripts)
+    css[group] = pruneStylesheet(
+      whole,
+      (name) => used.has(name) || (group === 'form' && ANSWER_ONLY.has(name)),
+    )
+    for (const page of own) page.html = page.html.replace(whole, () => css[group])
+  }
+  for (const [lang, html] of testPages)
+    shell[lang] = brotliSize(html.replace(whole, () => css.reading))
+
   const weights: PageWeight[] = []
   for (const page of pages) {
-    out.write(`${page.path}index.html`, page.html)
-    const html = brotliSize(page.html)
+    const html = out.writePage(`${page.path}index.html`, page.html)
     weights.push({
       path: page.path,
+      lang: page.lang,
       type: page.type,
       html,
       scripts: page.scripts,
+      fonts: fontBytes[page.lang],
       firstLoad: page.extra === null ? null : html + page.scripts + page.extra,
     })
   }
 
-  checkFonts(pages)
+  // (cr-11-T122) The page of `path` in state `code`; of these only the homes are weighed, the pages
+  // nearest their budget.
+  const stateWeights: PageWeight[] = []
+  for (const page of statePages) {
+    out.write(`/_state/${page.code}${page.path}index.html`, page.html, false)
+    if (page.type !== 'home') continue
+    const html = brotliSize(page.html)
+    stateWeights.push({
+      path: `/_state/${page.code}${page.path}`,
+      lang: page.lang,
+      type: page.type,
+      html,
+      scripts: page.scripts,
+      fonts: fontBytes[page.lang],
+      firstLoad: page.extra === null ? null : html + page.scripts + page.extra,
+    })
+  }
+
+  checkFonts(all, fontFiles)
 
   const listed = pages.filter((p) => p.type !== 'test')
   out.write(paths.sitemap(), sitemap(config, listed))
   out.write(paths.robots(), robots(config))
   // (cr-4-T8, D25) The service worker, at the public directory's root beside robots.txt
   // (contract /sw.js): this build's id, the public pages it built, the assets prefix.
-  const buildId =
-    opts.buildId ??
-    createHash('sha256')
-      .update(JSON.stringify([out.assets, pages.map((p) => [p.path, p.html])]))
-      .digest('hex')
-      .slice(0, 12)
+  const buildId = opts.buildId ?? buildIdOf(out.assets, pages)
   out.write(
     '/sw.js',
     serviceWorker({
       buildId,
       pages: listed.map((p) => p.path),
+      // (cr-11-T118) `/` is no built page: the Worker answers it with one of the homes.
+      fresh: ['/', ...LANGS.map(paths.home)],
       assets: ASSET_PREFIX,
       kill: opts.swKill === true,
     }),
@@ -364,14 +442,19 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       LANGS.map((l) => [
         l,
         {
-          notFound: `${PUBLIC}${paths.home(l)}404.html`,
-          fault: `${PUBLIC}${paths.home(l)}500.html`,
+          notFound: `${PUBLIC}${paths.site(l, '/404.html')}`,
+          fault: `${PUBLIC}${paths.site(l, '/500.html')}`,
         },
       ]),
     ) as BuildManifest['errorPages'],
+    // (cr-11-T118, Q18) The files the Worker answers `/` with (cr-11-T104).
+    homes: Object.fromEntries(
+      LANGS.map((l) => [l, `${PUBLIC}${paths.home(l)}index.html`]),
+    ) as Record<Lang, string>,
+    states: Object.fromEntries(LANGS.map((l) => [l, codes(l)])) as Record<Lang, StateCode[]>,
     assets: out.assets,
     csp: {
-      styleHashes: [css.public, css.staff, css.portal].map((c) => sha256Base64(c)),
+      styleHashes: [...new Set(Object.values(css))].map((c) => sha256Base64(c)),
       scriptHashes: [sha256Base64(seen)],
     },
     pages: pages.map(({ path, lang, type, alternates }) => ({
@@ -382,34 +465,75 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     })),
   }
   writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
-  weights.push(...writeErrorPages(outDir, out, manifest, siteJsSize))
+  weights.push(...writeErrorPages(outDir, out, manifest, siteJsSize, fontBytes))
 
   const text = [
     report(weights),
     `  shell page     fa ${(shell.fa / 1000).toFixed(1)} kB, en ${(shell.en / 1000).toFixed(1)} kB`,
+    stateReport(all, statePages.length, (performance.now() - started) / 1000),
   ].join('\n')
   writeFileSync(join(outDir, 'budget.json'), `${JSON.stringify({ weights, shell }, null, 2)}\n`)
-  const over = checkBudgets(weights, opts.budgets ?? BUDGETS)
+  const over = [
+    ...checkBudgets([...weights, ...stateWeights], opts.budgets ?? BUDGETS),
+    ...checkDecor(pages, opts.decor),
+  ]
   if (over.length > 0) throw new BudgetError(`over budget:\n${over.join('\n')}\n${text}`)
   return { manifest, weights, shell, css, report: text }
 }
 
+/** The state of a language's public rows as its pages get it (Q20). */
+function switchesOf(lang: Lang, code: StateCode | null): SwitchesVM {
+  const state = (letter: string) => (code?.includes(letter) === true ? 'off' : 'on')
+  return { booking: state('b'), call: isCoreLang(lang) ? state('c') : null, abroad: state('a') }
+}
+
+/** (cr-11-T122) The files of every state, printed at each build. Past either limit the plan's own
+ *  way out is due (architecture 3.11): the Worker fills marked places in one page instead. */
+export const STATE_LIMITS = { pages: 750, seconds: 120 }
+export function stateReport(all: readonly { html: string }[], states: number, seconds: number) {
+  const bytes = all.reduce((n, p) => n + Buffer.byteLength(p.html), 0)
+  const past = all.length > STATE_LIMITS.pages || seconds > STATE_LIMITS.seconds
+  return (
+    `  built pages    ${String(all.length)} files, ${String(states)} of them for services switched off, ` +
+    `${(bytes / 1e6).toFixed(1)} MB of HTML, ${seconds.toFixed(1)} s` +
+    (past
+      ? `\n  OVER THE LIMIT of ${String(STATE_LIMITS.pages)} files or ${String(STATE_LIMITS.seconds)} s: tell the tech lead`
+      : '')
+  )
+}
+
 export class FontCheckError extends Error {}
 
-/** BA-12, DS-8 (standards 13b, "Fonts"): every character an Arabic or Tajik page draws is in a
- *  font file its stylesheet assigns to that language; otherwise the build fails, naming the page
- *  and the characters. Persian and English pages are as before cr-2 and are not checked here. */
-export function checkFonts(pages: readonly Pick<Page, 'path' | 'lang' | 'html'>[]): void {
+/** (cr-11-T6; architecture 3.7) What a page draws in the system font on purpose: Vazirmatn's
+ *  non-Latin file has no Latin letters or digits and only some of ASCII, so a Latin name on a
+ *  Persian page is the system's, the masked part of an email (m•••@) with it. A character outside
+ *  this must be in the page's own fonts. */
+const SYSTEM_DRAWN: Partial<Record<Lang, RegExp>> = {
+  fa: /["-'*,;<>-@\\^-`{-~0-9\p{Script=Latin}©·…•]/u,
+}
+
+/** BA-12, DS-8 (standards 13b, "Fonts"; cr-11-T6): every character a page draws is in a served font
+ *  file its stylesheet assigns to that language; otherwise the build fails, naming the page and
+ *  the characters. */
+export function checkFonts(
+  pages: readonly Pick<Page, 'path' | 'lang' | 'html'>[],
+  files: ReadonlyMap<string, Buffer>,
+): void {
   const problems: string[] = []
   const cmaps = new Map<Lang, Set<number>[]>()
   for (const page of pages) {
-    if (isCoreLang(page.lang)) continue
     let fonts = cmaps.get(page.lang)
     if (fonts === undefined) {
-      fonts = fontsOf(page.lang).map((f) => woff2Cmap(readFileSync(fontSource(f))))
+      fonts = fontsOf(page.lang).map((f) => {
+        const bytes = files.get(f.name)
+        if (bytes === undefined) throw new FontCheckError(`${f.name}: not a served font`)
+        return woff2Cmap(bytes)
+      })
       cmaps.set(page.lang, fonts)
     }
-    const missing = missingGlyphs(drawnText(page.html, page.lang), fonts)
+    const missing = missingGlyphs(drawnText(page.html, page.lang), fonts).filter(
+      (c) => SYSTEM_DRAWN[page.lang]?.test(c) !== true,
+    )
     if (missing.length > 0)
       problems.push(`${page.path}: ${missing.map((c) => `${c} (U+${hex(c)})`).join(', ')}`)
   }

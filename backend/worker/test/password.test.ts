@@ -1,7 +1,8 @@
 // Passwords on the Worker (cr-7-T2, standards 13f; cr-8-T4, standards 13g and D34): PBKDF2 over a
 // peppered HMAC for every new hash, the cr-7 HMAC form still verified, one-time passwords without
 // modulo bias, constant-time, failing closed, and an unknown login costing one PBKDF2.
-import { OTP_ALPHABET } from '@clinic/shared/core'
+import { OTP_ALPHABET, PASSWORD_MIN } from '@clinic/shared/core'
+import { testConfig } from '@clinic/shared/fixtures'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   generateOneTimePassword,
@@ -14,6 +15,8 @@ import {
   UNKNOWN_LOGIN_HASH,
   verifyPassword,
 } from '../src/password.js'
+import { checkPassword, officeWords } from '../src/auth/check-password.js'
+import { COMMON_PASSWORDS } from '../src/auth/common-passwords.js'
 
 const KEY = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i + 1)))
 const OTHER_KEY = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => 200 - i)))
@@ -216,4 +219,62 @@ describe('cr-8-T4: an unknown login costs one PBKDF2, as a known one does (timin
     expect(unknown / known).toBeGreaterThan(0.75)
     expect(unknown / known).toBeLessThan(1.33)
   }, 60_000)
+})
+
+describe('cr-11-T22: checkPassword (openapi.yaml Q7, BA-103)', () => {
+  const owner = {
+    signIn: '2000011',
+    email: 'sara.sample@example.com',
+    names: ['سارا', 'نمونه‌فر', 'Sara', 'Sample', 'Al'],
+    office: officeWords(testConfig('sample')),
+  }
+  const check = (password: string) => checkPassword(password, owner, new Set(['password']))
+
+  it('BA-103: 7 refused, 8 accepted, 128 accepted, 129 refused', () => {
+    const long = 'kx7#mQ2v'.repeat(16)
+    expect(PASSWORD_MIN).toBe(8)
+    expect(check('kite-9f')).toBe('too_short')
+    expect(check('kite-9fz')).toBeNull()
+    expect(long).toHaveLength(128)
+    expect(check(long)).toBeNull()
+    expect(check(`${long}!`)).toBe('too_long')
+  })
+
+  it('BA-103: each refusal has its own code, in the contract’s order', () => {
+    expect(check('password')).toBe('common')
+    expect(check('PassWord')).toBe('common')
+    for (const run of ['12345678', '87654321', '34567890', 'abcdefgh', 'aaaaaaaa']) {
+      expect(check(run), run).toBe('repeat')
+    }
+    for (const unseen of ['kite 9fzq', 'kite\u00a09fzq', 'کتاب\u200cخانهٔ', 'a b']) {
+      expect(check(unseen), unseen).toBe('space')
+    }
+    for (const own of ['x2000011x', 'my-sara.sample', 'SAMPLE-kite', 'kite-سارا-9', 'نمونهفر99']) {
+      expect(check(own), own).toBe('personal')
+    }
+    expect(check('Ferdousi-2030')).toBe('personal')
+    // A two-letter name refuses nothing, and a title is not the office's name.
+    expect(check('alpine-kite')).toBeNull()
+    expect(check('kite-دکتر')).toBeNull()
+  })
+
+  it('BA-103: no digit, capital or sign is asked for, and a Persian one is accepted', () => {
+    expect(check('mqzvtwkp')).toBeNull()
+    expect(check('گلدانآبی')).toBeNull()
+  })
+
+  it('the shipped list: 5 000 entries or more, 100 kB', () => {
+    expect(COMMON_PASSWORDS.size).toBeGreaterThanOrEqual(5_000)
+    expect([...COMMON_PASSWORDS].every((p) => Array.from(p).length >= PASSWORD_MIN)).toBe(true)
+    expect(new TextEncoder().encode([...COMMON_PASSWORDS].join('\n')).length).toBeLessThanOrEqual(
+      100_000,
+    )
+    expect(COMMON_PASSWORDS.has('password')).toBe(true)
+  })
+
+  it('BA-103: with the shipped list, `password` is refused as common, in any case', () => {
+    expect(checkPassword('password', owner)).toBe('common')
+    expect(checkPassword('PassWord', owner)).toBe('common')
+    expect(checkPassword('mqzvtwkp', owner)).toBeNull()
+  })
 })

@@ -85,6 +85,15 @@ export function dayLabel(instant: Instant, lang: Lang): string {
   return `${p.weekday} ${p.day} ${p.month}`
 }
 
+/** (cr-11-T120, DS-162) A day under its week's heading: "شنبه ۲۱", "Saturday 12". */
+export function dayOfWeek(instant: Instant, lang: Lang): string {
+  const p = PARTS[lang](instant)
+  return `${p.weekday} ${p.day}`
+}
+
+/** The day's own instant: its first time, or its noon when it holds none. */
+export const dayStart = (day: DayVM): Instant => day.slots[0]?.startsAt ?? instantOf(day.date)
+
 /** "۱۶:۳۰", "16:30". */
 export function timeLabel(instant: Instant, lang: Lang): string {
   const p = PARTS[lang](instant)
@@ -160,7 +169,7 @@ export function weekRange(days: readonly DayVM[], lang: Lang): string {
     : `${a.day} ${a.month} ${to} ${b.day} ${b.month}`
 }
 
-/** R22: the reference grouped 4+4 in the page's digits. */
+/** (cr-11-T7, R2a, DS-101) The reference in the page's digits, one run: a gap for the eye is CSS. */
 export function referenceLabel(ref: Reference, lang: Lang): string {
-  return digits(`${ref.slice(0, 4)} ${ref.slice(4)}`, lang)
+  return digits(ref, lang)
 }

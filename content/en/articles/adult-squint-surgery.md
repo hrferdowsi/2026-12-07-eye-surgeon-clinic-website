@@ -7,6 +7,7 @@ date: "2026-12-08"
 related:
   - /strabismus/adults/
   - /strabismus/exotropia/
+  - /strabismus/esotropia/
 ---
 
 This is general information and does not replace an examination.

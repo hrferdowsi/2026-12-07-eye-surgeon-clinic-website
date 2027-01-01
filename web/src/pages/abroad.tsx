@@ -1,7 +1,7 @@
 // The built page for patients abroad (design-spec S6, F7; R15, R15a): the text of
-// pages/abroad.md, then the form of choices when the configuration switches it on, beside a panel
+// pages/abroad.md, then the form of choices, or the office number while the form is off in the page's language, beside a panel
 // with the office in short. Phone numbers are in international form in both languages (R15).
-import { paths } from '@clinic/shared/core'
+import { paths, type CoreLang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import type { Block } from '../content/markdown.js'
 import {
@@ -9,21 +9,35 @@ import {
   DushanbeCall,
   DushanbePhone,
   DushanbePhoto,
-  formTarget,
   splitAtPhone,
 } from '../components/dushanbe.js'
+import { Closed } from '../components/closed.js'
 import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { BlockEl, InlineText, Prose, type ProseContext } from '../components/prose.js'
 import { PageHead } from '../components/reading.js'
+import { serviceOn } from '../components/service.js'
+import { WhatsAppChip } from '../components/whatsapp.js'
+import { requestPath } from '../components/whom.js'
 import { cityLine, formatPhoneIntl, hoursLine, telHref } from '../format.js'
-import { dict } from '../i18n/index.js'
+import { coreDict, dict, tellsOfDushanbe, type DushanbeLang } from '../i18n/index.js'
 import { isCoreLang, keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 import { AbroadForm } from './abroad-form.js'
 import type { ReadingContext } from './reading-context.js'
 import { FormNotices } from './request.js'
+
+function CallFromIran({ lang }: { lang: CoreLang }): ReactElement {
+  const [before, link, after] = coreDict(lang).reading.callFromIran
+  return (
+    <p>
+      {before}
+      <a href={requestPath(lang)}>{link}</a>
+      {after}
+    </p>
+  )
+}
 
 /** The phoning sentence: the section's paragraph that holds the place's number. */
 const holdsPhone = (b: Block): boolean =>
@@ -34,11 +48,13 @@ const holdsPhone = (b: Block): boolean =>
  *  phoning sentence as the call notice, the photograph. */
 function DushanbeSection({
   ctx,
+  lang,
   p,
   heading,
   blocks,
 }: {
   ctx: ReadingContext
+  lang: DushanbeLang
   p: ProseContext
   heading: Block
   blocks: readonly Block[]
@@ -53,21 +69,43 @@ function DushanbeSection({
         .map((b, i) => (
           <BlockEl key={i} b={b} p={p} />
         ))}
-      <DushanbeActions config={ctx.config} lang={ctx.lang} to={formTarget(ctx.lang, true)} />
+      <DushanbeActions ctx={ctx} lang={lang} samePage />
       {call?.t === 'p' ? (
-        <DushanbeCall config={ctx.config} lang={ctx.lang}>
+        <DushanbeCall config={ctx.config} lang={lang}>
           {parts === null ? (
             <InlineText c={call.c} p={p} />
           ) : (
             <>
               <InlineText c={parts.before} p={p} />
-              <DushanbePhone config={ctx.config} lang={ctx.lang} paren={parts.paren} />
+              <DushanbePhone config={ctx.config} lang={lang} paren={parts.paren} />
               <InlineText c={parts.after} p={p} />
             </>
           )}
         </DushanbeCall>
       ) : null}
-      <DushanbePhoto ctx={ctx} />
+      <DushanbePhoto ctx={ctx} lang={lang} />
+    </section>
+  )
+}
+
+/** (cr-11-T148; BA-159, MK-101, DS-190) In place of the form while it is off in this language: the
+ *  heading, the message, the number as people abroad dial it, the hours in Tehran time and, where a
+ *  number is configured, WhatsApp. The heading keeps the form's id, so a kept link still lands. */
+function AbroadClosed({ ctx }: { ctx: ReadingContext }): ReactElement {
+  const { config, lang } = ctx
+  const t = dict(lang).abroadOff
+  return (
+    <section className="closed" aria-labelledby="h-form">
+      <h2 id="h-form" tabIndex={-1}>
+        {t.heading}
+      </h2>
+      <Closed ctx={ctx} service="abroad" sentence={t.text}>
+        {config.links.whatsapp === null ? null : (
+          <p>
+            <WhatsAppChip config={config} lang={lang} />
+          </p>
+        )}
+      </Closed>
     </section>
   )
 }
@@ -77,6 +115,7 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
   const t = dict(lang)
   const page = ctx.content.pages.abroad
   if (page === undefined) return null
+  const form = serviceOn(ctx, 'abroad')
   const prose: ProseContext = { config, lang, international: true }
   const phone = (e164: string) => (
     <a href={telHref(e164)}>
@@ -98,22 +137,37 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
           <Prose
             blocks={page.blocks}
             p={prose}
-            section={{
-              id: 'dushanbe',
-              render: (heading, blocks) => (
-                <DushanbeSection ctx={ctx} p={prose} heading={heading} blocks={blocks} />
-              ),
-            }}
+            section={
+              // (cr-11-T85, BA-121) Not on the Persian page, whose content file may not hold it.
+              tellsOfDushanbe(lang)
+                ? {
+                    id: 'dushanbe',
+                    render: (heading, blocks) => (
+                      <DushanbeSection
+                        ctx={ctx}
+                        lang={lang}
+                        p={prose}
+                        heading={heading}
+                        blocks={blocks}
+                      />
+                    ),
+                  }
+                : undefined
+            }
           />
           <section className="prose" aria-labelledby="reach">
             <h2 id="reach">{t.reading.abroadReach}</h2>
             <p>
               <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
             </p>
+            {/* (cr-11-T19, R23, DS-105) Persian and English only */}
+            {isCoreLang(lang) && serviceOn(ctx, 'call') ? <CallFromIran lang={lang} /> : null}
           </section>
-          {config.abroad.form_on ? (
+          {form ? (
             <AbroadForm ctx={ctx} form={{ token: '', values: {}, errors: [], problem: null }} />
-          ) : null}
+          ) : (
+            <AbroadClosed ctx={ctx} />
+          )}
         </div>
         <aside className="aside stack" aria-label={t.reading.abroadAside}>
           <div className="panel stack">
@@ -145,7 +199,7 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
           </div>
         </aside>
       </div>
-      {config.abroad.form_on ? <FormNotices ctx={ctx} /> : null}
+      {form ? <FormNotices ctx={ctx} /> : null}
     </Layout>
   )
 }

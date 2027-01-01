@@ -11,10 +11,13 @@ import {
   patientSearchForm,
   portalPaths,
   readDate,
+  readLookup,
   type CoreLang,
   type FieldError,
+  type LookupQuery,
   type PatientQuery,
   type PatientRowVM,
+  type PersonRef,
   type StaffDayVM,
   type StaffFindVM,
   type TehranDate,
@@ -29,9 +32,12 @@ import {
   searchPatients,
   type BookingRow,
   type RequestRow,
+  takeVisitNotice,
+  patientById,
+  personRefOf,
 } from '../db/index.js'
 import { promiseDays, staffDay } from '../diary/index.js'
-import { rowVM } from '../records/index.js'
+import { searchRowVM } from '../records/index.js'
 import { seeOther } from './respond.js'
 import {
   chrome,
@@ -46,46 +52,81 @@ import {
   staffGet,
   staffPost,
 } from './staff-kit.js'
+import { searchAllowed, sessionOf } from './portal-staff.js'
 import type { Ctx, RouteTable } from './routes.js'
 
 /** P15: at most this many of each kind. */
 const FOUND_MAX = 50
 
+/** A query of digits as it was typed, for the look-up's reading of it: an Iranian phone in its
+ *  local form, which is also the end of the number (0912…). '' for one that is not of digits. */
+function typedOf(q: PatientQuery): string {
+  switch (q.kind) {
+    case 'number':
+      return q.number
+    case 'ref':
+      return q.ref
+    case 'nid':
+      return q.nid
+    case 'phone':
+      return q.phone.iranian ? `0${q.phone.e164.slice(3)}` : q.phone.e164
+    case 'name':
+      return q.key
+    default:
+      return ''
+  }
+}
+
+/** The ways a query names patient records, as `waysOf` reads them. Digits are read as the
+ *  look-up reads them, also where the search reads a booking reference or a phone in them
+ *  (contract 1.27.12, BA-124). Null: it names no record. */
+export function lookupOf(q: PatientQuery): LookupQuery | null {
+  const digits = readLookup(typedOf(q))
+  if (digits?.kind === 'digits') return digits
+  switch (q.kind) {
+    case 'email':
+      return { kind: 'email', email: q.email }
+    case 'passport':
+      // No name holds a passport number: the second way finds the record.
+      return { kind: 'name', key: q.passport.toLowerCase(), passport: q.passport }
+    case 'name':
+      return { kind: 'name', key: q.key, passport: null }
+    default:
+      return null
+  }
+}
+
+/** The bookings a query names: by reference or by phone. */
+async function bookingsOf(db: D1Database, q: PatientQuery): Promise<BookingRow[]> {
+  if (q.kind === 'phone') return bookingsByPhone(db, q.phone.e164)
+  const row = q.kind === 'ref' ? await bookingRowByReference(db, q.ref) : null
+  return row ? [row] : []
+}
+
+async function requestsOf(db: D1Database, q: PatientQuery): Promise<RequestRow[]> {
+  if (q.kind === 'phone') return requestsByPhone(db, q.phone.e164)
+  const row = q.kind === 'ref' ? await requestRowByReference(db, q.ref) : null
+  return row ? [row] : []
+}
+
 /** R36: a reference names at most one booking or request; a phone number every one that holds
- *  it. (cr-8, R62) Patients by number, national code, phone, email, passport or loose name. */
+ *  it. (cr-8, R62) Patients by number, national code, phone, email, passport or loose name; by
+ *  digits in every way of the look-up, also for eight digits that are read as a reference. */
 async function found(
   db: D1Database,
   q: PatientQuery,
   archived: boolean,
 ): Promise<{ bookings: BookingRow[]; requests: RequestRow[]; patients: PatientRowVM[] }> {
-  if (q.kind === 'ref') {
-    const [b, r] = await Promise.all([
-      bookingRowByReference(db, q.ref),
-      requestRowByReference(db, q.ref),
-    ])
-    return { bookings: b ? [b] : [], requests: r ? [r] : [], patients: [] }
-  }
-  const lookup =
-    q.kind === 'number'
-      ? ({ by: 'number', number: q.number } as const)
-      : q.kind === 'nid'
-        ? ({ by: 'nid', nid: q.nid } as const)
-        : q.kind === 'phone'
-          ? ({ by: 'phone', e164: q.phone.e164 } as const)
-          : q.kind === 'email'
-            ? ({ by: 'email', email: q.email } as const)
-            : q.kind === 'passport'
-              ? ({ by: 'passport', passport: q.passport } as const)
-              : ({ by: 'name', key: q.key } as const)
+  const lookup = lookupOf(q)
   const [bookings, requests, patients] = await Promise.all([
-    q.kind === 'phone' ? bookingsByPhone(db, q.phone.e164) : Promise.resolve([]),
-    q.kind === 'phone' ? requestsByPhone(db, q.phone.e164) : Promise.resolve([]),
-    searchPatients(db, lookup, archived, FOUND_MAX),
+    bookingsOf(db, q),
+    requestsOf(db, q),
+    lookup === null ? Promise.resolve([]) : searchPatients(db, lookup, archived, FOUND_MAX),
   ])
   return {
     bookings: bookings.slice(0, FOUND_MAX),
     requests: requests.slice(0, FOUND_MAX),
-    patients: patients.map((p) => rowVM(p)),
+    patients: patients.map(searchRowVM),
   }
 }
 
@@ -112,6 +153,12 @@ export interface DayExtra {
   form?: StaffDayVM['form']
 }
 
+/** (cr-11-T152, Q23) The record whose email staff are asked to check, as the page names it. */
+async function recordToCheck(ctx: Ctx, id: number | null): Promise<PersonRef | null> {
+  const p = id === null ? null : await patientById(ctx.db, id)
+  return p === null ? null : personRefOf(p)
+}
+
 /** The day page of `date` for one doctor or all (`null`); 404 for an unknown doctor. */
 export async function dayPage(
   ctx: Ctx,
@@ -121,16 +168,22 @@ export async function dayPage(
   status = 200,
   extra: DayExtra = {},
 ): Promise<Response> {
-  const [c, d] = await Promise.all([
+  const [c, d, visit] = await Promise.all([
     chrome(ctx, lang),
-    staffDay(ctx.db, ctx.config, ctx.now, date, doctorId, lang),
+    staffDay(ctx.db, ctx.config, ctx.now, date, doctorId, lang, sessionOf(ctx).role),
+    // (cr-11-T116, T152) The notices that name a visit: taken here and not by the chrome.
+    ctx.request.method === 'GET' ? takeVisitNotice(ctx.db, sessionOf(ctx).id) : null,
   ])
   if (d === null) return notFound(ctx, lang)
+  // `visit_moved` and `visit_relinked` name the person, the time and the record from the row.
+  const about = visit?.notice === 'visit_unlinked' ? null : (visit?.booking ?? null)
   return page(
     status,
     ctx.renderer.staff.day({
-      chrome: c,
+      chrome: visit === null ? c : { ...c, notice: visit.notice },
       ...d,
+      ...(about === null ? {} : { about }),
+      checkEmail: await recordToCheck(ctx, visit?.patient ?? null),
       problem: extra.problem ?? null,
       ...(extra.form === undefined ? {} : { form: extra.form }),
     }),
@@ -221,6 +274,18 @@ function register(routes: RouteTable, lang: CoreLang): void {
       )
     }
     const { query, archived } = form.data
+    // (cr-11-T78, Q17) Over the limit: the same page, no rows, the typed words kept.
+    if (!(await searchAllowed(ctx))) {
+      return page(
+        429,
+        ctx.renderer.staff.find({
+          ...vm,
+          form: { ...vm.form, problem: 'search_limited' },
+          patients: [],
+          archived,
+        }),
+      )
+    }
     const { bookings, requests, patients } = await found(ctx.db, query, archived)
     const promise = await promiseDays(ctx.db, ctx.config, requests)
     return page(

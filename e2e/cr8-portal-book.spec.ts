@@ -4,7 +4,7 @@
 // Every test makes its own records, logins and bookings. A booking made online gives back its
 // place under the daily ceiling at once (handBackWebPlaces).
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   Actor,
   BASE,
@@ -16,6 +16,7 @@ import {
   clientAddress,
   doctor,
   handBackWebPlaces,
+  mobile,
   newPatient,
   newStaff,
   officeBooking,
@@ -25,6 +26,7 @@ import {
   sql,
   uiSignIn,
   word,
+  settled,
 } from './cr8-support.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
@@ -73,13 +75,30 @@ async function chooseWho(page: Page, prefix: string, who: string[], all: string[
   await page.locator('form.form button[type="submit"]').click()
 }
 
+const TAKEN = /was taken a moment ago|چند لحظه پیش گرفته شد/
+
 /** Presses the one-button offer of step 2 until the visit is made: another test may take the
- *  nearest time first, and the page then offers the next one. */
-async function takeOffer(page: Page) {
-  await expect(async () => {
-    await page.locator('form.pnext button[type="submit"]').click()
-    await expect(page).toHaveURL(/\/portal\/book\/done\/$/, { timeout: 5_000 })
-  }).toPass({ timeout: 40_000 })
+ *  offered time first, and the page then offers the next one. Each press waits for its own answer
+ *  and the next follows at once, so the offer pressed is never older than that answer. */
+async function takeOffer(page: Page, press = (offer: Locator) => offer.click()) {
+  const done = /\/portal\/book\/done\/$/
+  const offer = page.locator('form.pnext button[type="submit"]')
+  const token = page.locator('form.pnext input[name="form_token"]')
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const sent = await token.inputValue()
+    // The portal's bookings count towards the daily ceiling that every spec shares (R26a).
+    handBackWebPlaces()
+    await press(offer)
+    // The answer has come when the form that was pressed is gone: the confirmation is open, or
+    // this step is drawn again with a new form token.
+    await expect(page.locator(`form.pnext input[name="form_token"][value="${sent}"]`)).toHaveCount(
+      0,
+    )
+    if (page.url().endsWith('/portal/book/done/')) break
+    // Only a taken time is worth another press; any other refusal fails here.
+    await expect(page.getByRole('alert')).toContainText(TAKEN)
+  }
+  await expect(page).toHaveURL(done)
   handBackWebPlaces()
 }
 
@@ -173,6 +192,7 @@ test('BA-59: a third upcoming visit for the child is refused and names the child
     await takeOffer(page)
   }
   await chooseWho(page, '/en', [child.last], both)
+  handBackWebPlaces()
   await page.locator('form.pnext button[type="submit"]').click()
   await expect(page.getByRole('alert')).toContainText('already has two upcoming visits')
   await expect(page.getByRole('alert')).toContainText(child.last)
@@ -181,6 +201,35 @@ test('BA-59: a third upcoming visit for the child is refused and names the child
   await chooseWho(page, '/en', [parent.last], both)
   await takeOffer(page)
   expect(upcoming(parent.id)).toHaveLength(1)
+})
+
+test('BA-59, R25 c: the offered time is taken before it is pressed; the page says so, offers another and books that one', async ({
+  page,
+}) => {
+  const desk = await assistant()
+  const p = await patientWithLogin(desk)
+  await p.actor.close()
+  await uiSignIn(page, p.number, p.password, '/en')
+  await chooseWho(page, '/en', [p.last], [p.last])
+  const offered = await page.locator('form.pnext button[type="submit"]').getAttribute('value')
+  const other = await desk.send('/staff/bookings/', {
+    csrf: await desk.csrf(),
+    slot: offered ?? '',
+    name: `Sample ${word()}`,
+    tel: mobile(),
+    child: 'no',
+    reason: 'orbit',
+  })
+  // 409: another test took it first, which is the same to this page.
+  expect([303, 409]).toContain(other.status())
+  await desk.close()
+
+  await takeOffer(page)
+  expect(upcoming(p.id)).toHaveLength(1)
+  const [visit] = sql(
+    `SELECT strftime('%Y-%m-%dT%H:%M', starts_at + 12600, 'unixepoch') AS s FROM booking WHERE patient_id = ${String(p.id)}`,
+  )
+  expect(visit?.s).not.toBe(offered)
 })
 
 test('BA-59: by direct request two people cannot share one time, and a third record cannot be booked', async () => {
@@ -279,8 +328,8 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await uiSignIn(page, parent.number, parent.password, '/en')
     await page.getByRole('button', { name: new RegExp(child.last) }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(child.last)
     const main = page.getByRole('main')
+    await expect(main).toContainText(`Open record: Sample ${child.last}`)
     await expect(main).not.toContainText('Latest:')
 
     expect((await doc.post(`/en/staff/notes/${String(id)}/share/`)).status()).toBe(303)
@@ -360,6 +409,7 @@ for (const prefix of ['', '/en']) {
     await uiSignIn(page, parent.number, parent.password, prefix)
 
     const sound = async (where: string) => {
+      await settled(page)
       const found = await new AxeBuilder({ page }).withTags(WCAG).analyze()
       expect(
         found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join()}`),
@@ -394,13 +444,11 @@ for (const prefix of ['', '/en']) {
     await expect(offer).toBeVisible()
     await sound('book, times for two')
 
-    await expect(async () => {
-      await offer.focus()
-      expect(await offer.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none')
+    await takeOffer(page, async (button) => {
+      await button.focus()
+      expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none')
       await page.keyboard.press('Enter')
-      await expect(page).toHaveURL(/\/portal\/book\/done\/$/, { timeout: 5_000 })
-    }).toPass({ timeout: 40_000 })
-    handBackWebPlaces()
+    })
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
     await sound('book, done')
   })

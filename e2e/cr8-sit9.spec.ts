@@ -81,9 +81,27 @@ const visitsOf = (patient: number) =>
 /** Ticks one of the free times of step 2 at random: parallel tests take times too. */
 async function pickTime(page: Page) {
   const times = page.getByRole('group').getByRole('radio')
+  // A long run of the whole suite can fill the first week shown.
+  await expect(page.getByRole('heading', { name: /^Or choose another time/ }).first()).toBeVisible()
+  if ((await times.count()) === 0) await page.getByRole('link', { name: 'Later week' }).click()
   await expect(times.first()).toBeVisible()
   const count = await times.count()
-  await times.nth(Math.floor(Math.random() * count)).check()
+  // (cr-11-T56) The time's own words lie over its radio button, as on the public page.
+  await times.nth(Math.floor(Math.random() * count)).check({ force: true })
+}
+
+/** Picks a time and books it. Specs run side by side on one diary, so the time may be taken by
+ *  another test in between: the page then says so and offers the times again, and one is picked. */
+async function bookATime(page: Page) {
+  const taken = page.getByText('This time was taken a moment ago.')
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await pickTime(page)
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.getByRole('button', { name: 'Book the chosen time' }).click(),
+    ])
+    if (!(await taken.isVisible())) return
+  }
 }
 
 // ---- cr-8-T28: booking in the portal ----
@@ -111,8 +129,7 @@ for (const view of VIEWS) {
     await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
     await expect(main.getByRole('textbox')).toHaveCount(0)
     expect(await sideways(page)).toBe(0)
-    await pickTime(page)
-    await page.getByRole('button', { name: 'Book the chosen time' }).click()
+    await bookATime(page)
     await expect(page).toHaveURL(/\/en\/portal\/book\/done\/$/)
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
       new RegExp(`The visit for .*${p.last} is booked`),
@@ -179,8 +196,7 @@ test('DS-72, BA-78: booking in the portal works with script off', async ({ brows
   await page.goto('/en/portal/book/')
   await page.getByRole('radio', { name: 'Something else, or not sure' }).check()
   await page.getByRole('button', { name: 'Continue: choose a time' }).click()
-  await pickTime(page)
-  await page.getByRole('button', { name: 'Book the chosen time' }).click()
+  await bookATime(page)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('is booked')
   await context.close()
 })
@@ -249,8 +265,8 @@ for (const view of VIEWS) {
 // ---- cr-8-T35: the record's writing sections and the versions pages ----
 
 const SECTIONS = [
-  { path: 'care', save: 'Save note', sees: /everyone on the office staff\. The patient does not/ },
-  { path: 'private', save: 'Save private note', sees: /only you, and the site administrator/ },
+  { path: 'care', save: 'Save note', sees: /all office staff\. The patient does not/ },
+  { path: 'private', save: 'Save private note', sees: /only you, and the site admin/ },
   { path: 'messages', save: 'Send message', sees: /the person you send it to/ },
   { path: 'talk', save: 'Send to the patient', sees: /the patient \(and anyone who signs in/ },
 ]
@@ -411,7 +427,7 @@ test('BA-84, BA-85: a doctor sets every stage with its date and place; operated 
 })
 
 for (const view of VIEWS) {
-  test(`R95, BA-86: the doctor's next check-up date and line show on the patient's home with a booking link, ${view.name}`, async ({
+  test(`R95, BA-86: the doctor's next check-up date and line show on the patient's home and its button opens the booking of a check-up, ${view.name}`, async ({
     page,
   }) => {
     const [desk, doc] = await Promise.all([assistant(), doctor()])
@@ -431,8 +447,9 @@ for (const view of VIEWS) {
     const card = page.getByRole('region', { name: 'Next step' })
     await expect(card).toContainText(note)
     await expect(card).toContainText('2027')
-    await expect(card.getByRole('link')).toHaveAttribute('href', '/en/portal/book/')
     expect(await sideways(page)).toBe(0)
+    await card.getByRole('button', { name: 'Book this check-up' }).click()
+    await expect(page.getByRole('main')).toContainText('Check-up after an operation')
   })
 }
 
@@ -503,7 +520,7 @@ test('BA-56: an archived record needs a reason, is hidden from its patient, and 
   await expect(page.getByRole('main')).not.toContainText(p.last)
   expect((await boss.post(at('restore'))).status()).toBe(303)
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
+  await expect(page.getByRole('main')).toContainText(p.last)
   await Promise.all([desk.close(), boss.close(), p.actor.close()])
 })
 
@@ -540,16 +557,18 @@ for (const view of VIEWS) {
     await signInStaff(page, SEEDED.assistant)
     await page.goto(`/en/staff/patients/${String(p.id)}/links/`)
     const alert = page.getByRole('alert').first()
-    await page.getByText('Link to another account').click()
+    // The account to link is chosen on a page of its own (cr-11-T90).
+    await page.getByRole('link', { name: 'Link to another account' }).click()
+    const field = page.locator('#lk-login')
     await page.getByRole('button', { name: 'Link', exact: true }).click()
-    await expect(alert).toBeFocused()
-    await expect(alert).toBeInViewport()
-    const field = page.getByRole('textbox').last()
+    await expect(field).toBeFocused()
+    await expect(field).toBeInViewport()
     await field.fill('9999999')
     await page.getByRole('button', { name: 'Link', exact: true }).click()
-    await expect(alert).toBeFocused()
+    await expect(field).toBeFocused()
     await expect(page.getByRole('main')).not.toContainText('This page was not found')
     await expect(field).toHaveValue('9999999')
+    await page.goto(`/en/staff/patients/${String(p.id)}/links/`)
     await page.getByText('New one-time password').click()
     await page.getByRole('button', { name: 'Make a one-time password' }).click()
     await expect(alert).toBeFocused()
@@ -573,9 +592,9 @@ for (const view of VIEWS) {
       await expect(page.getByRole('term').filter({ hasText: term }), term).toHaveCount(1)
     }
     await page.getByRole('link', { name: 'Ask to change your details' }).click()
-    await page.getByLabel(/^Landline/).fill('021 8800 0000')
+    await page.locator('input[name="landline"]').fill('021 8800 0000')
     await page.getByRole('button', { name: 'Send the request' }).click()
-    await expect(page).toHaveURL(/\/en\/portal\/details\/$/)
+    await expect(page).toHaveURL(/\/en\/portal\/details\/#done$/)
     const line = page.getByRole('term').filter({ hasText: 'Landline' }).locator('..')
     await expect(line).toContainText('Change waiting for approval')
     expect(await sideways(page)).toBe(0)

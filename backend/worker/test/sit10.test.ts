@@ -2,7 +2,7 @@
 // handler on local D1. Each test names its bug or change request. FIXED_NOW is 2026-12-12 12:00
 // Tehran. Test data only: names marked نمونه or Sample, example.com emails, 0912 000 00xx phones.
 import type {
-  AdminActVM,
+  AdminProfileVM,
   AdminUsersVM,
   PortalRecordVM,
   StaffAdminRequestsVM,
@@ -38,22 +38,8 @@ async function record(t: TestWorker): Promise<number> {
   })
 }
 
-/** `n` open assistant logins that signed in after every other login, so the act list is full. */
-async function manyAssistants(t: TestWorker, n: number): Promise<void> {
-  await t.db.batch(
-    Array.from({ length: n }, (_, i) =>
-      t.db
-        .prepare(
-          `INSERT INTO login (sign_in, email, role, name_fa, name_en, password_hash, created_at,
-             last_sign_in_at) VALUES (?1, ?1, 'assistant', '', 'Sample Many', 'x', ?2, ?3)`,
-        )
-        .bind(`many${String(i)}@example.com`, NOW, NOW + 100 + i),
-    ),
-  )
-}
-
-describe('cr-8-c15-regression-1 (R58, BA-48): "Work as them" acts as any login, beyond the first 50', () => {
-  it('GET /{plang}/staff/admin/act/{lid}/ lists only that login with form.values.login; unknown 404; admin and closed logins name the problem; admin only', async () => {
+describe('cr-8-c15-regression-1 (R58, BA-48): "Work as them" leads to the login’s profile', () => {
+  it('GET /{plang}/staff/admin/act/{lid}/ shows any login; unknown 404; admin and closed logins cannot be acted as; admin only', async () => {
     const admin = await portalAs(d1(), 'admin')
     const patient = await portalAs(d1(), 'patient', admin)
     const other = await portalAs(d1(), 'admin', admin)
@@ -62,30 +48,20 @@ describe('cr-8-c15-regression-1 (R58, BA-48): "Work as them" acts as any login, 
       .prepare(`UPDATE login SET status = 'disabled' WHERE id = ?1`)
       .bind(closed.loginId)
       .run()
-    await manyAssistants(admin, 55)
-
-    await admin.get('/en/staff/admin/act/')
-    const list = vm(admin)
-    expect(list.users).toHaveLength(50)
-    expect(list.users.map((u) => u.id)).not.toContain(patient.loginId)
+    const shown = () => last(admin, 'admin.profile') as AdminProfileVM
 
     for (const prefix of ['', '/en'] as const) {
       const res = await admin.get(`${prefix}/staff/admin/act/${String(patient.loginId)}/`)
       expect(res.statusCode).toBe(200)
-      const one = vm(admin)
-      expect(one.users.map((u) => u.id)).toEqual([patient.loginId])
-      expect(one.form).toMatchObject({
-        values: { login: String(patient.loginId) },
-        errors: [],
-        problem: null,
-      })
+      expect(shown().profile.id).toBe(patient.loginId)
+      expect(shown()).toMatchObject({ canAct: true, form: { errors: [], problem: null } })
     }
     expect((await admin.get('/en/staff/admin/act/999999/')).statusCode).toBe(404)
     expect((await admin.get('/en/staff/admin/act/abc/')).statusCode).toBe(404)
     await admin.get(`/en/staff/admin/act/${String(other.loginId)}/`)
-    expect(vm(admin).form.problem).toBe('admin')
+    expect(shown()).toMatchObject({ canAct: false, form: { problem: 'admin' } })
     await admin.get(`/en/staff/admin/act/${String(closed.loginId)}/`)
-    expect(vm(admin).form.problem).toBe('disabled')
+    expect(shown()).toMatchObject({ canAct: false, form: { problem: 'disabled' } })
     expect(
       (
         await admin.app.inject({
@@ -96,16 +72,8 @@ describe('cr-8-c15-regression-1 (R58, BA-48): "Work as them" acts as any login, 
       ).statusCode,
     ).toBe(405)
 
-    // A refused start keeps the login chosen in the list, even past the first 50.
-    const short = await admin.post('/en/staff/admin/act/', {
-      login: String(patient.loginId),
-      reason: 'abc',
-    })
-    expect(short.statusCode).toBe(422)
-    expect(vm(admin).users.map((u) => u.id)).toContain(patient.loginId)
     // The start itself works for that login.
-    const started = await admin.post('/en/staff/admin/act/', {
-      login: String(patient.loginId),
+    const started = await admin.post(`/en/staff/admin/act/${String(patient.loginId)}/`, {
       reason: 'Sample: checking the portal',
     })
     expect(started.statusCode).toBe(303)
@@ -115,34 +83,6 @@ describe('cr-8-c15-regression-1 (R58, BA-48): "Work as them" acts as any login, 
     expect(
       (await assistant.get(`/en/staff/admin/act/${String(assistant.loginId)}/`)).headers.location,
     ).toBe('/en/staff/')
-  })
-
-  function vm(t: TestWorker): AdminActVM {
-    return last(t, 'admin.act') as AdminActVM
-  }
-})
-
-describe('cr-8-sit10-mobile-5: "Start" with no user chosen is a field error, never 404', () => {
-  it('an empty or non-numeric login is 422 { login, required } with the reason kept; an unknown id is 404', async () => {
-    const admin = await portalAs(d1(), 'admin')
-    for (const login of ['', 'abc', ' ']) {
-      const res = await admin.post('/en/staff/admin/act/', { login, reason: 'Sample reason' })
-      expect(res.statusCode, login).toBe(422)
-      const form = (last(admin, 'admin.act') as AdminActVM).form
-      expect(form.errors).toEqual([{ field: 'login', code: 'required' }])
-      expect(form.values.reason).toBe('Sample reason')
-    }
-    // No login and no reason: both errors.
-    await admin.post('/en/staff/admin/act/', { login: '', reason: '' })
-    expect((last(admin, 'admin.act') as AdminActVM).form.errors).toEqual([
-      { field: 'login', code: 'required' },
-      { field: 'reason', code: 'required' },
-    ])
-    expect(
-      (await admin.post('/en/staff/admin/act/', { login: '999999', reason: 'Sample reason' }))
-        .statusCode,
-    ).toBe(404)
-    expect(await rows(admin.db, 'SELECT id FROM session WHERE acting_as IS NOT NULL')).toEqual([])
   })
 })
 
@@ -163,7 +103,11 @@ describe('cr-8-sit10-mobile-3 (R54, BA-43): a new password from the users table'
     })
     expect(users.rows.map((r) => r.id)).toContain(assistant.loginId)
 
-    const issued = await admin.post(url, { from: 'users', checked: 'yes' })
+    const issued = await admin.post(url, {
+      from: 'users',
+      checked: 'yes',
+      form_token: 'sit10-users-token01',
+    })
     expect(issued.statusCode).toBe(200)
     expect(last(admin, 'staffPortal.oneTimePassword')).toMatchObject({
       kind: 'reset',
@@ -214,8 +158,8 @@ describe('cr-8-sit10-accessibility-1, -mobile-4, -regression-1: users ops answer
   })
 })
 
-describe('cr-8-sit10-pen-01 (R64, BA-56, R97): delete removes the pathway and follow-ups; the figures leave deleted records out', () => {
-  it('a record with a pathway, post-op follow-ups and a next step: delete removes them all and resets the stage; the figures count nothing of it', async () => {
+describe('cr-8-sit10-pen-01 (R64, BA-56, R97): a record with a pathway or check-up is not deleted; the figures leave deleted records out', () => {
+  it('a record with a pathway, post-op follow-ups and a next step: (cr-11, Q11 g) delete is 409 not_empty; nothing is removed', async () => {
     const admin = await portalAs(d1(), 'admin')
     const doctor = await portalAs(d1(), 'doctor', admin)
     const p = await record(admin)
@@ -256,20 +200,15 @@ describe('cr-8-sit10-pen-01 (R64, BA-56, R97): delete removes the pathway and fo
       sure: 'yes',
       reason: 'Sample made by mistake',
     })
-    expect(res.statusCode).toBe(303)
+    expect(res.statusCode).toBe(409)
     const id = String(p)
-    expect(await rows(admin.db, `SELECT id FROM pathway_event WHERE patient_id = ${id}`)).toEqual(
+    expect(await rows(admin.db, `SELECT id FROM follow_up WHERE patient_id = ${id}`)).not.toEqual(
       [],
     )
-    expect(await rows(admin.db, `SELECT id FROM follow_up WHERE patient_id = ${id}`)).toEqual([])
     expect(
-      await row(
-        admin.db,
-        `SELECT pathway_stage, deleted_at IS NOT NULL AS d FROM patient WHERE id = ${id}`,
-      ),
-    ).toEqual({ pathway_stage: 'none', d: 1 })
-    const after = await figuresOf(admin.db, period)
-    expect([after.reachedBooked, after.followUpsDue]).toEqual([0, 0])
+      await row(admin.db, `SELECT pathway_stage, deleted_at FROM patient WHERE id = ${id}`),
+    ).toEqual({ pathway_stage: 'operated', deleted_at: null })
+    expect(await figuresOf(admin.db, period)).toEqual(before)
   })
 
   it('a refused delete (409 not_empty) removes nothing; rows of a record deleted earlier are not counted by the figures', async () => {

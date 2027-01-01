@@ -638,7 +638,7 @@ describe('B15: the notice after a correction or deletion, and closing from the d
     for (const back of ['week', '/evil/', 'https://example.com/', 'DAY', '']) {
       const other = await s.post('/staff/closures/', { ...hours, back })
       expect(other.statusCode, back).toBe(303)
-      expect(other.headers.location, back).toBe('/staff/closures/')
+      expect(other.headers.location, back).toBe(`/staff/closures/${MONDAY}/office/`)
     }
     // An invalid span with back=day is still 422 on the closures page.
     const bad = await s.post('/staff/closures/', { ...hours, to: '15:00', back: 'day' })

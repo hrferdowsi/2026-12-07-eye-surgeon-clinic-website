@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
 import { portalStates } from '../src/fixtures/portal.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { dict } from '../src/i18n/index.js'
 import { patientDict } from '../src/i18n/patient.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -26,6 +27,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -63,7 +65,7 @@ describe('cr-8-T28, #book: step 1, who and why', () => {
       expect(f).toMatch(/<input type="checkbox" name="who" checked="" value="11"/)
       expect(f).toMatch(/<input type="checkbox" name="who" value="12"\/>/)
       expect(text(f)).toContain(b.whoHint)
-      for (const r of ['routine', 'post-op', 'other']) expect(f).toContain(`value="${r}"`)
+      for (const r of ['post-op', 'other']) expect(f).toContain(`value="${r}"`)
       for (const o of ['yes', 'no', 'unsure']) expect(f).toContain(`name="op" value="${o}"`)
       expect(f).not.toMatch(/name="op"[^>]*required/)
       expect(f).not.toMatch(/name="(name|tel|first|last|phone)"/)
@@ -83,11 +85,12 @@ describe('cr-8-T28, #book: step 1, who and why', () => {
       expect(m).not.toMatch(/name="who" checked="" value="11"/)
     }
   })
-  it('P9: routine reason and no optometrist hours: the office phone, taking focus', () => {
+  it('BA-99: no optometrist hours: the office phone, taking focus', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'book-routine-phone')
-      expect(text(m)).toContain(patientDict(lang).booking.routinePhone)
-      expect(m).toMatch(/role="alert" tabindex="-1" data-focus="problem"/)
+      expect(text(m)).toContain(dict(lang).cant.portalOptometrist ?? dict(lang).cant.optometrist)
+      // (cr-11-T117) a warning, not an error of the form: a status
+      expect(m).toMatch(/notice--warn callus" role="status" tabindex="-1" data-focus="problem"/)
       expect(m).toMatch(/href="tel:\+98/)
     }
   })

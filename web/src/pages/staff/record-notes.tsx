@@ -17,8 +17,9 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
+import { messagesDict } from '../../i18n/messages.js'
 import { notesDict, type NotesDict } from '../../i18n/notes.js'
-import { ActionForm, Csrf, Notice, Summary, type StaffForm } from './parts.js'
+import { ActionForm, Csrf, Notice, Summary, focusField, type StaffForm } from './parts.js'
 import { useStaff, type StaffView } from './view.js'
 
 type Care = Extract<RecordSection, { section: 'care' }>
@@ -77,12 +78,15 @@ export function Box({
   sees,
   lock = false,
   extra,
+  focus = false,
 }: {
   f: StaffForm
   label: string
   sees: string
   lock?: boolean
   extra?: string
+  /** (cr-11-T91) The first wrong field of a form without a summary takes focus. */
+  focus?: boolean
 }): ReactElement {
   const { n } = useStaff()
   const w = notesDict(useStaff().lang)
@@ -105,6 +109,7 @@ export function Box({
         maxLength={TEXT_MAX}
         required
         defaultValue={typeof typed === 'string' ? typed : ''}
+        {...focusField(focus)}
         aria-invalid={e === undefined ? undefined : true}
         aria-describedby={[
           `${f.prefix}-sees`,
@@ -120,7 +125,7 @@ export function Box({
       </p>
       {e === undefined ? null : (
         <p className="error" id={`${id}-e`}>
-          <Icon name="alert" />
+          <Icon name="stop" />
           {f.messages.text?.[e.code] ?? w.text.required}
         </p>
       )}
@@ -139,6 +144,7 @@ export function Controls({
   versions,
   sees,
   f,
+  from,
 }: {
   id: string
   text: string
@@ -150,6 +156,8 @@ export function Controls({
   sees: string
   /** The refused edit of this entry (bug cr-8-sit9-accessibility-2): opens with its error. */
   f?: StaffForm | undefined
+  /** (1.27.7) Sent with the edit and the withdrawal: the answer goes back to that page. */
+  from?: 'messages'
 }): ReactElement | null {
   const s = useStaff()
   const w = notesDict(s.lang)
@@ -165,6 +173,7 @@ export function Controls({
           <summary className="btn btn--quiet btn--s">{w.edit}</summary>
           <form className="form" method="post" action={edit} noValidate>
             <Csrf value={csrf} />
+            {from === undefined ? null : <input type="hidden" name="from" value={from} />}
             {f === undefined ? null : <Summary f={f} />}
             <div className="field">
               <label className="label" htmlFor={boxId}>
@@ -182,7 +191,7 @@ export function Controls({
               />
               {e === undefined || f === undefined ? null : (
                 <p className="error" id={`${boxId}-e`}>
-                  <Icon name="alert" />
+                  <Icon name="stop" />
                   {f.messages.text?.[e.code] ?? w.text.required}
                 </p>
               )}
@@ -201,6 +210,7 @@ export function Controls({
           csrf={csrf}
           label={w.withdraw}
           className="btn btn--quiet btn--s"
+          {...(from === undefined ? {} : { hidden: { from } })}
         />
       ) : null}
       {can.share === true && share !== undefined ? (
@@ -235,7 +245,7 @@ export function Head({ children }: { children: ReactNode }): ReactElement {
 
 function problemOf(w: NotesDict, problem: 'withdrawn' | null): ReactElement | null {
   return problem === null ? null : (
-    <Notice danger role="alert">
+    <Notice kind="error" role="alert" focus>
       <p>{w.problems[problem]}</p>
     </Notice>
   )
@@ -413,6 +423,16 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
   const me = s.portal?.me.name ?? null
   const sentTo = typeof body.form.values.to === 'string' ? body.form.values.to : ''
   const toErr = f.errors.find((e) => e.field === 'to')
+  // (MK-43, bug cr-11-sit5-functional-3-03) The line of the message's kind, as on the page of a new
+  // message: the colleague chosen, everyone, or both while nobody is. sees.js keeps it true.
+  const words = messagesDict(lang)
+  const colleague = body.staff.find((x) => String(x.id) === sentTo)
+  const sees =
+    sentTo === 'all'
+      ? words.seesAll
+      : colleague === undefined
+        ? w.messages.sees
+        : words.seesColleague(colleague.name)
   const to = (m: Messages['messages'][number]) =>
     m.to === null ? w.messages.all : me !== null && m.to.name === me ? w.you : m.to.name
   return (
@@ -420,7 +440,8 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
       <form
         className="write"
         method="post"
-        action={portalPaths.staff.messages(lang)}
+        // (bug cr-11-sit5-accessibility-1) #done: the 303 keeps it, so this page opens at the answer.
+        action={`${portalPaths.staff.messages(lang)}#done`}
         noValidate
         aria-labelledby="sm-new"
       >
@@ -441,22 +462,26 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
             aria-invalid={toErr === undefined ? undefined : true}
             aria-describedby={toErr === undefined ? undefined : 'sm-to-e'}
           >
-            <option value="">{w.messages.choose}</option>
+            <option value="" data-sees={w.messages.sees}>
+              {w.messages.choose}
+            </option>
             {body.staff.map((x) => (
-              <option key={x.id} value={String(x.id)}>
+              <option key={x.id} value={String(x.id)} data-sees={words.seesColleague(x.name)}>
                 {x.name}
               </option>
             ))}
-            <option value="all">{w.messages.all}</option>
+            <option value="all" data-sees={words.seesAll}>
+              {w.messages.all}
+            </option>
           </select>
           {toErr === undefined ? null : (
             <p className="error" id="sm-to-e">
-              <Icon name="alert" />
+              <Icon name="stop" />
               {w.to.required}
             </p>
           )}
         </div>
-        <Box f={f} label={w.messages.label} sees={w.messages.sees} />
+        <Box f={f} label={w.messages.label} sees={sees} />
         <div className="btn-row">
           <button className="btn" type="submit" data-sending={s.t.sending}>
             {w.messages.send}
@@ -465,6 +490,10 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
       </form>
       <section className="stack" aria-labelledby="sm-h">
         <h2 id="sm-h">{w.messages.list}</h2>
+        {/* What describes the edit box of a message already sent: not whom the new one is for. */}
+        <p hidden id="sm-sent">
+          {w.messages.sees}
+        </p>
         {body.messages.length === 0 ? (
           <p className="soft">{w.messages.none}</p>
         ) : (
@@ -505,7 +534,7 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
                       edit={portalPaths.staff.message(lang, m.id, 'edit')}
                       withdraw={portalPaths.staff.message(lang, m.id, 'withdraw')}
                       versions={messageVersions(lang, m.id)}
-                      sees="sm-sees"
+                      sees="sm-sent"
                       f={editOf(m.id)}
                     />
                   )}

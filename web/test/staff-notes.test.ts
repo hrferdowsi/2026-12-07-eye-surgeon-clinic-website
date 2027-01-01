@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
 import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { messagesDict } from '../src/i18n/messages.js'
 import { notesDict } from '../src/i18n/notes.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -25,6 +26,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -72,6 +74,28 @@ describe('cr-8-T35, DS-73: one "who sees this" line above every writing box', ()
         expect([...m.matchAll(/class="sees"/g)]).toHaveLength(1)
       }
   })
+  it('bug cr-11-sit5-functional-3-03, MK-43: each choice of the message form carries its line; the refused form shows the line of the one chosen; sees.js on this section alone', () => {
+    for (const lang of LANGS) {
+      const words = messagesDict(lang)
+      const html = page(lang, 'record-messages')
+      const options = [...html.matchAll(/<option value="([^"]*)" data-sees="([^"]*)">([^<]*)</g)]
+      expect(options.length).toBeGreaterThan(2)
+      for (const [, value, sees, name] of options)
+        expect(sees).toBe(
+          value === ''
+            ? notesDict(lang).messages.sees
+            : value === 'all'
+              ? words.seesAll
+              : words.seesColleague(name ?? ''),
+        )
+      expect(html).toMatch(/<script[^>]*sees\.[0-9a-f]+\.js/)
+      expect(html).not.toMatch(/<script[^>]*combo\./)
+      for (const id of ['record-care', 'record-private', 'record-talk'])
+        expect(page(lang, id)).not.toMatch(/<script[^>]*sees\./)
+      // A message already sent keeps the line that is true for both kinds.
+      expect(html).toMatch(/<textarea[^>]*id="sm-\d+-text"[^>]*aria-describedby="sm-sent"/)
+    }
+  })
   it('each form posts where the contract says', () => {
     for (const lang of LANGS) {
       expect(main(page(lang, 'record-care'))).toContain(
@@ -82,7 +106,7 @@ describe('cr-8-T35, DS-73: one "who sees this" line above every writing box', ()
         `action="${portalPaths.staff.section(lang, 11, 'private')}#done"`,
       )
       const msgs = main(page(lang, 'record-messages'))
-      expect(msgs).toContain(`action="${portalPaths.staff.messages(lang)}"`)
+      expect(msgs).toContain(`action="${portalPaths.staff.messages(lang)}#done"`)
       expect(msgs).toContain('name="patient" value="11"')
       const talk = main(page(lang, 'record-talk'))
       expect(talk).toContain(`action="${portalPaths.staff.section(lang, 11, 'talk')}#done"`)

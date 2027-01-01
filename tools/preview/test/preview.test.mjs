@@ -15,7 +15,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
-import { before, test } from 'node:test'
+import { afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { MOVED, NOTE } from '../rules.mjs'
 import { movedPage, placeLinked } from '../build.mjs'
@@ -48,9 +48,22 @@ before(() => {
   assert.equal(built.status, 0, built.stderr)
 })
 
+// (cr-11-T167) A copy of the preview is about 100 MB: each goes when its test ends, passed or not.
+const made = []
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+/** An empty folder of this test's own. */
+function scratch() {
+  const dir = mkdtempSync(join(tmpdir(), 'clinic-preview-test-'))
+  made.push(dir)
+  return dir
+}
+
 /** A copy of the real folder a test may spoil. */
 function seeded(change) {
-  const dir = mkdtempSync(join(tmpdir(), 'clinic-preview-test-'))
+  const dir = scratch()
   cpSync(previewDir, dir, { recursive: true })
   change((path, text) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true })
@@ -128,7 +141,7 @@ test('a footer link to the sign-in page passes the link check (cr-8-T9)', () => 
   ])
   const placed = placeLinked(files)
   assert.deepEqual(placed.map((p) => p.path).sort(), ['/en/sign-in/', '/sign-in/'])
-  const dir = mkdtempSync(join(tmpdir(), 'clinic-preview-test-'))
+  const dir = scratch()
   cpSync(join(previewDir, 'preview'), join(dir, 'preview'), { recursive: true })
   for (const [file, html] of files) {
     mkdirSync(dirname(join(dir, file)), { recursive: true })
@@ -172,7 +185,7 @@ test('robots.txt refuses everything, no sitemap is there, every page has noindex
   const emails = [...config.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)].map(([email]) => email)
   assert.deepEqual(ruleBreaks(previewDir, emails), [])
   assert.equal(readFileSync(join(previewDir, 'robots.txt'), 'utf8'), 'User-agent: *\nDisallow: /\n')
-  assert.ok(page('/').includes(NOTE.fa.text) && page('/en/').includes(NOTE.en.text))
+  assert.ok(page('/fa/').includes(NOTE.fa.text) && page('/en/').includes(NOTE.en.text))
   assert.ok(page('/staff/day/').includes(NOTE.fa.text))
 })
 
@@ -218,7 +231,7 @@ test('the preview carries sw.js with an allow-list of built pages only (cr-4-T12
   assert.equal(worker.kill, false)
   assert.equal(worker.assets, '/assets/')
   assert.ok(worker.pages.length > 50, `${String(worker.pages.length)} pages`)
-  assert.ok(worker.pages.includes('/') && worker.pages.includes('/en/'))
+  assert.ok(worker.pages.includes('/fa/') && worker.pages.includes('/en/'))
   for (const path of worker.pages) {
     assert.ok(!path.startsWith('/preview/') && !path.includes('/preview/'), path)
     assert.doesNotMatch(path, /\/(booking|done|check|request|staff)(\/|$)|visit\.ics$/, path)

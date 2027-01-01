@@ -1,5 +1,5 @@
 // The drawings (design-spec "Icons and drawings"), ported from design/src/build.mjs: the eye
-// sketches of the areas, the creeper sprig, the setar strings and the eye mark. All decorative.
+// sketches of the areas, the creeper sprig and the leaves mark. All decorative.
 // The per-element values of the mockups (--from, --i) are classes here (.mv, .leaf.i0 to .i7).
 import type { ReactElement } from 'react'
 
@@ -145,6 +145,7 @@ export function Branch(): ReactElement {
   return (
     <svg
       className="branch"
+      data-decor=""
       viewBox="0 0 200 190"
       width="200"
       height="190"
@@ -164,30 +165,89 @@ export function Branch(): ReactElement {
   )
 }
 
-/** The setar strings, plucked once by site.js (Motion 14). */
-export function Strings(): ReactElement {
+type DecorName = 'bough' | 'sprig' | 'leaves'
+/** (design/src/build.mjs, DECOR) The view box; the stems, each before the leaves or after them; the
+ *  leaves as x, y, turn, scale and colour. */
+const DECOR: Record<
+  DecorName,
+  {
+    size: readonly [number, number]
+    stems: readonly string[]
+    leaves: readonly (readonly [number, number, number, number, number])[]
+  }
+> = {
+  bough: {
+    size: [120, 140],
+    stems: ['M126,-5 C108 16 88 24 68 48', 'M68,48 L65,59'],
+    leaves: [
+      [107, 13.1, -11, 0.8, 2],
+      [91.9, 25, -191, 0.74, 3],
+      [76.4, 38.8, -35, 0.64, 1],
+    ],
+  },
+  sprig: {
+    size: [56, 96],
+    stems: ['M50,-3 C40 14 28 36 18 66'],
+    leaves: [
+      [40.6, 13.7, -102, 0.78, 2],
+      [30, 35.1, -206, 0.8, 1],
+      [18, 66, -162, 0.88, 3],
+    ],
+  },
+  leaves: {
+    size: [96, 44],
+    stems: ['M43,7 L37,12', 'M92,24 L85,27'],
+    leaves: [
+      [37, 12, -106, 1, 2],
+      [85, 27, -78, 0.8, 1],
+    ],
+  },
+}
+
+/** (cr-11-T125; brand.md 6, DS-154, DS-155) The autumn drawings beside the branch: still, never under
+ *  a word, never printed. `light` is for a light ground. The build weighs every `data-decor`. */
+export function Decor({ name, light = false }: { name: DecorName; light?: boolean }): ReactElement {
+  const { size, stems, leaves } = DECOR[name]
+  const [w, h] = size
   return (
     <svg
-      className="strings"
-      data-in=""
-      viewBox="0 0 400 44"
-      preserveAspectRatio="none"
+      className={light ? 'decor decor--light' : 'decor'}
+      data-decor=""
+      viewBox={`0 0 ${String(w)} ${String(h)}`}
+      width={w}
+      height={h}
       aria-hidden="true"
       focusable="false"
     >
-      {[8, 18, 28, 38].map((y) => (
-        <path key={y} d={`M0,${String(y)} Q200,${String(y - 12)} 400,${String(y)}`} />
+      {stems.map((d) => (
+        <path key={d} className="stem" d={d} />
       ))}
+      {leaves.map(([x, y, a, s, c]) => (
+        <path
+          key={x}
+          className={`leaf c${String(c)}`}
+          transform={`translate(${String(x)} ${String(y)}) rotate(${String(a)}) scale(${String(s)})`}
+          d={LEAF}
+        />
+      ))}
+      {name === 'bough' ? (
+        <path
+          className="fruit"
+          transform="translate(30 39) rotate(187 33 40)"
+          d="M28,20 L26.5,11 L30.5,14.5 L33,9 L35.5,14.5 L39.5,11 L38,20 C48,23 55,31 55,40 C55,52 45,61 33,61 C21,61 11,52 11,40 C11,31 18,23 28,20Z"
+        />
+      ) : null}
     </svg>
   )
 }
 
-/** The eye mark of the header. */
+/** (cr-11-T97; brand.md 2a, DS-151) The logo in the public header: two leaves half a turn apart
+ *  around a round iris (design/icons/mark.svg). Never mirrored, turned or animated. */
 export function Mark(): ReactElement {
   return (
-    <svg className="mark" viewBox="0 0 34 34" aria-hidden="true" focusable="false">
-      <path className="ln" d="M3,17 Q17,4 31,17 Q17,30 3,17Z" />
-      <circle className="ir" cx="17" cy="17" r="5.5" />
+    <svg className="mark" viewBox="3 12 58 40" aria-hidden="true" focusable="false">
+      <path d="M4 34A31 31 0 0 1 56 22A48 48 0 0 0 4 34ZM60 30A31 31 0 0 1 8 42A48 48 0 0 0 60 30Z" />
+      <circle cx="32" cy="32" r="8.5" />
     </svg>
   )
 }

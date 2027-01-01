@@ -4,6 +4,7 @@
 // but the admin out of /staff/admin/; while acting, the acted-as role decides, so an acting admin
 // never reaches it.
 import {
+  one,
   portalPaths,
   staffLoginForm,
   toInstant,
@@ -15,8 +16,11 @@ import {
   type FormValues,
   type PersonRef,
   type StaffRef,
+  nameFor,
+  type PersonNames,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
+import { isRemovedLogin } from '../db/staff.js'
 import {
   activeLoginsPerRole,
   calendarStatement,
@@ -24,20 +28,24 @@ import {
   calendarWithoutLogin,
   disableLoginStatement,
   enableLoginStatement,
-  endSessionsIfDisabledStatement,
+  endSessionsIfDisabledStatements,
   eventsOfRequests,
   first,
   loginById,
   loginsByIds,
   openAdminRequests,
   patientRefsByIds,
+  staffLoginStatement,
   takeFormToken,
   type AdminRequestRow,
   type PersonRow,
+  personRefOf,
 } from '../db/index.js'
-import { newLoginWithOtp, newOneTime } from '../records/links.js'
+import { newOneTime } from '../records/links.js'
 import { registerAdminFigures } from './admin-figures.js'
 import { registerAdminReports, usersWithForm } from './admin-reports.js'
+import { mustChangeFor } from '../diary/index.js'
+import { cardsFor, staffCounts } from './home.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actorOf,
@@ -60,14 +68,24 @@ export function authorOf(
   lang: CoreLang,
   login: number,
   actingAdmin: number | null,
-  record = '',
+  record: PersonNames | null = null,
 ): AuthorVM {
   const ref = (id: number): StaffRef | { id: number; patient: true; name: string } => {
     const p = people.get(id)
     // (1.20.0, bug cr-8-audience-2-p1-5, DS-74) A patient is a person: the login's own record,
     // else `record`, the one the line was written on; never the sign-in number.
     if (p === undefined || p.role === 'patient') {
-      return { id, patient: true, name: p?.person ?? record }
+      const person =
+        p === undefined || p.self_first === null
+          ? record
+          : {
+              first: p.self_first,
+              last: p.self_last ?? '',
+              firstEn: p.self_first_en ?? '',
+              lastEn: p.self_last_en ?? '',
+            }
+      // (cr-11-T175, Q25) The server joins this one string, in the page's language.
+      return { id, patient: true, name: person === null ? '' : nameFor(lang, person) }
     }
     const name = (lang === 'fa' ? p.name_fa : p.name_en) || p.sign_in
     return { id, name, role: p.role, title: p.title }
@@ -120,16 +138,8 @@ export async function requestVMs(
     patientRefsByIds(ctx.db, [...patientIds]),
   ])
   const byLogin = new Map(people.map((p) => [p.id, p]))
-  const byPatient = new Map<number, PersonRef>(
-    patients.map((p) => [
-      p.id,
-      { id: p.id, number: p.number, first: p.first_name, last: p.last_name },
-    ]),
-  )
-  const recordName = (id: number | null) => {
-    const p = id === null ? undefined : byPatient.get(id)
-    return p === undefined ? '' : `${p.first} ${p.last}`.trim()
-  }
+  const byPatient = new Map<number, PersonRef>(patients.map((p) => [p.id, personRefOf(p)]))
+  const recordName = (id: number | null) => (id === null ? null : (byPatient.get(id) ?? null))
   return rows.map((r) => ({
     id: r.id,
     kind: r.kind,
@@ -149,6 +159,7 @@ export async function requestVMs(
         event: e.action === 'done' || e.action === 'declined' ? e.action : 'raised',
       })),
     can: { decide: r.status === 'open' && canDecide(r) },
+    erase: r.erase === 1,
   }))
 }
 
@@ -159,9 +170,18 @@ async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
     openRequests(ctx, lang),
     activeLoginsPerRole(ctx.db),
   ])
+  const home = await staffCounts(ctx, chrome)
+  const cards = cardsFor('admin', home.counts, home.status.services.off.length > 0)
   return portalPage(
     200,
-    portalRenderer(ctx).admin.home({ chrome, openRequests: openRequestsVM, counts }),
+    portalRenderer(ctx).admin.home({
+      chrome,
+      openRequests: openRequestsVM,
+      counts,
+      cards,
+      ...home.status,
+      mustChange: await mustChangeFor(ctx.db, 'admin', ctx.now),
+    }),
   )
 }
 
@@ -182,7 +202,7 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
   ) => {
     const [chrome, calendars] = await Promise.all([
       portalChrome(ctx, sessionOf(ctx), lang),
-      calendarsWithoutLogin(ctx.db),
+      calendarsWithoutLogin(ctx.db, ctx.now),
     ])
     return portalPage(
       status,
@@ -196,6 +216,7 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
             (c.id === 1 ? ctx.config.doctor.name[lang] : ''),
           role: 'doctor',
           title: c.title,
+          upcoming: c.upcoming,
         })),
         form: { token: freshToken(), ...form },
       }),
@@ -211,8 +232,19 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
     path,
     async ({ ctx, body }) => {
       const form = staffLoginForm(body)
+      // (cr-11, R56, BA-105) With a calendar that has no account, a doctor says which one they
+      // use: nothing is assumed, a direct POST included.
+      const unanswered =
+        one(body, 'role') === 'doctor' &&
+        one(body, 'doctor') === '' &&
+        (await calendarsWithoutLogin(ctx.db, ctx.now)).length > 0
+      const calendarErrors: FieldError[] = unanswered ? [{ field: 'doctor', code: 'required' }] : []
       if (!form.ok) {
-        return page(ctx, 422, { values: form.values, errors: form.errors, problem: null })
+        const errors = [...form.errors, ...calendarErrors]
+        return page(ctx, 422, { values: form.values, errors, problem: null })
+      }
+      if (unanswered) {
+        return page(ctx, 422, { values: form.values, errors: calendarErrors, problem: null })
       }
       const d = form.data
       const values = form.values
@@ -232,16 +264,20 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
       const otp = await newOneTime(ctx.now, ctx.staffKey)
       const actor = actorOf(sessionOf(ctx))
       // One batch: the login (its email is its sign-in), a doctor's calendar, the audit line.
-      await ctx.db.batch([
-        newLoginWithOtp(ctx.db, otp, {
-          signIn: d.email,
+      // (bug cr-11-sit3-pen-02) The login's insert itself asks that the calendar is free.
+      const [made] = await ctx.db.batch([
+        staffLoginStatement(ctx.db, {
           email: d.email,
           role: d.role,
           nameFa: d.nameFa,
           nameEn: d.nameEn,
+          hash: otp.hash,
+          otpExpiresAt: otp.expires,
           at: ctx.now,
           by: actor,
+          calendar: d.role === 'doctor' ? d.doctor : null,
         }),
+        audit(ctx, 'login_create', { login: { signIn: d.email }, afterChange: true }),
         ...(d.role === 'doctor'
           ? [
               calendarStatement(ctx.db, {
@@ -254,9 +290,13 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
               }),
             ]
           : []),
-        audit(ctx, 'login_create', { login: { signIn: d.email } }),
       ])
-      return oneTimePage(ctx, lang, 'staff', d.email, otp, portalPaths.admin.home(lang))
+      if (made?.meta.changes !== 1) {
+        const errors: FieldError[] = [{ field: 'doctor', code: 'invalid' }]
+        return page(ctx, 422, { values, errors, problem: null })
+      }
+      const owner = lang === 'fa' ? d.nameFa : d.nameEn
+      return oneTimePage(ctx, lang, 'staff', d.email, otp, portalPaths.admin.home(lang), owner)
     },
     'admin.staff_logins',
   )
@@ -270,6 +310,11 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
   // table with notice `saved` (P12); refused: the users table with `form.problem` (409).
   const refused = (ctx: Ctx, problem: 'self' | 'last_admin') =>
     usersWithForm(ctx, lang, 409, { token: '', values: {}, errors: [], problem })
+  /** Nothing was written: already so, or a deletion removed the login meanwhile (404, Q11 (d)). */
+  const unchanged = async (ctx: Ctx, id: number) => {
+    const now = await loginById(ctx.db, id)
+    return now === null || isRemovedLogin(now) ? notFoundIn(ctx, lang) : seeOther(users)
+  }
   for (const op of ['disable', 'enable'] as const) {
     const path = portalPaths.admin.user(lang, 0, op).replace('/0/', '/:lid/')
     routes.get(path, () => Promise.resolve(seeOther(users)), 'signed-in')
@@ -279,7 +324,7 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
         const session = sessionOf(ctx)
         const lid = idOf(params.lid)
         const login = lid === null ? null : await loginById(ctx.db, lid)
-        if (login === null) return notFoundIn(ctx, lang)
+        if (login === null || isRemovedLogin(login)) return notFoundIn(ctx, lang)
         if (session.actingAs !== null) return forbiddenIn(ctx, lang)
         // (cr-8-sit2-pen-02; standards 13g, P14) The audit line and the notice only when the
         // guarded change took effect; a repeat changes nothing and records nothing.
@@ -288,7 +333,8 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
             enableLoginStatement(ctx.db, login.id),
             audit(ctx, 'login_enable', { login: login.id, afterChange: true }),
           ])
-          if (enabled?.meta.changes === 1) await noticeFor(ctx, 'saved').run()
+          if (enabled?.meta.changes !== 1) return unchanged(ctx, login.id)
+          await noticeFor(ctx, 'saved').run()
           return seeOther(users)
         }
         // 409 `self` and `last_admin` (BA-45).
@@ -304,13 +350,13 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
         const [disabled] = await ctx.db.batch([
           disableLoginStatement(ctx.db, login.id),
           audit(ctx, 'login_disable', { login: login.id, afterChange: true }),
-          endSessionsIfDisabledStatement(ctx.db, login.id),
+          ...endSessionsIfDisabledStatements(ctx.db, login.id, ctx.now),
         ])
         if (disabled?.meta.changes !== 1) {
           // Refused by the last-admin guard (a concurrent disable): 409; already disabled: done.
           const now = await loginById(ctx.db, login.id)
           if (now?.status === 'active') return refused(ctx, 'last_admin')
-          return seeOther(users)
+          return unchanged(ctx, login.id)
         }
         await noticeFor(ctx, 'saved').run()
         return seeOther(users)

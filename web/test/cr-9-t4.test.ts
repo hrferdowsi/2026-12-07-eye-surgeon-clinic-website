@@ -14,6 +14,7 @@ import { adminDict } from '../src/i18n/admin.js'
 import { admin2Dict } from '../src/i18n/admin-2.js'
 import { portalDict } from '../src/i18n/portal.js'
 import { notesDict } from '../src/i18n/notes.js'
+import { homeDict } from '../src/i18n/home.js'
 import { patientDict } from '../src/i18n/patient.js'
 import { staffDict } from '../src/i18n/staff.js'
 import { visitsDict } from '../src/i18n/visits.js'
@@ -33,6 +34,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -139,8 +141,8 @@ describe('bug cr-8-audience-1-p2-2 (1.20.0 StaffAdminRequestsVM.subject): a refu
         expect(form, `${lang}/${id}`).toContain('raise__subject')
         const t = text(form)
         expect(t).toContain(`${PORTAL_NAMES.mother.first} ${PORTAL_NAMES.mother.last}`)
-        // the patient number, grouped, in the page's digits
-        expect(form).toMatch(/<bdi dir="ltr">[0-9۰-۹ ]{7,8}<\/bdi>/)
+        // the patient number, one run, in the page's digits
+        expect(form).toMatch(/<bdi class="code" dir="ltr">[0-9۰-۹]{7}<\/bdi>/)
       }
   })
   it('a general request names no record', () => {
@@ -189,13 +191,13 @@ describe('bugs cr-8-accessibility-p1-3, cr-8-sit11-accessibility-2 (WCAG 3.3.1, 
       const m = page(lang, 'admin-merge-choose-refused')
       const e = admin2Dict(lang).merge.errors
       const sum =
-        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary">[\s\S]*?<\/div>/.exec(
+        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary" autofocus="">[\s\S]*?<\/div>/.exec(
           m,
         )?.[0] ?? ''
       expect(sum).toContain('href="#mg-keep"')
       expect(sum).toContain('href="#mg-other"')
       expect(text(/<p class="error" id="mg-keep-e">[\s\S]*?<\/p>/.exec(m)?.[0] ?? '')).toContain(
-        e.keep?.required,
+        portalDict(lang).combo.choose,
       )
       expect(text(/<p class="error" id="mg-other-e">[\s\S]*?<\/p>/.exec(m)?.[0] ?? '')).toContain(
         e.other?.invalid,
@@ -215,9 +217,11 @@ describe('bug cr-8-accessibility-p1-5 (S2; WCAG 3.3.1; 1.20.0): a refused reply 
   it('is drawn beside the reply box of the same thread, the text kept and the summary focusable', () => {
     for (const lang of LANGS) {
       const m = page(lang, 'staff-thread-refused-typed')
-      const reply = /<form class="write"[\s\S]*?<\/form>/.exec(m)?.[0] ?? ''
+      const reply = /<form class="thread__reply"[\s\S]*?<\/form>/.exec(m)?.[0] ?? ''
       expect(reply).toContain('name="thread" value=')
-      expect(reply).toMatch(/<div class="errsum" role="alert" tabindex="-1" data-focus="summary">/)
+      expect(reply).toMatch(
+        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary" autofocus="">/,
+      )
       expect(reply).toContain('href="#th-text"')
       expect(reply).toMatch(/<textarea[^>]*id="th-text"[^>]*aria-invalid="true"[^>]*>REPLY-KEPT/)
       expect(text(reply)).toContain(notesDict(lang).text.too_long)
@@ -301,19 +305,19 @@ describe('bug cr-8-audience-2-p1-6 (DS-66; patient.fa.html#book-time): the porta
     for (const lang of LANGS) {
       const m = page(lang, 'portal-patient-book-time')
       const form = /<form[^>]*data-weeks=""[^>]*>[\s\S]*?<\/form>/.exec(m)?.[0] ?? ''
-      const weeks = form.match(/data-pweek="\d+"/g) ?? []
+      const weeks = form.match(/data-week="\d+"/g) ?? []
       expect(weeks.length).toBeGreaterThan(1)
-      expect(form).toContain('href="#bk-week-2" data-pager="next"')
-      expect(form).toContain('href="#bk-week-1" data-pager="prev"')
+      expect(form).toContain('href="#week-2" data-pager="next"')
+      expect(form).toContain('href="#week-1" data-pager="prev"')
       // without script nothing is hidden: every week is in the page
-      expect(form).not.toMatch(/data-pweek="\d+"[^>]*hidden/)
+      expect(form).not.toMatch(/data-week="\d+"[^>]*hidden/)
     }
   })
 })
 
 /** The patient sections bar: the link to the record section. */
 const recordTab = (html: string) =>
-  /<nav class="tabs tabs--wrap"[^>]*>[\s\S]*?<\/nav>/
+  /<nav class="tabs"[^>]*>[\s\S]*?<\/nav>/
     .exec(html)?.[0]
     .match(/<a\b[^>]*\/portal\/record\/"[\s\S]*?<\/a>/)?.[0] ?? ''
 describe('DS-89, BA-70, BA-89 (bug cr-8-sit9-mobile-4 item 3; P2, P14): the waiting question', () => {
@@ -368,7 +372,7 @@ describe('DS-89, BA-70, BA-89 (bug cr-8-sit9-mobile-4 item 3; P2, P14): the wait
     for (const lang of LANGS) {
       const m = page(lang, 'portal-patient-home-surgery')
       expect(m).not.toContain('pcard--key')
-      expect(text(m)).toContain(patientDict(lang).noQuestions)
+      expect(text(m)).toContain(homeDict(lang).patient.messages.none)
       const all = pages.get(`${lang}/portal-patient-home-questions`) ?? ''
       expect(/<title>[^<]*<\/title>/.exec(all)?.[0]).not.toContain('QSTART')
       expect(all).not.toMatch(/(href|action)="[^"]*QSTART/)
@@ -512,7 +516,7 @@ describe('bug cr-8-audience-1-p1-2 (design-spec "Row buttons", "Who sees which c
     for (const lang of LANGS) {
       const m = page(lang, 'portal-staff-visits')
       const w = visitsDict(lang).payment
-      const rows = m.match(/<li class="row[^"]*">[\s\S]*?<\/li>/g) ?? []
+      const rows = m.match(/<li class="visit"[^>]*>[\s\S]*?<\/li>/g) ?? []
       const pays = rows.filter((r) => /\/visits\/#pay-\d+"/.test(r))
       expect(pays).toHaveLength(3)
       for (const r of pays)
@@ -626,7 +630,7 @@ describe('bug cr-8-accessibility-p2-1 (Keyboard order): a send that keeps the pa
   it('the one-shot notice is the #done target, focusable, with role="status"', () => {
     for (const lang of LANGS)
       expect(page(lang, 'portal-patient-home-added')).toMatch(
-        /<p class="notice" role="status" id="done" tabindex="-1">/,
+        /<p class="notice notice--ok" role="status" id="done" tabindex="-1">/,
       )
   })
 })

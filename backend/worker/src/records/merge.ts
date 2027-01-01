@@ -6,6 +6,7 @@
 // merged record stays as an archived tombstone with `merged_into` set. Every statement is guarded
 // by both records being live, so a merge that lost a race changes nothing.
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { MEDICAL } from '../db/erase.js'
 import { first, type AdminRequestRow } from '../db/index.js'
 
 export interface MergeCounts {
@@ -33,31 +34,49 @@ export async function mergeCounts(db: D1Database, other: number): Promise<MergeC
   return row ?? { visits: 0, notes: 0, messages: 0, payments: 0, links: 0 }
 }
 
-/** Both records live (not merged) and different: the guard of every statement. */
-const LIVE = `EXISTS (SELECT 1 FROM patient k WHERE k.id = ?1 AND k.merged_into IS NULL AND k.deleted_at IS NULL)
-  AND EXISTS (SELECT 1 FROM patient o WHERE o.id = ?2 AND o.merged_into IS NULL AND o.deleted_at IS NULL AND o.id <> ?1)`
+/** Both records live (not merged) and different: the guard of every statement. A statement of
+ *  another file that belongs to the merge stands before the tombstone and carries it too. */
+export const mergeable = (keep: string, other: string): string =>
+  `EXISTS (SELECT 1 FROM patient k WHERE k.id = ${keep} AND k.merged_into IS NULL AND k.deleted_at IS NULL)
+  AND EXISTS (SELECT 1 FROM patient o WHERE o.id = ${other} AND o.merged_into IS NULL AND o.deleted_at IS NULL AND o.id <> ${keep})`
+const LIVE = mergeable('?1', '?2')
+
+const MOVES_WITH: Readonly<Record<string, readonly string[]>> = {
+  mobile: ['mobile_cc'],
+  landline: ['landline_cc'],
+  em_tel: ['em_tel_cc'],
+  em_name: ['em_first', 'em_last'],
+}
 
 /** The merge's statements, in order; `columns` are the record columns whose value is taken from
  *  `other` (each a fixed column name of COLUMN_OF, never typed by a user). The tombstone update
- *  comes last but one; put the audit lines after it. */
+ *  comes last: it changes its row only when the merge happened (else 409 `merged`); put the
+ *  audit lines straight after it. */
 export function mergeStatements(
   db: D1Database,
   keep: number,
   other: number,
   columns: readonly string[],
   at: number,
+  /** (cr-11) The kept record's loose names after the pick. */
+  keys: { name_key: string; name_key_en: string } | null = null,
 ): D1PreparedStatement[] {
   // Only the statements that use ?3 bind it (D1 refuses a value bound to no parameter).
   const s = (sql: string) =>
     sql.includes('?3') ? db.prepare(sql).bind(keep, other, at) : db.prepare(sql).bind(keep, other)
-  const picks = columns.map((c) => `${c} = (SELECT o.${c} FROM patient o WHERE o.id = ?2)`)
-  const names = columns.some((c) => c === 'first_name' || c === 'last_name')
-    ? [`name_key = (SELECT o.name_key FROM patient o WHERE o.id = ?2)`]
-    : []
+  // (cr-11) A number moves with its code, the emergency contact's name with its split.
+  const moved = columns.flatMap((c) => [c, ...(MOVES_WITH[c] ?? [])])
+  const picks = moved.map((c) => `${c} = (SELECT o.${c} FROM patient o WHERE o.id = ?2)`)
+  const names = keys === null ? [] : ['name_key = ?3', 'name_key_en = ?4']
+  const update = `UPDATE patient SET ${[...picks, ...names].join(', ')} WHERE id = ?1 AND ${LIVE}`
   return [
     ...(picks.length === 0
       ? []
-      : [s(`UPDATE patient SET ${[...picks, ...names].join(', ')} WHERE id = ?1 AND ${LIVE}`)]),
+      : [
+          keys === null
+            ? s(update)
+            : db.prepare(update).bind(keep, other, keys.name_key, keys.name_key_en),
+        ]),
     s(`UPDATE booking SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE note SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE patient_message SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
@@ -66,10 +85,14 @@ export function mergeStatements(
     s(`UPDATE follow_up SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE admin_request SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE admin_request SET other_patient_id = ?1 WHERE other_patient_id = ?2 AND ${LIVE}`),
-    // Links: a login linked to both keeps its link to the kept record; a second self link of a
-    // login is impossible (one self link per login), so the rest move as they are.
+    // Links: a login linked to both keeps its link to the kept record. When the kept record has a
+    // `self` link, the merged record's `self` login moves as `other` (contract 1.27.10): a record
+    // never has two. Then the rest move.
     s(`DELETE FROM login_patient WHERE patient_id = ?2 AND login_id IN
          (SELECT login_id FROM login_patient WHERE patient_id = ?1) AND ${LIVE}`),
+    s(`UPDATE login_patient SET relationship = 'other'
+       WHERE patient_id = ?2 AND relationship = 'self' AND EXISTS (SELECT 1 FROM login_patient
+         WHERE patient_id = ?1 AND relationship = 'self') AND ${LIVE}`),
     s(`UPDATE login_patient SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     // (change request merge-keeps-number) The moved numbers become aliases, so the kept
     // record's own number stays its own even when the merged record is the older one.
@@ -83,6 +106,11 @@ export function mergeStatements(
     s(`UPDATE patient SET pathway_stage = coalesce((SELECT e.stage FROM pathway_event e
          WHERE e.patient_id = ?1 ORDER BY e.at DESC, e.id DESC LIMIT 1), pathway_stage)
        WHERE id = ?1 AND ${LIVE}`),
+    // (cr-11, Q8) An agreement is carried, date, source and recorder together, only to a record
+    // that has none. Each SET reads the row as it was before this update.
+    s(`UPDATE patient SET (consent_at, consent_source, consent_by) =
+         (SELECT o.consent_at, o.consent_source, o.consent_by FROM patient o WHERE o.id = ?2)
+       WHERE id = ?1 AND consent_at IS NULL AND ${LIVE}`),
     // Last: the tombstone. After it the guard is false, so nothing above can run twice.
     s(`UPDATE patient SET merged_into = ?1, archived_at = coalesce(archived_at, ?3)
        WHERE id = ?2 AND ${LIVE}`),
@@ -139,7 +167,7 @@ export function requestDoneStatements(
     'merged' in done
       ? `kind = 'merge' AND patient_id = ?5 AND other_patient_id = ?5`
       : 'deleted' in done
-        ? `kind = 'delete' AND patient_id = ?4`
+        ? `kind = 'delete' AND erase = 0 AND patient_id = ?4`
         : `kind = 'archive' AND patient_id = ?4`
   return [
     db
@@ -170,6 +198,8 @@ export function requestAnswers(
     | { op: 'archive' | 'restore' | 'delete'; id: number },
 ): boolean {
   if (req?.status !== 'open') return false
+  // (1.27.9, R103) A patient's erase request is answered on the erase page only.
+  if ('op' in action && action.op === 'delete' && req.erase === 1) return false
   if ('merge' in action) {
     const { keep, other } = action.merge
     return (
@@ -199,15 +229,19 @@ export function recordActionStatement(
     .bind(id, action, reason, w.at, w.author, w.actingAdmin)
 }
 
-/** Nothing refers to the record that delete must keep: no checked-in visit, note, message or
- *  payment (R64, BA-56). Binds ?1, the record. */
-const EMPTY = `NOT EXISTS (SELECT 1 FROM booking WHERE patient_id = ?1
-      AND (arrived_at IS NOT NULL OR visit_state IN ('arrived', 'in_exam', 'seen')))
-  AND NOT EXISTS (SELECT 1 FROM note WHERE patient_id = ?1)
-  AND NOT EXISTS (SELECT 1 FROM patient_message WHERE patient_id = ?1)
-  AND NOT EXISTS (SELECT 1 FROM staff_message WHERE patient_id = ?1)
-  AND NOT EXISTS (SELECT 1 FROM payment pa JOIN booking b ON b.id = pa.booking_id
-    WHERE b.patient_id = ?1)`
+/** Nothing refers to the record that delete must keep (R64, BA-56): it holds nothing medical, by
+ *  the one rule of db/erase.ts. Binds ?1, the record. */
+const EMPTY = `NOT ${MEDICAL}`
+
+/** (1.27.9, R103) The patient has asked for this record's information to be deleted and the
+ *  request is open: the record's delete (R64) is not the answer to it. Binds ?1, the record. */
+const ERASE_ASKED = `EXISTS (SELECT 1 FROM admin_request
+  WHERE patient_id = ?1 AND status = 'open' AND kind = 'delete' AND erase = 1)`
+
+/** True while an erase request of the record is open (then delete is 422). */
+export async function isEraseAsked(db: D1Database, id: number): Promise<boolean> {
+  return (await first<{ ok: number }>(db, `SELECT (${ERASE_ASKED}) AS ok`, id))?.ok === 1
+}
 
 /** True when the record may be deleted (else 409 `not_empty`). */
 export async function isEmptyRecord(db: D1Database, id: number): Promise<boolean> {
@@ -216,9 +250,10 @@ export async function isEmptyRecord(db: D1Database, id: number): Promise<boolean
 
 /** (Change request admin-delete-tombstone; contract 1.16.0) Delete erases the record in place:
  *  one guarded statement empties every personal column and sets `deleted_at` and `archived_at`,
- *  only when the record is live and empty. The statements after it run only when it did: its
+ *  only when the record is live, empty and has no open erase request. The statements after it run only when it did: its
  *  links are removed, its bookings (never checked in, by the guard) are unlinked and kept (R37),
- *  no session keeps it open, and its pathway events and follow-ups are deleted. Its numbers stay issued and point at the erased row. Put the
+ *  and no session keeps it open. It has no pathway stage or check-up, by the guard (Q11 g). Its
+ *  numbers stay issued and point at the erased row. Put the
  *  reason (recordActionStatement) straight after the first statement. */
 export function deleteStatements(db: D1Database, id: number, at: number): D1PreparedStatement[] {
   const done = `EXISTS (SELECT 1 FROM patient WHERE id = ?1 AND deleted_at = ?2)`
@@ -230,13 +265,13 @@ export function deleteStatements(db: D1Database, id: number, at: number): D1Prep
          postal_code = '', em_name = '', em_rel = '', em_tel = NULL, insurer = '',
          insurance_no = '', supp_insurer = '', supp_no = '', lang = NULL, referral_source = NULL,
          referral_name = '', consent_at = NULL, consent_by = NULL, verified = 0,
-         possible_duplicate = 0, pathway_stage = 'none', deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
-       WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND ${EMPTY}`),
+         possible_duplicate = 0, pathway_stage = 'none', first_name_en = '', last_name_en = '',
+         name_key_en = '', name_check = 0, mobile_cc = NULL, landline_cc = NULL, em_first = '',
+         em_last = '', em_tel_cc = NULL, consent_source = NULL, last_message_at = NULL, deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
+       WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND ${EMPTY}
+         AND NOT ${ERASE_ASKED}`),
     s(`DELETE FROM login_patient WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE booking SET patient_id = NULL WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE session SET current_patient = NULL WHERE current_patient = ?1 AND ${done}`),
-    // (1.18.0, bug cr-8-sit10-pen-01) R64 "for good": its pathway and follow-ups, free text included.
-    s(`DELETE FROM follow_up WHERE patient_id = ?1 AND ${done}`),
-    s(`DELETE FROM pathway_event WHERE patient_id = ?1 AND ${done}`),
   ]
 }

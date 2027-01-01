@@ -56,6 +56,8 @@ function builtPages(): string[] {
 test('BA-19, R29: area and topic pages book with their area; every other page books plainly', async ({
   browser,
 }) => {
+  // Some 800 pages since cr-11-T122 built each one in every state of its services.
+  test.setTimeout(360_000)
   const expected = areaPages()
   const built = builtPages()
   expect(expected.size, 'area and topic pages in content/').toBeGreaterThan(20)
@@ -69,16 +71,20 @@ test('BA-19, R29: area and topic pages book with their area; every other page bo
   const problems: string[] = []
   let withLinks = 0
   for (const path of built) {
-    const res = await page.goto(`${baseUrl('sample')}${path}`)
+    const res = await page.goto(`${baseUrl('sample')}${path}`, { waitUntil: 'domcontentloaded' })
     expect([200, 404, 500], path).toContain(res?.status())
-    const lang = (await page.locator('html').getAttribute('lang')) as Lang
-    const header = await page
-      .locator('a.top__book')
-      .evaluateAll((as) => as.map((a) => a.getAttribute('href')))
-    const bar = await page
-      .locator('.bar a.btn:not(.bar__call)')
-      .evaluateAll((as) => as.map((a) => a.getAttribute('href')))
-    const area = expected.get(path)
+    // One question a page: over a thousand pages, each trip to the browser counts on a slow machine.
+    const { lang, header, bar } = await page.evaluate(() => {
+      const hrefs = (selector: string) =>
+        [...document.querySelectorAll(selector)].map((a) => a.getAttribute('href'))
+      return {
+        lang: document.documentElement.lang as Lang,
+        header: hrefs('a.top__book'),
+        bar: hrefs('.bar a.btn:not(.bar__call)'),
+      }
+    })
+    // (cr-11-T122) a page of a switched-off state books as the page of the same path
+    const area = expected.get(path.replace(/^\/_state\/[abc]+/, ''))
     const want = area === undefined ? paths.booking(lang) : `${paths.booking(lang)}#${area}`
     if (area !== undefined && (header.length !== 1 || bar.length !== 1))
       problems.push(

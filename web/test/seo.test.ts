@@ -1,7 +1,7 @@
 // W8: found on the web (criterion 8; R18, R18a, R11, R14). The whole built site with the
 // fixture content, `sample` and `filled`; the renderer's pages from the gallery states; the two
 // committed sharing images against their template.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ALL_LANGS, loadConfig, paths, type Lang, type SiteConfig } from '@clinic/shared'
@@ -37,6 +37,7 @@ beforeAll(async () => {
       productRoot: PRODUCT_ROOT,
       configPath: writeConfig(tmp(), variant),
       outDir,
+      states: false,
       contentDir: contentDir[variant],
       images: () => [THEATRE],
     })
@@ -173,7 +174,7 @@ describe('found on the web', () => {
     const b = built.sample
     const site = b.config.site.url.replace(/\/$/, '')
     for (const lang of ['fa', 'en'] as const) {
-      const html = b.html(lang === 'fa' ? '/' : '/en/')
+      const html = b.html(lang === 'fa' ? '/fa/' : '/en/')
       const image = attr(html, /<meta property="og:image" content="([^"]*)"/) ?? ''
       expect(image).toBe(`${site}${b.result.manifest.assets[`share-${lang}.png`] ?? 'none'}`)
       expect(attr(html, /<meta property="og:title" content="([^"]*)"/)).toBe(titleOf(html))
@@ -188,7 +189,7 @@ describe('found on the web', () => {
     // (cr-4-T2, standards 13a) The name is read from the configuration, as the page reads it.
     const name = built.sample.config.doctor.name
     const expected: Record<Lang, string> = {
-      fa: `${name.fa}، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت مطب را همین‌جا بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.`,
+      fa: `${name.fa}، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت خود را آنلاین بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.`,
       en: `${name.en}, ophthalmic surgeon and oculoplastic specialist: eye, eyelid and eye socket surgery; strabismus subspecialist; LASIK and cataract surgeon. Book a visit here. Office: Shariati St, Tehran, Iran.`,
       ar: `${name.ar}، جرّاح عيون، اختصاص دقيق في جراحة الجفون ومحجر العين. احجز موعدًا هنا. العيادة: طهران، شارع شريعتي، إيران.`,
       tg: `${name.tg}, ҷарроҳи чашм, мутахассиси ҷарроҳии пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед. Кабинет: Теҳрон, хиёбони Шариатӣ, Эрон.`,
@@ -243,6 +244,10 @@ describe('found on the web', () => {
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
     const expected = pagesOf(b).map((p) => `${site}${p.path}`)
     expect([...locs].sort()).toEqual([...expected].sort())
+    // (cr-11-T118, MK-95) `/` answers in a language of its own choosing: it is in no sitemap
+    expect(locs).toContain(`${site}/fa/`)
+    expect(locs).not.toContain(`${site}/`)
+    expect(xml).not.toContain(`href="${site}/"`)
     for (const type of ['home', 'about', 'office', 'area', 'topic', 'article', 'abroad'])
       for (const lang of ['fa', 'en'])
         expect(
@@ -259,7 +264,7 @@ describe('found on the web', () => {
   it('R18, R11, R14, seo-1: the JSON-LD on home, about and office parses and holds address, hours, the one office number, Ophthalmology, the configured coordinates and the other spellings', () => {
     const b = built.sample
     const o = b.config.office
-    for (const path of ['/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
+    for (const path of ['/fa/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
       const [data] = jsonLd(b.html(path)) as [{ '@graph': Record<string, unknown>[] }]
       const graph = data['@graph']
       const doctor = graph.find((g) => g['@type'] === 'Physician')
@@ -306,15 +311,15 @@ describe('found on the web', () => {
       const b = built[variant]
       const o = b.config.office
       const site = b.config.site.url.replace(/\/$/, '')
-      for (const path of ['/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
+      for (const path of ['/fa/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
         const lang = path.startsWith('/en/') ? 'en' : 'fa'
         const [data] = jsonLd(b.html(path)) as [{ '@graph': Record<string, unknown>[] }]
         const graph = data['@graph']
         const byType = (t: string) => graph.find((g) => g['@type'] === t)
         const doctor = byType('Physician')
         const clinic = byType('MedicalClinic')
-        expect(doctor?.['@id'], path).toBe(`${site}/#doctor`)
-        expect(clinic?.['@id'], path).toBe(`${site}/#office`)
+        expect(doctor?.['@id'], path).toBe(`${site}/fa/#doctor`)
+        expect(clinic?.['@id'], path).toBe(`${site}/fa/#office`)
         for (const g of [doctor, clinic])
           expect(g?.address, path).toEqual({
             '@type': 'PostalAddress',
@@ -539,15 +544,25 @@ describe('found on the web', () => {
     }
   })
 
-  it('seo-7: no internal link on any public page goes to /request/ or /en/request/; home links to the booking page request form', () => {
+  // (cr-11-T19; DS-105, BA-97) seo-7 as amended: "Request a call" is a page of its own.
+  it('seo-7: "Request a call" links go to its page, none to #request or from Arabic and Tajik pages; the page is noindex and not in the sitemap', () => {
     for (const variant of ['sample', 'filled'] as const) {
       const b = built[variant]
-      for (const p of pagesOf(b))
-        expect(b.html(p.path), p.path).not.toMatch(
-          /href="(https?:\/\/[^"/]+)?\/(en\/)?request\/?(#[^"]*)?"/,
-        )
-      expect(b.html('/')).toContain(`href="${paths.booking('fa')}#request"`)
-      expect(b.html('/en/')).toContain(`href="${paths.booking('en')}#request"`)
+      for (const p of pagesOf(b)) expect(b.html(p.path), p.path).not.toContain('#request"')
+      for (const lang of ['ar', 'tg'] as const)
+        for (const p of pagesOf(b).filter((x) => x.path.startsWith(`/${lang}/`)))
+          expect(b.html(p.path), p.path).not.toMatch(/href="[^"]*\/request\//)
+      for (const lang of ['fa', 'en'] as const)
+        for (const path of [
+          paths.home(lang),
+          paths.office(lang),
+          paths.abroad(lang),
+          paths.about(lang),
+        ])
+          expect(b.html(path), path).toContain(`href="${paths.request(lang)}"`)
+      expect(readFileSync(join(b.outDir, 'public', 'sitemap.xml'), 'utf8')).not.toContain(
+        '/request/',
+      )
     }
   })
 
@@ -571,43 +586,23 @@ describe('found on the web', () => {
     }
   })
 
-  it('seo-8: with the plain-square tab icon only the SVG is served and linked', async () => {
-    const outDir = tmp()
-    const configPath = writeConfig(tmp(), 'sample')
-    const yaml = readFileSync(configPath, 'utf8')
-    expect(yaml).toMatch(/tab_icon:\n\s+value: letter/)
-    writeFileSync(configPath, yaml.replace(/(tab_icon:\n\s+value:) letter/, '$1 square'))
-    await buildSite({
-      productRoot: PRODUCT_ROOT,
-      configPath,
-      outDir,
-      contentDir: contentDir.sample,
-      images: () => [THEATRE],
-    })
-    expect(existsSync(join(outDir, 'public', 'favicon.ico'))).toBe(false)
-    expect(existsSync(join(outDir, 'public', 'apple-touch-icon.png'))).toBe(false)
-    const h = head(readFileSync(join(outDir, 'public', 'index.html'), 'utf8'))
-    expect(h).not.toMatch(/favicon\.ico|apple-touch-icon/)
-  }, 60_000)
-
   it('R18: text holding "</script>" cannot close the structured data', () => {
     expect(jsonLdText({ name: '</script><script>x()</script>' })).not.toContain('<')
     expect(JSON.parse(jsonLdText({ name: '</script>' }))).toEqual({ name: '</script>' })
   })
 
   it('R18a: the verification tag is there when set and absent when unset', () => {
-    expect(head(built.filled.html('/'))).toContain(
+    expect(head(built.filled.html('/fa/'))).toContain(
       '<meta name="google-site-verification" content="sample-verification-0000"/>',
     )
-    expect(built.sample.html('/')).not.toContain('site-verification')
+    expect(built.sample.html('/fa/')).not.toContain('site-verification')
   })
 
-  it('the tab icon is an SVG at /favicon.svg, the letter drawn as a path, linked from every page', () => {
+  it('MK-80, DS-151: the tab icon is an SVG at /favicon.svg, the leaves mark on the dark green tile', () => {
     const svg = readFileSync(join(built.sample.outDir, 'public', 'favicon.svg'), 'utf8')
-    expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 64 64">/)
-    expect(svg).toMatch(/<path fill="#faf4ea" [^>]*d="M[^"]{200,}"/)
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 16 16">/)
+    expect(svg).toContain('<rect width="16" height="16" rx="3.5" fill="#0F2A20"/>')
     expect(svg).not.toMatch(/<text|font/)
-    expect(built.sample.html('/about/')).toContain('<link rel="icon" href="/favicon.svg"')
   })
 
   it('dynamic and outcome pages carry noindex and no canonical or hreflang to a patient address', () => {

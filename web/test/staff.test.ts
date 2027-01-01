@@ -22,6 +22,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -38,10 +39,17 @@ const body = (html: string) => html.slice(html.indexOf('<body'))
 const forms = (html: string) =>
   [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)].map((m) => m[0])
 const names = (form: string) =>
-  [...new Set([...form.matchAll(/\sname="([^"]+)"/g)].map((m) => m[1] ?? ''))].sort()
+  // The name of a `details` groups the days of the booking's list and is not sent.
+  [
+    ...new Set(
+      [...form.replace(/<details[^>]*>/g, '').matchAll(/\sname="([^"]+)"/g)].map((m) => m[1] ?? ''),
+    ),
+  ].sort()
 const action = (form: string) => /action="([^"]+)"/.exec(form)?.[1] ?? ''
 
 // openapi.yaml: the fields each staff POST takes (request bodies), by route pattern.
+// (cr-11-T50, Q1, Q2) The name in two fields and the phone in three parts, with its hidden one.
+const PERSON = ['first', 'last', 'first_en', 'last_en', 'tel', 'tel_cc', 'tel_country', 'tel_was']
 const CONTRACT: [RegExp, string[]][] = [
   [/^\/staff\/sign-in\/$/, ['pass', 'user']],
   [/^\/staff\/sign-out\/$/, ['csrf']],
@@ -49,11 +57,15 @@ const CONTRACT: [RegExp, string[]][] = [
   // (cr-8, openapi "Staff paths of cr-1 to cr-7") StaffBookingForm gains `op` (cr-8-T45, DS-84).
   [
     /^\/staff\/bookings\/$/,
-    ['age', 'child', 'csrf', 'name', 'note', 'op', 'reason', 'request_id', 'slot', 'tel'],
+    [
+      ...['age', 'child', 'csrf', ...PERSON, 'note', 'op', 'reason', 'request_id', 'slot'],
+      // (openapi Q24, cr-11-T130; `doctor` cr-8-T17, `follow_up` cr-8-T36)
+      ...['month', 'shown_month', 'doctor', 'follow_up'],
+    ],
   ],
   [/^\/staff\/bookings\/\d+\/confirm\/$/, ['csrf']],
   [/^\/staff\/bookings\/\d+\/cancel\/$/, ['csrf', 'free']],
-  [/^\/staff\/(bookings|requests)\/\d+\/edit\/$/, ['age', 'child', 'csrf', 'name', 'note', 'tel']],
+  [/^\/staff\/(bookings|requests)\/\d+\/edit\/$/, ['age', 'child', 'csrf', ...PERSON, 'note']],
   [/^\/staff\/(bookings|requests)\/\d+\/delete\/$/, ['csrf']],
   [/^\/staff\/requests\/\d+\/(called|closed)\/$/, ['csrf']],
   // (cr-8) ClosureForm gains `doctor`: empty closes the whole office (bug cr-8-T29-regression-2).
@@ -97,9 +109,9 @@ describe('staff pages', () => {
     expect(html.match(/<script\b/g) ?? []).toHaveLength(0)
   })
 
-  it('R31: "تازه" on an unconfirmed booking, "انگلیسی" on an English one, the abroad mark, tel: links', () => {
+  it('R31, MK-58: "تأیید نشده" on an unconfirmed booking, "انگلیسی" on an English one, the abroad mark, tel: links', () => {
     const day = page('day')
-    expect(day).toContain('<span class="tag tag--new">تازه</span>')
+    expect(day).toContain('<span class="tag tag--new">تأیید نشده</span>')
     expect(day).toContain('<b>انگلیسی</b>')
     expect(day).toContain('<span class="tag">از خارج از ایران</span>')
     expect(day).toContain('href="tel:+989120000011"')
@@ -122,7 +134,7 @@ describe('staff pages', () => {
     const html = page('cancel')
     expect(html).toContain('data-dialog=""')
     expect(html).toMatch(
-      /btn btn--danger"[^>]*>لغو نوبت<\/button><a class="btn btn--line" href="\/staff\/day\/2026-12-12\/" data-dialog-close="">نوبت بماند<\/a>/,
+      /class="btn"[^>]*>لغو نوبت<\/button><a class="btn btn--line" href="\/staff\/day\/2026-12-12\/" data-dialog-close="">نوبت بماند<\/a>/,
     )
     expect(html).toContain('پیامی برای بیمار فرستاده نمی‌شود.')
     const open = /<input[^>]*value="open"[^>]*>/.exec(html)?.[0] ?? ''
@@ -142,7 +154,8 @@ describe('staff pages', () => {
     )
     const taken = page('booking-taken')
     expect(taken).toContain('این ساعت چند لحظه پیش گرفته شد. ساعت دیگری انتخاب کنید.')
-    expect(taken).toContain('value="مریم نمونه"')
+    expect(taken).toMatch(/name="first"[^>]*value="مریم"/)
+    expect(taken).toMatch(/name="last"[^>]*value="نمونه"/)
     expect(page('booking-request')).toContain('<input type="hidden" name="request_id" value="1"/>')
   })
 
@@ -157,7 +170,8 @@ describe('staff pages', () => {
 
   it('W13: the notice after a correction or deletion is a status above the list; none when done is null', () => {
     const notice = (html: string) =>
-      /<div class="notice" role="status">[\s\S]*?<\/div><\/div>/.exec(body(html))?.[0] ?? ''
+      /<div class="notice notice--ok" role="status">[\s\S]*?<\/div><\/div>/.exec(body(html))?.[0] ??
+      ''
     expect(notice(page('day-corrected'))).toContain('اصلاح ثبت شد.')
     expect(notice(page('day-deleted'))).toContain('نوبت و مشخصات بیمار پاک شد.')
     expect(notice(page('requests-deleted'))).toContain('درخواست و مشخصات بیمار پاک شد.')

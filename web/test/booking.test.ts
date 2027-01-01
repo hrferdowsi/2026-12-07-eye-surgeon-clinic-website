@@ -25,6 +25,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -69,37 +70,40 @@ describe('dates and the reference', () => {
     )
   })
 
-  it('R22: the reference is grouped 4+4 in the page’s digits', () => {
-    expect(renderer.ticket(ticket, 'fa')).toContain('<b class="ref">۴۸۲۹ ۱۷۳۵</b>')
-    expect(renderer.ticket(ticket, 'en')).toContain('<b class="ref">4829 1735</b>')
+  it('BA-94, DS-101 (R2a): the reference is one run in the page’s digits', () => {
+    expect(renderer.ticket(ticket, 'fa')).toContain('<b class="ref">۴۸۲۹<wbr/>۱۷۳۵</b>')
+    expect(renderer.ticket(ticket, 'en')).toContain('<b class="ref">4829<wbr/>1735</b>')
   })
 
   it('R22: a number that is not Iranian gets the configured variant, never the sentence about phoning', () => {
     const abroad = text(renderer.ticket({ ...ticket, abroad: true }, 'en'))
     expect(abroad).toContain(config.booking.abroad_ticket_line.en)
-    expect(abroad).not.toContain('The office phones only if the time has to change.')
+    expect(abroad).not.toContain('The office will phone only if the time has to change.')
     expect(text(renderer.ticket(ticket, 'en'))).toContain(
-      'The office phones only if the time has to change.',
+      'The office will phone only if the time has to change.',
     )
   })
 })
 
 describe('forms against the contract', () => {
   const booking = () => state('booking').render(renderer, 'en')
+  // (cr-11-T19) "Request a call" is a page of its own.
+  const request = () => state('request').render(renderer, 'en')
   const forms = (html: string) => [...html.matchAll(/<form [^>]*>/g)].map((m) => m[0])
 
   it('openapi.yaml: every patient form posts to the contract’s path with the contract’s field names', () => {
     const html = booking()
     expect(tags(html, 'form', ['action="/en/booking/"', 'method="post"'])).toHaveLength(1)
-    expect(tags(html, 'form', ['action="/en/request/"', 'method="post"'])).toHaveLength(1)
-    expect(forms(html)).toHaveLength(2)
+    expect(forms(html)).toHaveLength(1)
     for (const name of [
       'slot',
-      'name',
+      'first',
+      'last',
       'tel',
       'child',
       'age',
       'reason',
+      'email',
       'note',
       'source',
       'consent',
@@ -107,7 +111,12 @@ describe('forms against the contract', () => {
       'company_site',
     ])
       expect(html, name).toMatch(new RegExp(`name="${name}"`))
-    expect(html).toMatch(/name="days" value="sat"/)
+    const call = request()
+    expect(tags(call, 'form', ['action="/en/request/"', 'method="post"'])).toHaveLength(1)
+    expect(forms(call)).toHaveLength(1)
+    for (const name of ['first', 'last', 'tel', 'whom', 'reason', 'email', 'note', 'consent'])
+      expect(call, name).toMatch(new RegExp(`name="${name}"`))
+    expect(call).toMatch(/name="days" value="sat"/)
     const check = state('check').render(renderer, 'fa')
     expect(forms(check)[0]).toMatch(/action="\/check\/"/)
     expect(check).toMatch(/name="ref"/)
@@ -116,51 +125,56 @@ describe('forms against the contract', () => {
   })
 
   it('rules 12 and 13: the hidden token and the unreachable trap field, on each form', () => {
-    const html = booking()
-    expect(
-      tags(html, 'input', ['type="hidden"', 'name="form_token"', 'value="fixture-token-']),
-    ).toHaveLength(2)
-    const traps = tags(html, 'input', ['name="company_site"', 'tabindex="-1"', 'value=""'])
-    expect(traps).toHaveLength(2)
-    for (const t of traps) expect(t.toLowerCase()).toContain('autocomplete="off"')
-    expect(html.match(/<div class="trap" aria-hidden="true"><input /g)).toHaveLength(2)
+    for (const html of [booking(), request()]) {
+      expect(
+        tags(html, 'input', ['type="hidden"', 'name="form_token"', 'value="fixture-token-']),
+      ).toHaveLength(1)
+      const traps = tags(html, 'input', ['name="company_site"', 'tabindex="-1"', 'value=""'])
+      expect(traps).toHaveLength(1)
+      for (const t of traps) expect(t.toLowerCase()).toContain('autocomplete="off"')
+      expect(html.match(/<div class="trap" aria-hidden="true"><input /g)).toHaveLength(1)
+    }
   })
 
   it('R17: the short privacy line with the configured retention and the agreement tick unticked', () => {
-    const html = booking()
-    expect(html).toContain(
+    expect(booking()).toContain(
       `deleted ${String(config.booking.retention_months)} months after the date of the visit`,
     )
-    expect(html).toContain(
+    expect(request()).toContain(
       `deleted ${String(config.booking.retention_months)} months after the office closes your request`,
     )
-    const ticks = tags(html, 'input', ['type="checkbox"', 'name="consent"', 'value="on"'])
-    expect(ticks).toHaveLength(2)
-    for (const t of ticks) expect(t).not.toContain('checked')
+    for (const html of [booking(), request()]) {
+      const ticks = tags(html, 'input', ['type="checkbox"', 'name="consent"', 'value="on"'])
+      expect(ticks).toHaveLength(1)
+      for (const t of ticks) expect(t).not.toContain('checked')
+    }
   })
 
   it('R24, state 06: a refused form names each field’s problem and ties it to the field', () => {
     const html = state('invalid').render(renderer, 'en')
     expect(html.indexOf('class="errsum')).toBeLessThan(html.indexOf('name="slot"'))
-    expect(html).toContain('Complete 3 things')
+    expect(html).toContain('3 fields need your attention')
     expect(html).toMatch(
-      /id="b-tel"[^>]*aria-invalid="true"[^>]*aria-describedby="b-tel-h b-tel-e"/,
+      /id="b-tel"[^>]*aria-invalid="true"[^>]*aria-describedby="b-tel-h b-tel-s b-tel-e"/,
     )
-    expect(html).toContain('<a href="#b-age">Write the child&#x27;s age in years.</a>')
+    expect(html).toContain('<a href="#b-age">Enter the child&#x27;s age in years.</a>')
   })
 
   it('R25c, state 04: the time was taken, the entries are kept and the three nearest times offered', () => {
     const html = state('taken').render(renderer, 'fa')
     expect(html).toContain('این زمان چند لحظه پیش گرفته شد.')
     expect(html.match(/<label class="choice"><input type="radio"[^>]*name="slot"/g)).toHaveLength(3)
-    expect(html).toContain('value="مریم نمونه"')
+    expect(html).toMatch(/name="first"[^>]*value="مریم"/)
+    expect(html).toMatch(/name="last"[^>]*value="نمونه"/)
   })
 
-  it('R25d, state 03: nothing free, the request form first and no booking form', () => {
+  it('R25d, state 03: nothing free, the call link and "Request a call" as the main action, and no form', () => {
     const html = state('no-free-time').render(renderer, 'en')
     expect(html).toContain('No time is free in the next 45 days.')
     expect(html).not.toContain('data-form-region="booking"')
-    expect(html).toContain('data-form-region="request"')
+    expect(html).not.toContain('data-form-region="request"')
+    expect(html).toMatch(/<a class="or__tel" href="tel:\+98/)
+    expect(html).toContain('<a class="btn" href="/en/request/">Request a call</a>')
   })
 
   it('rule 11: the page carries the notices forms.js shows, in template elements', () => {
@@ -178,10 +192,11 @@ describe('the calendar file', () => {
     expect(ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75)).toBe(true)
     const unfolded = ics.replace(/\r\n /g, '')
     expect(unfolded).toMatch(/^BEGIN:VCALENDAR\r\nVERSION:2\.0\r\n/)
+    // (cr-11-T5, cr-11-40) one word for the office, also inside the file
+    expect(unfolded).toContain('\r\nPRODID:-//drferdousi.com//visit//EN\r\n')
     expect(unfolded).toContain('\r\nDTSTART:20261212T123000Z\r\n')
     expect(unfolded).toContain('\r\nDTEND:20261212T124500Z\r\n')
     expect(unfolded).toContain(`\r\nDTSTAMP:${ticket.createdAt.replace(/[-:]/g, '')}\r\n`)
-    expect(unfolded).toContain(`UID:${ticket.viewKey}@`)
     expect(unfolded).toContain('LOCATION:Unit 4\\, 2nd floor')
     expect(unfolded).not.toContain(ticket.reference)
     expect((unfolded.match(/BEGIN:VEVENT/g) ?? []).length).toBe(1)

@@ -39,21 +39,24 @@ const MERGE = {
   en: {
     prefix: '/en',
     title: 'Merge two records',
-    keep: 'Record that stays (record number)',
-    other: 'Record merged into it (record number)',
-    compare: 'Show side by side',
+    keep: 'First record',
+    other: 'Second record',
+    compare: 'Compare the two records',
     errors: [
-      'Write the number of the record that stays.',
-      'Write the number of the second record.',
+      'First record: Choose the patient from the list.',
+      'Second record: Choose the patient from the list.',
     ],
   },
   fa: {
     prefix: '',
     title: 'یکی کردن دو پرونده',
-    keep: 'پرونده‌ای که می‌ماند (شمارهٔ پرونده)',
-    other: 'پرونده‌ای که در آن یکی می‌شود (شمارهٔ پرونده)',
-    compare: 'کنار هم دیدن',
-    errors: ['شمارهٔ پرونده‌ای را که می‌ماند بنویسید.', 'شمارهٔ پروندهٔ دوم را بنویسید.'],
+    keep: 'پروندهٔ اول',
+    other: 'پروندهٔ دوم',
+    compare: 'مقایسهٔ دو پرونده',
+    errors: [
+      'پروندهٔ اول: بیمار را از فهرست انتخاب کنید.',
+      'پروندهٔ دوم: بیمار را از فهرست انتخاب کنید.',
+    ],
   },
 } as const
 
@@ -67,19 +70,23 @@ for (const view of VIEWS)
       await signIn(page, SEEDED.admin, SEED_PASSWORD, w.prefix)
       await page.goto(`${w.prefix}/staff/admin/merge/`)
       const send = async () => {
-        const answered = page.waitForResponse((r) => r.request().method() === 'POST')
+        const answered = page.waitForResponse(
+          // the look-up in the field posts too
+          (r) => r.request().method() === 'POST' && r.url().includes('/staff/admin/merge/'),
+        )
         await page.getByRole('button', { name: w.compare }).click()
         expect((await answered).status()).toBe(422)
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(w.title)
       }
       await send()
       for (const message of w.errors) await expect(page.getByRole('main')).toContainText(message)
-      await expect(page.getByLabel(w.keep)).toBeVisible()
-      await expect(page.getByLabel(w.other)).toBeVisible()
+      const field = (name: string) => page.getByRole('combobox', { name, exact: true })
+      await expect(field(w.keep)).toBeVisible()
+      await expect(field(w.other)).toBeVisible()
       // one box filled: it keeps what was typed, the other still says what is missing
-      await page.getByLabel(w.keep).fill('2999999')
+      await field(w.keep).fill('2999999')
       await send()
-      await expect(page.getByLabel(w.keep)).toHaveValue('2999999')
+      await expect(field(w.keep)).toHaveValue('2999999')
       await expect(page.getByRole('main')).toContainText(w.errors[1])
       expect(await sideways(page)).toBe(0)
     })

@@ -336,3 +336,304 @@ test('the scan passes on the allowed words and on public strings (cr-8-T9)', () 
   })
   assert.equal(result.status, 0, result.stderr)
 })
+
+// cr-11-T11: the rules of the second review. Each is provoked, and what it must leave alone passes.
+const fails = (files, pattern, name) => {
+  const result = scanWith({ ...clean, ...files })
+  assert.equal(result.status, 1, `expected a finding: ${name}`)
+  assert.match(result.stderr, pattern, name)
+}
+const passes = (files, name) => {
+  const result = scanWith({ ...clean, ...files })
+  assert.equal(result.status, 0, `${name ?? ''}: ${result.stderr}`)
+}
+const html = (body, head = '') => ({
+  'out/public/index.html': `<!doctype html><html><head>${head}</head><body>${body}</body></html>`,
+})
+
+test('cr-11: a separator put into a reference, number or one-time password fails', () => {
+  const sources = [
+    'export const a = (ref) => `${ref.slice(0, 4)} ${ref.slice(4)}`',
+    'export const a = (otp) => `${otp.slice(0, 5)}-${otp.slice(5)}`',
+    "export const a = (n) => n.match(/.{1,4}/g).join(' ')",
+  ]
+  for (const source of sources)
+    fails({ 'web/src/code.ts': `${source}\n` }, /separator put into a code/, source)
+  for (const element of [
+    '<b class="ref">4829 1735</b>',
+    '<p class="big code">۳۰۶۵ ۴۱۲۷</p>',
+    '<dd lang="en" data-otp="">k7mp4 tqx9r</dd>',
+    '<span class="code">482-1735</span>',
+    '<b class="ref"><span>4829</span> <span>1735</span></b>',
+    '<button data-copy="k7mp4 tqx9r">Copy</button>',
+  ])
+    fails(html(element), /separator inside a code/, element)
+})
+
+test('cr-11: a code in one run passes, as do phone numbers and postal codes', () => {
+  passes(html('<b class="ref">48291735</b> <dd data-otp="">k7mp4tqx9r</dd>'))
+  passes(html('<dd class="postal-code">Postal code: 1948845615</dd> <p>+98 21 2284 5812</p>'))
+  passes({ 'web/src/code.ts': 'export const a = (s) => `${s.slice(0, 4)}${s.slice(4)}`\n' })
+})
+
+test('cr-11: a name retired by MK-54 or MK-57 fails on a page and in a dictionary', () => {
+  for (const name of [
+    'ورود بیماران',
+    'Patient sign-in',
+    'دخول المرضى',
+    'Воридшавии беморон',
+    'Dashboard',
+    'Portal',
+    'داشبورد',
+    'پرتال',
+    'پنل',
+  ]) {
+    fails(html(`<a href="/x/">${name}</a>`), /retired name/, name)
+    fails(dictionary('patient.ts', `{ a: '${name}' }`), /retired name/, name)
+  }
+})
+
+test('cr-11: the addresses and identifiers that say portal are not names', () => {
+  passes(html('<a href="/portal/">Sign in</a><form class="portal"></form>'))
+  passes(dictionary('patient.ts', "{ portal: { href: '/portal/', kind: 'portal' } }"))
+})
+
+const hospital =
+  'dushanbe:\n  place:\n    value:\n      fa: کلینیک بین‌المللی ابن سینا\n      en: Ibn Sina International Clinic\n'
+
+test('cr-11: a second word for the office fails in the text, title, description and alt', () => {
+  const pages = {
+    'the text': html('<p>Visit our clinic</p>'),
+    'the title': html('', '<title>Eye Clinic</title>'),
+    'the description': html('', '<meta name="description" content="مرکز کلینیک چشم">'),
+    'an alternative text': html('<img src="/a.jpg" alt="درمانگاه">'),
+    'the structured data': html(
+      '',
+      '<script type="application/ld+json">{"@type":"Physician","name":"مطب و کلینیک"}</script>',
+    ),
+    Arabic: html('<p>مستوصف الع\u064Aون</p>'),
+    Tajik: html('<p>Клиникаи чашм</p>'),
+  }
+  for (const [name, files] of Object.entries(pages)) fails(files, /second word/, name)
+})
+
+test("cr-11: the hospital's configured name and the type MedicalClinic pass", () => {
+  passes({
+    'config/site.yaml': hospital,
+    ...html(
+      '<p>Ibn Sina International Clinic، کلینیک بین‌المللی ابن سینا. شهر در مرکز است.</p>',
+      '<script type="application/ld+json">{"@type":["MedicalClinic","Physician"]}</script>',
+    ),
+  })
+})
+
+test('cr-11: physical left or right in web/src/styles fails', () => {
+  for (const rule of [
+    'margin-left: 4px',
+    'padding-right: 4px',
+    'border-left: 1px solid',
+    'border-top-left-radius: 4px',
+    'left: 0',
+    'text-align: right',
+    'float: left',
+    'margin: 0 8px 0 4px',
+    'inset: 0 -1px 0 auto',
+    'border-radius: 0 8px 8px 0',
+    'background: linear-gradient(to right, red, blue)',
+  ])
+    fails({ 'web/src/styles/a.css': `.a {\n  ${rule};\n}\n` }, /physical left or right/, rule)
+})
+
+test('cr-11: logical properties, symmetric shorthands and other folders pass', () => {
+  passes({
+    'web/src/styles/a.css': [
+      '/* left: 0 */',
+      '.a { margin-inline-start: 4px; inset-inline-end: 0; text-align: start }',
+      '.b { margin: 0 8px; padding: 1px calc(2px + var(--x, 3px)) 4px; border-radius: 8px 8px 0 0 }',
+      '.copyright { inset: 0 }',
+    ].join('\n'),
+    'design/src/a.css': '.a { left: 0 }\n',
+  })
+})
+
+test('cr-11: design/ and content/ beside product/ are not scanned', () => {
+  const job = mkdtempSync(join(tmpdir(), 'clinic-scan-job-'))
+  const files = {
+    'design/src/a.html': '<p>x</p>\n',
+    'content/a.md': 'x.only\n',
+    'product/out/public/index.html': '<p>office</p>\n',
+  }
+  files['design/src/a.html'] = `<p ${'sty'}le="left:0">Patient sign-in clinic</p>\n`
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(job, name)), { recursive: true })
+    writeFileSync(join(job, name), text)
+  }
+  const result = spawnSync(process.execPath, [scan, join(job, 'product')], { encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('cr-11: calendar.google.com may be linked at its event address and nowhere else', () => {
+  const link = `${'https'}://calendar.google.com/calendar/render?action=TEMPLATE`
+  passes({ 'web/src/a.ts': `export const a = '${link}'\n`, ...html(`<a href="${link}">x</a>`) })
+  for (const other of ['/calendar/embed', '/', '/calendar/renderer'])
+    fails(
+      { 'web/src/a.ts': `export const a = '${'https'}://calendar.google.com${other}'\n` },
+      /another origin/,
+      other,
+    )
+})
+
+// D51: the one change to `entry_version`, in the migration and in the Worker.
+const replaced = [
+  'DROP TRIGGER entry_version_no_delete;',
+  'CREATE TRIGGER entry_version_no_delete BEFORE DELETE ON entry_version',
+  "WHEN NOT EXISTS (SELECT 1 FROM patient_erasure WHERE scope = 'all')",
+  "BEGIN SELECT RAISE(ABORT, 'append-only'); END",
+].join('\n')
+
+test('cr-11: 0016 may replace the delete trigger of entry_version by a conditional one', () => {
+  passes({ 'backend/worker/migrations/0016_erasure.sql': replaced })
+  const bad = {
+    'dropped and not replaced': 'DROP TRIGGER entry_version_no_delete;',
+    'replaced without the condition': replaced.replace(/WHEN .*\n/, ''),
+    'the update trigger': `${replaced};\nDROP TRIGGER entry_version_no_update;`,
+    'the audit trigger': `${replaced};\nDROP TRIGGER audit_no_delete;`,
+  }
+  for (const [name, sql] of Object.entries(bad))
+    fails({ 'backend/worker/migrations/0016_erasure.sql': sql }, /DROP or ALTER/, name)
+  fails(
+    { 'backend/worker/migrations/0018_x.sql': replaced },
+    /DROP or ALTER/,
+    'in another migration',
+  )
+})
+
+test('cr-11: the erasure code may delete from entry_version, once', () => {
+  const one = 'export const a = `DELETE FROM entry_version WHERE entry_id = ?1`\n'
+  passes({ 'backend/worker/src/db/erase.ts': one })
+  const bad = {
+    'a second delete': { 'backend/worker/src/db/erase.ts': one + one.replace(' a ', ' b ') },
+    'another file': { 'backend/worker/src/db/x.ts': one },
+    'an update': { 'backend/worker/src/db/erase.ts': "'UPDATE entry_version SET text = 1'\n" },
+    'the audit log': { 'backend/worker/src/db/erase.ts': "'DELETE FROM audit'\n" },
+  }
+  for (const [name, files] of Object.entries(bad)) fails(files, /append-only table/, name)
+})
+
+// The allowance covers exactly what it lists, and cannot go stale.
+const allowance = (entry) => ({ 'tools/scan-allowance.yaml': `- ${entry}\n` })
+const css = 'web/src/styles/a.css'
+const entry = `{ rule: physical-css, file: ${css}, match: '.a { left: 0 }', task: cr-11-T0 }`
+
+test('cr-11: an allowance covers one finding and fails when it matches nothing', () => {
+  passes({ ...allowance(entry), [css]: '.a { left: 0 }\n' })
+  fails({ ...allowance(entry), [css]: '.a { left: 0 }\n.a { left: 0 }\n' }, /physical/, 'twice')
+  fails({ ...allowance(entry), [css]: '.a { right: 0 }\n' }, /matches nothing/, 'another line')
+  fails(allowance(entry), /matches nothing.*cr-11-T0/, 'gone')
+})
+
+test('cr-11: an allowance for the built pages goes stale in the run over the builds only', () => {
+  const page = allowance(
+    '{ rule: code-separator, file: out/, match: code element, task: cr-11-T0 }',
+  )
+  passes(page, 'nothing built')
+  passes({ ...page, ...html('<b class="ref">4829 1735</b>') }, 'covered')
+  const built = (body) => {
+    const root = mkdtempSync(join(tmpdir(), 'clinic-scan-built-'))
+    const files = { ...clean, ...page, ...html(body), 'out/preview/a.html': '<p>x</p>' }
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, name)), { recursive: true })
+      writeFileSync(join(root, name), text)
+    }
+    return spawnSync(process.execPath, [scan, '--built', root], { encoding: 'utf8' })
+  }
+  assert.equal(built('<b class="ref">4829 1735</b>').status, 0)
+  assert.match(built('<b class="ref">48291735</b>').stderr, /matches nothing/)
+})
+
+test('cr-11: the run over the builds fails when they are missing', () => {
+  const root = mkdtempSync(join(tmpdir(), 'clinic-scan-none-'))
+  const result = spawnSync(process.execPath, [scan, '--built', root], { encoding: 'utf8' })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /not built/)
+})
+
+// cr-11-T134: the Worker's cache, the retired words and the cookie names of the contract.
+const h = '__Ho' + 'st-'
+
+test('cr-11-T134: a cache section in wrangler.toml fails; a comment and a header pass', () => {
+  for (const toml of [
+    '[cache]\nenabled = true\n',
+    '[env.preview.cache]\nenabled = true\n',
+    'cache = { enabled = true }\n',
+    'cache.enabled = true\n',
+  ])
+    fails({ 'wrangler.toml': toml }, /cache section/, toml)
+  fails({ 'wrangler.jsonc': '{ "cache": { "enabled": true } }\n' }, /cache section/, 'jsonc')
+  passes({ 'wrangler.toml': '# [cache] stays out\n[vars]\nCACHE_NOTE = "cache"\n' })
+})
+
+test('cr-11-T134: each retired word fails outside the tests', () => {
+  const words = [
+    ['Forget this ', 'number'].join(''),
+    'persian_' + 'if_listed',
+    'last_' + 'visit',
+    '{' + 'since}',
+  ]
+  for (const word of words) {
+    fails({ 'config/words.yaml': `a: '${word}'\n` }, /retired word/, word)
+    passes({ 'shared/test/a.test.ts': `export const a = '${word}'\n` }, word)
+  }
+  passes({ 'web/src/a.ts': 'export const a = (since: number) => `from ${since}`\n' })
+})
+
+test('cr-11-T151: the retired form key fails in the product; a line comment and a test pass', () => {
+  const key = 'form_' + 'on'
+  for (const [file, text] of Object.entries({
+    'config/site.yaml': `abroad:\n  ${key}:\n    value: true\n`,
+    'shared/src/a.ts': `export const a = { ${key}: true }\n`,
+    'web/src/a.tsx': `export const a = config.abroad.${key}.value\n`,
+    'out/site.config.json': `{"abroad":{"${key}":{"value":true}}}\n`,
+  }))
+    fails({ [file]: text }, /retired configuration key/, file)
+  passes({ 'backend/src/a.ts': `  // \`abroad.${key}\` is no longer read.\n` })
+  passes({ 'backend/test/a.test.ts': `export const a = 'abroad.${key}'\n` })
+})
+
+test('cr-11-T134: the cookie names of the contract pass, with and without the prefix', () => {
+  for (const name of ['session', 'visit', 'number', 'prefs'])
+    passes(
+      {
+        'backend/worker/src/a.ts': [
+          `export const n = (p: boolean) => (p ? '${h}${name}' : '${name}')`,
+          `export const c = '${name}=1; Path=/; HttpOnly'`,
+          `export const NAME_COOKIE = '${name}'`,
+        ].join('\n'),
+      },
+      name,
+    )
+})
+
+test('cr-11-T134: a cookie name the contract does not hold fails', () => {
+  const bad = {
+    'the retired last visit': `export const a = '${h}last'\n`,
+    'another prefixed name': `export const a = '${h}lang'\n`,
+    'the secure prefix': `export const a = '__Sec${'ure'}-session'\n`,
+    'the partner of a prefixed name': `export const n = p ? '${h}visit' : 'seen'\n`,
+    'a Set-Cookie string': "export const a = 'last=1; Path=/; Secure'\n",
+    'document.cookie': "document.cookie = 'theme=dark'\n",
+    'a call': "reply.setCookie('lang', value)\n",
+    'a helper': "readCookie(request, 'lang')\n",
+    'a constant': "export const VISIT_COOKIE = 'last'\n",
+    'a read': "export const a = request.cookies['lang']\n",
+  }
+  for (const [what, code] of Object.entries(bad))
+    fails({ 'backend/worker/src/a.ts': code }, /cookie name/, what)
+  fails({ 'deploy/a.md': `${h}last\n` }, /cookie name/, 'in a document')
+})
+
+test('cr-11-T134: the retired staff cookie is known only in the frozen Node server', () => {
+  const code = `export const n = p ? '${h}staff' : 'staff'\n`
+  passes({ 'backend/src/http/staff.ts': code })
+  fails({ 'backend/worker/src/a.ts': code }, /cookie name/, 'in the Worker')
+})

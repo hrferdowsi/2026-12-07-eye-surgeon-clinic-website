@@ -20,7 +20,7 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-inline-end: auto;
   text-decoration: none;
   line-height: 1.3;
@@ -34,7 +34,7 @@
   font-size: 1rem;
 }
 @media (max-width: 29.99rem) {
-  .top:not(.top--over) .menu summary span {
+  .top:not(.top--over) .menu > summary span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -47,28 +47,25 @@
   font-size: 0.8125rem;
   color: var(--on-dark-2);
 }
+/* (cr-11-56, DS-151) 28 px high, 40.6 wide, at every width from 320 px. The leaves are cream; the
+   iris is ochre, and its width, 12 px, is the clear space on every side. */
 .mark {
-  width: 34px;
-  height: 34px;
+  width: 40.6px;
+  height: 28px;
   flex: none;
 }
-.mark .ln {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
+.mark path {
+  fill: currentColor;
 }
-.mark .ir {
+.mark circle {
   fill: var(--ochre);
 }
 @media (max-width: 22.49rem) {
-  .top:not(.top--over) .mark {
-    display: none;
-  }
   .hero__actions .btn--line {
     white-space: normal;
   }
 }
-.menu summary {
+.menu > summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -85,10 +82,10 @@
 .menu {
   position: relative;
 }
-.menu summary {
+.menu > summary {
   list-style: none;
 }
-.menu summary::-webkit-details-marker {
+.menu > summary::-webkit-details-marker {
   display: none;
 }
 .menu__panel {
@@ -98,8 +95,6 @@
   width: min(19rem, calc(100vw - 2 * var(--gut)));
   padding: 8px;
   background: var(--sheet);
-  color: var(--ink);
-  --focus: var(--ink);
   border-radius: 16px;
   box-shadow: var(--shadow-2);
   transform-origin: top left;
@@ -116,11 +111,11 @@
   text-decoration: none;
 }
 .menu__panel a[aria-current] {
-  background: var(--rose-wash);
+  background: var(--chosen);
   font-weight: 700;
 }
 @media (hover: hover) {
-  .menu summary:hover {
+  .menu > summary:hover {
     background: rgb(250 244 234 / 0.14);
   }
   .menu__panel a:hover {
@@ -229,9 +224,20 @@ html:is([lang='en'], [lang='tg']) .hero__name {
   white-space: nowrap;
   padding-inline: clamp(0px, 100vw - 17rem, 14px);
 }
-@media (min-width: 26rem) {
+/* (DS-201; bugs cr-11-sit10-mobile-2-1, cr-11-sit9-mobile-2-1; WCAG 1.4.4) Side by side only where the
+   screen is 26 times the page's own text size wide; narrower, each button asks for the whole row. The
+   media query alone cannot say so: its rem is the browser's setting. */
+@media (min-width: 26rem) and (max-width: 59.99rem) {
   .hero__actions {
-    grid-template-columns: auto 1fr;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .hero__actions .btn {
+    flex: none;
+    min-width: min(100%, max(0px, (26rem - 100vw) * 999));
+  }
+  .hero__actions .btn--line {
+    flex: 1 1 0;
   }
 }
 @media (min-width: 60rem) {
@@ -371,7 +377,7 @@ p > a:only-child {
   inset: 0 -12px;
   z-index: -1;
   border-radius: 14px;
-  background: var(--rose-wash);
+  background: var(--chosen);
   clip-path: inset(0 0 0 100% round 14px);
   transition: clip-path 320ms var(--ease-out);
 }
@@ -390,7 +396,7 @@ p > a:only-child {
   line-height: 1.6;
 }
 .area > .icon {
-  color: var(--crimson);
+  color: var(--action);
   transition: transform 200ms var(--ease-out);
 }
 .area:active {
@@ -564,6 +570,9 @@ p > a:only-child {
   aspect-ratio: 1;
   border-radius: 50%;
   border: 1.5px solid rgb(250 244 234 / 0.4);
+  /* (cr-11-T84) A picture of the hours line: with enlarged text the letters stay in their circles,
+     and the line under them grows. */
+  font-size: min(1em, 5vw);
   font-weight: 600;
   color: var(--on-dark-2);
   position: relative;
@@ -592,6 +601,27 @@ p > a:only-child {
     margin: 0;
     padding: 150px 0 0;
   }
+}
+
+/* (cr-11-T122, DS-190) The card while online booking is off: one column. */
+.band--one {
+  display: block;
+}
+@media (min-width: 60rem) {
+  .band--one > .stack {
+    max-width: 38rem;
+  }
+}
+/* The number is one box: it moves whole to the next line, and breaks between its groups only where
+   the line is narrower than itself (DS-192). */
+.btn--tel > span {
+  min-width: 0;
+}
+.btn--tel bdi {
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+  vertical-align: bottom;
 }
 
 /* ---------- about ---------- */
@@ -649,37 +679,38 @@ ul.facts > li > span {
 .facts dd + dd {
   margin-block-start: 2px;
 }
-.strings {
-  width: 100%;
-  max-width: 26rem;
-  height: 44px;
-  color: var(--leaf-700);
+/* (DS-30, DS-44; bug cr-11-sit7-mobile-2-1) The office number whole on one line at 320 px with text
+   at 200%. Beside its icon it asks for a line as long as itself (9.25em), so it drops under the icon
+   when there is less, and the line of the footer gives its gap way. On a phone narrower than 360 px
+   its digits keep their own widths: with the even ones (cr-11-T7) an English number is 309 px there
+   and the screen has 288. */
+ul.facts > li > span:has(> a > bdi[dir='ltr']) {
+  min-width: min(100%, 9.25em);
 }
-.strings path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.2;
-  vector-effect: non-scaling-stroke;
-  transform-box: fill-box;
-  transform-origin: center;
+.foot .foot__facts li {
+  gap: clamp(4px, 100vw - 17rem, 12px);
 }
-.strings path {
-  transform: scaleY(0.02);
+@media (max-width: 22.49rem) {
+  .hero__actions bdi,
+  .facts a > bdi,
+  .visit__office bdi,
+  .foot__facts bdi {
+    font-variant-numeric: normal;
+  }
 }
-.strings path:nth-child(2) {
-  stroke-width: 1;
+/* (DS-26) The same in the panel of the page for patients abroad, up to 390 px: it is narrower. */
+.aside > .panel {
+  padding-inline: clamp(16px, 100vw - 17rem, 24px);
 }
-.strings path:nth-child(3) {
-  stroke-width: 0.8;
-  color: var(--crimson);
+/* (DS-205; bug cr-11-sit9-mobile-2-2) At 320 px that is not enough: the number's line takes the panel's
+   padding too. 10.5rem is wider than the screen only there and with the text at twice its size. */
+.aside ul.facts > li > span:has(> a > bdi[dir='ltr']) {
+  margin-inline: calc(-1 * clamp(0px, (10.5rem - 100vw) * 999, 14px));
 }
-.strings path:nth-child(4) {
-  stroke-width: 0.6;
-}
-.note {
-  display: grid;
-  gap: 10px;
-  padding-block-start: 8px;
+@media (max-width: 24.49rem) {
+  .aside .facts a > bdi {
+    font-variant-numeric: normal;
+  }
 }
 @media (min-width: 60rem) {
   .about {
@@ -721,12 +752,14 @@ ul.facts > li > span {
     justify-content: start;
   }
 }
-/* cr-2 (DS-15): the building's two photographs on the office page */
-.shots {
-  display: grid;
-  gap: 24px;
-  align-items: start;
+/* (cr-11-T7) with digits of one width the English facts need 20 px more to share the row at 960 px */
+@media (min-width: 60rem) and (max-width: 63.99rem) {
+  .office-strip,
+  .office-strip .facts {
+    column-gap: 32px;
+  }
 }
+/* A photograph with its caption, as wide as its column */
 .shot img {
   width: 100%;
   height: auto;
@@ -735,8 +768,8 @@ ul.facts > li > span {
   box-shadow: var(--shadow-1);
   background: var(--cream-2);
 }
-/* cr-5 (DS-46): the examination photograph in the about page's text column; (cr-6-T2, DS-50)
-   also the last thing in the office page's "At the office" column, never wider than 38rem */
+/* (cr-6-T2, DS-50) the examination photograph, the last thing in the office page's "At the
+   office" column, never wider than 38rem */
 .shot--exam {
   max-width: 38rem;
   margin-block: 24px 20px;
@@ -750,12 +783,6 @@ ul.facts > li > span {
   font-size: var(--t-small);
   line-height: 1.7;
   color: var(--ink-2);
-}
-@media (min-width: 48rem) {
-  .shots {
-    grid-template-columns: 1.45fr 1fr;
-    gap: 32px;
-  }
 }
 .maps {
   display: flex;
@@ -784,8 +811,8 @@ ul.facts > li > span {
 }
 @media (hover: hover) {
   .chip:hover {
-    background: var(--rose-wash);
-    border-color: var(--crimson);
+    background: var(--chosen);
+    border-color: var(--action);
   }
 }
 
@@ -801,20 +828,21 @@ ul.facts > li > span {
   min-height: 60px;
   padding: 10px 4px;
   border-block-end: 1px solid var(--rule);
+  color: inherit;
   text-decoration: none;
   font-weight: 600;
   line-height: 1.6;
 }
 .linklist .icon {
-  color: var(--crimson);
+  color: var(--action);
   transition: transform 200ms var(--ease-out);
 }
 .linklist a[aria-current] {
-  color: var(--crimson-deep);
+  color: var(--link);
 }
 @media (hover: hover) {
   .linklist a:hover {
-    color: var(--crimson-deep);
+    color: var(--link);
   }
   .linklist a:hover .icon {
     transform: scaleX(-1) translateX(5px);
@@ -862,10 +890,6 @@ ul.facts > li > span {
   display: flex;
   align-items: center;
   min-height: 36px;
-  text-decoration: none;
-}
-.foot nav a:hover {
-  text-decoration: underline;
 }
 .foot__base {
   margin-block-start: 32px;
@@ -880,11 +904,20 @@ ul.facts > li > span {
     gap: 64px;
   }
 }
+/* (DS-200; bugs cr-11-sit9-accessibility-3-1, -3-2; WCAG 2.4.11) A bar stays at the edge of the screen
+   only while the screen is 30 times the page's text size high; on a shorter one the offset is far below
+   zero and the bar lies in the page. Measured here and not in a media query, whose rem is the browser's
+   setting and not the page's own text size. While the bar is pinned the page keeps its height and a
+   little more free for the focus: in em, for WebKit reads a rem on the root as 16 px whatever its text
+   size. */
+html:has(.bar) {
+  scroll-padding-block-end: clamp(16px, (100vh - 30em + 1px) * 999, max(104px, 7.5em));
+}
 .bar {
   order: 99;
   position: sticky;
   z-index: 30;
-  inset: auto 0 0;
+  inset: auto 0 min(0px, (100vh - 30rem) * 999);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
@@ -902,15 +935,21 @@ ul.facts > li > span {
 .bar__call {
   flex-direction: column;
   gap: 0;
-  color: var(--ink);
-  border-color: var(--ink);
 }
 .bar__lbl {
   font-size: 0.8125rem;
 }
-.bar__num {
+.bar .bar__num {
   font-weight: 800;
   font-size: 1rem;
+  /* whole on the narrowest phone, against base.css's rule for a number in a line of text (bug
+     cr-11-sit1-mobile-2) */
+  white-space: nowrap;
+}
+@media (max-width: 22.49rem) {
+  .bar .bar__num {
+    font-size: 0.875rem;
+  }
 }
 /* in the document the bar follows the header; on screen it is ordered last and sticks to the bottom edge, so it never covers the end of the footer, however tall it grows */
 .has-bar {
@@ -936,7 +975,14 @@ ul.facts > li > span {
 }
 .phead__in {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+}
+/* A word longer than the line breaks: the panel hides what runs past it (DS-44; bug
+   cr-11-sit1-accessibility-2). */
+.phead :is(h1, .crumbs) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .crumbs {
   display: flex;
@@ -956,6 +1002,14 @@ ul.facts > li > span {
 .crumbs .icon {
   width: 1em;
   height: 1em;
+}
+/* (cr-11-T30) On a phone the third place, the page itself, has its own line: many share the line in
+   the web font and not in a wide fallback, and the page moved by 0.26 in English and by 0.21 in
+   Persian (bug cr-11-T135-techlead-1). */
+@media (max-width: 29.99rem) {
+  .crumbs > a ~ a ~ span {
+    flex: 0 0 100%;
+  }
 }
 .phead h1 {
   font-size: var(--t-h1);
@@ -1010,26 +1064,6 @@ ul.facts > li > span {
     align-self: start;
   }
 }
-.notice {
-  display: flex;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--cream-2);
-  border: 1px solid var(--rule);
-  line-height: 1.7;
-}
-.notice .icon {
-  margin-block-start: 0.25em;
-  color: var(--leaf-700);
-}
-.notice--key {
-  background: var(--rose-wash);
-  border-color: #e9bdb5;
-}
-.notice--key .icon {
-  color: var(--crimson);
-}
 .h-list {
   font-size: var(--t-h3);
 }
@@ -1072,14 +1106,14 @@ ul.facts > li > span {
   top: 0.7em;
   width: 11px;
   height: 11px;
-  background: var(--crimson);
+  background: var(--action);
   border-radius: 0 100% 0 100%;
 }
 [dir='rtl'] .prose li::before {
   border-radius: 100% 0 100% 0;
 }
 .prose a {
-  color: var(--crimson-deep);
+  color: var(--link);
   font-weight: 600;
 }
 .pull {
@@ -1093,11 +1127,70 @@ ul.facts > li > span {
   line-height: 1.7;
   color: var(--leaf-900);
 }
+/* (cr-11-29, DS-125) Practical questions: one disclosure each, a 52 px summary with a chevron. */
+.qa {
+  display: grid;
+  gap: 8px;
+}
+.qa details {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.qa summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 13px;
+  list-style: none;
+  cursor: pointer;
+}
+.qa summary::-webkit-details-marker {
+  display: none;
+}
+.qa h2 {
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+.qa summary .icon {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--action);
+  transition: transform 160ms var(--ease-out);
+}
+.qa details[open] > summary .icon {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  .qa summary:hover {
+    background: var(--leaf-wash);
+  }
+}
+/* A link to a question lands on its answer: its question stays in view above it. */
+.qa details > div {
+  padding: 4px 16px 16px;
+  scroll-margin-top: 96px;
+}
+@media print {
+  .qa details::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+  .qa summary .icon {
+    display: none;
+  }
+}
 .visit {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  padding: 88px 24px 28px;
+  /* the sides give way under enlarged text only: the office number stays whole (cr-11-sit7-mobile-2-1) */
+  padding: 88px clamp(8px, 100vw - 17rem, 24px) 28px;
   border-radius: 24px;
   background: var(--leaf-800);
   box-shadow: var(--shadow-1);
@@ -1119,6 +1212,212 @@ ul.facts > li > span {
   line-height: 1.7;
 }
 
+/* ---------- about: the head (cr-11-73, DS-182) ---------- */
+.phead__photo img {
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  object-position: 50% 42%;
+  border-radius: 18px;
+  border: 3px solid var(--leaf-700);
+}
+.phead__in--photo {
+  row-gap: 10px;
+}
+.phead__in--photo .crumbs {
+  margin-block-end: 10px;
+}
+/* His titles, each whole. When both do not fit one line the second starts its own line, and the dot
+   between them, which then stands before the line's start, is clipped away. */
+.phead__titles {
+  overflow: hidden;
+  color: var(--ochre);
+  font-weight: 500;
+  line-height: 1.7;
+}
+.phead__titles-in {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: -1.2em;
+}
+.phead__titles-in > span {
+  position: relative;
+  min-width: 0;
+  padding-inline-start: 1.2em;
+}
+.phead__dot {
+  position: absolute;
+  inset-inline-start: 0.45em;
+}
+.phead__also {
+  font-size: var(--t-small);
+  color: var(--on-dark-2);
+}
+/* Below 60rem the name and the portrait share a row while the name has 9rem; with the text enlarged
+   (200%) that basis grows with it, so the portrait moves under the name, never wider than 40% of
+   the screen, and the breadcrumb wraps inside it (WCAG 1.4.4; bug cr-8-sit1-accessibility-4). */
+@media (max-width: 59.99rem) {
+  .phead__in--photo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .phead__in--photo > :is(.crumbs, .phead__titles, .phead__also) {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+  .phead__in--photo h1 {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+  .phead__photo {
+    flex: none;
+    width: min(6.5rem, 40vw);
+  }
+}
+@media (min-width: 60rem) {
+  .phead__in--photo {
+    grid-template: auto 1fr auto auto / 1fr 15rem;
+  }
+  .phead__in--photo h1 {
+    align-self: end;
+  }
+  .phead__photo {
+    grid-area: 2 / 2 / 5;
+    width: 15rem;
+  }
+  .phead__photo img {
+    border-width: 6px;
+    border-color: var(--sheet);
+    border-radius: 24px;
+    box-shadow: var(--shadow-2);
+  }
+}
+/* ---------- about: one account of his life and work (cr-11-71, DS-176 to DS-180) ---------- */
+.life {
+  display: grid;
+  gap: 22px;
+  padding-block: 32px 64px;
+}
+.life > * {
+  min-width: 0;
+}
+.life > p,
+.life__sec {
+  max-width: 40rem;
+  font-size: 1.125rem;
+}
+.life > .life__lead {
+  font-size: 1.3125rem;
+  line-height: 1.85;
+}
+html:is([lang='en'], [lang='tg']) :is(.life__p, .life__sec) {
+  line-height: 1.75;
+}
+html:is([lang='en'], [lang='tg']) .life > .life__lead {
+  line-height: 1.6;
+}
+.life__sec {
+  display: grid;
+  gap: 12px;
+}
+.life__sec h2 {
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+.life__rule {
+  width: 100%;
+  max-width: 40rem;
+  margin: 10px 0 6px;
+  border: 0;
+  border-block-start: 1px solid var(--rule);
+}
+.life__end {
+  margin-block-start: -6px;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.plate {
+  max-width: 26rem;
+  margin: 6px 0;
+}
+.plate img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  border-radius: 20px;
+  background: var(--cream-2);
+}
+.visit--wide {
+  display: grid;
+  gap: 20px;
+  margin-block-start: 26px;
+}
+@media (min-width: 70rem) {
+  .life {
+    grid-template-columns: minmax(0, 40rem) 23rem;
+    justify-content: space-between;
+    gap: 26px 64px;
+    padding-block: 64px 96px;
+  }
+  .life > * {
+    grid-column: 1;
+  }
+  .life > .life__rule,
+  .life > .visit--wide {
+    grid-column: 1/-1;
+    max-width: none;
+  }
+  .life__lead {
+    grid-row: 1;
+  }
+  .life__p--a {
+    grid-row: 2;
+  }
+  .life__p--b {
+    grid-row: 3;
+  }
+  .life__p--c {
+    grid-row: 4;
+  }
+  .life__p--d {
+    grid-row: 5;
+  }
+  .life__rule {
+    grid-row: 6;
+    margin-block: 12px 6px;
+  }
+  .life__sec {
+    grid-row: 7;
+    align-self: center;
+  }
+  .life > .plate {
+    grid-column: 2;
+    align-self: start;
+    max-width: none;
+    margin: 6px 0 0;
+  }
+  .plate--theatre {
+    grid-row: 3 / span 3;
+  }
+  .plate--cliff {
+    grid-row: 7;
+  }
+  .visit--wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px;
+    align-items: center;
+    margin-block-start: 38px;
+    padding: 48px 56px;
+    padding-inline-end: 150px;
+  }
+  .visit--wide h2 {
+    max-width: none;
+    font-size: 1.75rem;
+  }
+}
+
 /* ---------- booking ---------- */
 .task {
   padding-block: 24px 96px;
@@ -1126,6 +1425,27 @@ ul.facts > li > span {
 }
 .task h1 {
   font-size: clamp(1.625rem, 1.3rem + 1.5vw, 2.25rem);
+}
+/* (cr-11-T18) "Book a visit at the office" filled 326 of the 328 px a 360 px phone has in Tajik and 317
+   in English, so it took one line in one font and two in another. A step smaller, it takes one line
+   in every font we measured. At 320 px it takes two in all of them. */
+@media (min-width: 22.5rem) and (max-width: 25.99rem) {
+  html:is([lang='en'], [lang='tg']) #booking-h {
+    font-size: 1.45rem;
+  }
+}
+/* The same for the Tajik step names: with a wide system font (DejaVu Sans, Linux) "2. Маълумот" was
+   one line too long until the web font came. */
+@media (max-width: 25.99rem) {
+  html[lang='tg'] :is(.steps, .booking-phone .langs-line) {
+    font-size: 0.875rem;
+  }
+  /* Two lines in every font: it took one in the web font and two in DejaVu Sans. */
+  html[lang='tg'] .booking-phone .langs-line {
+    display: block;
+    max-inline-size: 15rem;
+    text-wrap: balance;
+  }
 }
 /* (cr-4 test pass 1, DS-44; bug cr-4-mobile-p1-2) the steps wrap only when their words cannot
    share a row (Tajik at 320 px with text at 200%); at the default size nothing moves. */
@@ -1144,7 +1464,7 @@ ul.facts > li > span {
   border-block-start: 3px solid var(--rule);
 }
 .steps [aria-current] {
-  border-color: var(--crimson);
+  border-color: var(--action);
   color: var(--ink);
   font-weight: 700;
 }
@@ -1172,6 +1492,32 @@ ul.facts > li > span {
   font-weight: 800;
   margin-block-start: 4px;
 }
+/* (cr-11-T18) In Arabic and Tajik "Tehran time" has a line of its own on phones: sharing one, the text took one
+   line in the fallback font and two in the web font, and the whole week moved (layout shift
+   0.110 on a phone, limit 0.1). */
+@media (max-width: 47.99rem) {
+  .next-free b > span:lang(ar) {
+    display: block;
+  }
+}
+/* (cr-11-T120) In Tajik, the longest of the four, "Tehran time" has its own line at every width, and
+   from 48rem the day and the week's name are 28 px: at 32 px both took a line more in a wide
+   fallback font than in the web font, and the week moved (0.185 at 1280 px). */
+.next-free b > span:lang(tg) {
+  display: block;
+}
+@media (min-width: 48rem) {
+  .next-free b:lang(tg),
+  .week-head h2:lang(tg) {
+    font-size: min(var(--t-h2), 1.75rem);
+  }
+}
+/* (cr-11-T18) At 320 px the Persian day and hour share one line in every font we measured. */
+@media (max-width: 22.49rem) {
+  .next-free b:lang(fa) {
+    font-size: 1.125rem;
+  }
+}
 .next-free .branch {
   position: absolute;
   z-index: -1;
@@ -1191,137 +1537,6 @@ ul.facts > li > span {
     width: 165px;
     inset-inline-end: -22px;
     top: -34px;
-  }
-}
-.week-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: space-between;
-  align-items: end;
-  margin-block: 40px 16px;
-}
-.week-head h2 {
-  font-size: var(--t-h2);
-}
-.week-head small {
-  display: block;
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.pager .btn {
-  color: var(--ink);
-  border-color: var(--edge);
-  border-width: 1.5px;
-  /* DS-44: gives way under enlarged text only */
-  padding-inline: clamp(0px, 100vw - 17rem, 16px);
-}
-.days {
-  display: grid;
-  gap: 16px;
-}
-@media (min-width: 56rem) {
-  .days {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-.day {
-  padding: 16px;
-  /* DS-44: gives way under enlarged text only */
-  padding-inline: clamp(4px, 100vw - 17rem, 16px);
-  border-radius: 20px;
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  box-shadow: var(--shadow-1);
-}
-.day legend {
-  float: inline-start;
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-weight: 800;
-  font-size: 1.125rem;
-  margin-block-end: 12px;
-}
-.day legend small {
-  font-size: var(--t-small);
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.day--closed {
-  background: none;
-  box-shadow: none;
-  border-style: dashed;
-  border-color: var(--edge);
-  color: var(--ink-2);
-}
-.slots {
-  clear: both;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
-  gap: 8px;
-}
-.slot {
-  position: relative;
-  display: block;
-}
-.slot input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.slot span,
-.slot s {
-  display: grid;
-  place-items: center;
-  min-height: 48px;
-  border-radius: 10px;
-  border: 1.5px solid var(--edge);
-  background: var(--sheet);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  transition:
-    transform 140ms var(--ease-out),
-    background-color 160ms ease,
-    color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 200ms var(--ease-out);
-}
-.slot input:active + span {
-  transform: scale(0.95);
-}
-.slot input:checked + span {
-  background: var(--crimson);
-  border-color: var(--crimson);
-  color: #fff;
-  box-shadow: 0 8px 16px -8px rgb(180 35 44 / 0.7);
-}
-.slot input:focus-visible + span {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
-.slot--taken s {
-  border-style: dashed;
-  border-color: var(--rule);
-  background: none;
-  color: var(--ink-2);
-  font-weight: 400;
-}
-@media (hover: hover) and (pointer: fine) {
-  .slot input:not(:checked):hover + span {
-    background: var(--rose-wash);
-    border-color: var(--crimson);
   }
 }
 .legend {
@@ -1347,12 +1562,22 @@ ul.facts > li > span {
   border-color: var(--rule);
 }
 .legend .i-yours {
-  background: var(--crimson);
-  border-color: var(--crimson);
+  background: var(--ochre);
+  border-color: var(--ink);
+}
+/* (DS-200) Pinned on a tall enough screen as the bar above, and only once site.js is there: Safari
+   does not scroll for the arrow keys among the times, the script does. Without it the bar is the block
+   under the times. Its height is the same 480 px at the default text size and grows faster with larger
+   text: the bar's words wrap, and at 130% it takes 181 px, more than a quarter of a 640 px screen.
+   :where() leaves the open menu and an open list of choices their own rule. */
+html:where([data-pin]:has(#time:not([hidden]))) {
+  scroll-padding-block-end: clamp(16px, (100vh - 52em + 353px) * 999, max(136px, 9.5em));
+}
+html[data-pin] .sticky-next {
+  position: sticky;
+  bottom: min(12px, (100vh - 52rem + 352px) * 999);
 }
 .sticky-next {
-  position: sticky;
-  bottom: 12px;
   z-index: 10;
   display: flex;
   flex-wrap: wrap;
@@ -1363,8 +1588,6 @@ ul.facts > li > span {
   padding: 12px 12px 12px 20px;
   border-radius: 18px;
   background: var(--ink);
-  color: var(--on-dark);
-  --focus: var(--ochre);
   box-shadow: var(--shadow-2);
 }
 [dir='rtl'] .sticky-next {
@@ -1395,8 +1618,90 @@ ul.facts > li > span {
   background: var(--cream-2);
 }
 .or .btn {
-  color: var(--ink);
   justify-self: start;
+}
+/* (cr-11-T18, cr-11-61; DS-164) "Can't find a time that suits you?": the office number as a call link,
+   the hours in small text, the second action. At 200% text the number is one box that moves to the
+   next line whole and breaks between its groups only where the line is narrower than itself. */
+.or,
+.or > * {
+  min-width: 0;
+}
+.or__call .or__tel {
+  display: inline-flex;
+  text-align: start;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-inline-size: 100%;
+  color: var(--link);
+  font-weight: 700;
+  line-height: 1.6;
+}
+.or__tel .icon {
+  flex: none;
+  color: var(--leaf-700);
+}
+.or__tel > span {
+  min-width: 0;
+}
+.or__tel bdi {
+  display: inline-block;
+  text-decoration: underline 1px;
+  max-inline-size: 100%;
+  white-space: normal;
+  vertical-align: bottom;
+}
+/* Where the times were (nothing free), and a message above the form. */
+.who + .stack {
+  margin-block-start: 24px;
+}
+.booking > .notice {
+  margin-block-end: 24px;
+}
+.or__hours {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.or .btn {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+/* (cr-11-T84) The same beside the booking card, on dark. */
+.band__side .or__tel {
+  color: var(--on-dark);
+}
+.band__side .or__tel .icon {
+  color: var(--ochre);
+}
+.band__side .or__hours {
+  color: var(--on-dark-2);
+}
+
+/* (cr-11-T19; request.*.html) The two ways out, under the lead of "Request a call". */
+.ways {
+  margin-block: var(--s4) var(--s5);
+}
+.ways a {
+  display: inline-block;
+  padding-block: 3px;
+}
+/* (cr-11, standards 13h) On a phone each question has its line and its link the next: where the
+   lines broke depended on the font, and the form moved when the web font came. */
+@media (max-width: 47.99rem) {
+  .ways > span,
+  .ways > span > a {
+    display: block;
+  }
+  .ways > span > a {
+    width: fit-content;
+  }
+}
+@media (min-width: 48rem) {
+  .ways > span + span::before {
+    content: '· ';
+  }
 }
 
 /* the product's own parts of the task pages, where the mockups used style attributes */
@@ -1410,10 +1715,28 @@ ul.facts > li > span {
 .call-line {
   margin-block-start: var(--s4);
 }
-.request {
-  margin-block-start: var(--s6);
-  padding-block-start: var(--s5);
-  border-block-start: 1px solid var(--rule);
+/* (bug cr-11-sit4-mobile-2-3) On a phone the office's number in the warning above a visit has a row of
+   its own, and the sentence the same number of lines in the fallback font and in the web font. */
+@media (max-width: 29.99rem) {
+  .notice.before-ticket > span:last-child {
+    max-inline-size: 18rem;
+  }
+  .notice.before-ticket a {
+    display: block;
+    width: fit-content;
+  }
+}
+/* English at 320 px and Tajik at 375 px were one word from a line more or less: narrower lines, whose
+   number no font changes. */
+@media (max-width: 29.99rem) {
+  .notice.before-ticket:lang(tg) > span:last-child {
+    max-inline-size: 14rem;
+  }
+}
+@media (max-width: 22.49rem) {
+  .notice.before-ticket:lang(en) > span:last-child {
+    max-inline-size: 12.5rem;
+  }
 }
 .after-ticket {
   margin-block-start: var(--s5);
@@ -1426,9 +1749,6 @@ ul.facts > li > span {
 .input--ref {
   max-inline-size: 12rem;
   font-weight: 700;
-}
-.week-block + .week-block {
-  margin-block-start: var(--s6);
 }
 /* the mockups set these per element with style="--i" and style="--from"; the policy forbids style attributes, so they are classes */
 .mv {
@@ -1478,22 +1798,41 @@ ul.facts > li > span {
   border: 1px solid var(--rule);
   line-height: 1.8;
 }
+/* (cr-11-T18) the same number of lines in the fallback font and in the web font */
+.known p {
+  max-inline-size: 50rem;
+}
+@media (max-width: 29.99rem) {
+  .known p:lang(fa) {
+    max-inline-size: 20rem;
+  }
+}
+@media (max-width: 24.99rem) {
+  .known p:lang(en) {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 23.99rem) {
+  .known p:lang(fa) {
+    font-size: 1rem;
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .known p:lang(fa) {
+    max-inline-size: 32rem;
+  }
+}
 .known a {
   font-weight: 700;
-  color: var(--crimson-deep);
+  color: var(--link);
   display: inline-block;
   padding-block: 3px;
 }
+.who + .known {
+  margin-block-start: var(--s4);
+}
 .known + .next-free {
   margin-block-start: 12px;
-}
-/* a notice's text may shrink and break a long number at 200% text (DS-52) */
-.routine > .stack-s {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.routine bdi {
-  white-space: normal;
 }
 .known--new {
   display: block;
@@ -1505,9 +1844,4 @@ ul.facts > li > span {
 }
 html:is([lang='en'], [lang='tg']) .known {
   line-height: 1.6;
-}
-/* the optometrist's notice of state 17: its sentence and its button, one under the other */
-.routine .stack-s {
-  display: grid;
-  gap: 12px;
 }

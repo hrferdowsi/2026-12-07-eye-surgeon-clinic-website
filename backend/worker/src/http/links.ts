@@ -7,12 +7,15 @@ import {
   formToken,
   one,
   parseId,
+  pickSent,
   portalPaths,
   RELATIONSHIPS,
   type CoreLang,
   type FieldError,
   type LinkVM,
   type LoginStatus,
+  type LoginSuggestionVM,
+  type PickVM,
   type Relationship,
   type RecordSection,
 } from '@clinic/shared/core'
@@ -21,22 +24,29 @@ import { audit } from '../audit.js'
 import {
   first,
   hasSelfLink,
+  isLiveRecord,
+  isRemovedLogin,
   linkStatement,
   linksOfPatient,
   loginById,
+  loginChoice,
   takeFormToken,
   unlinkStatement,
   type LinkRow,
   type PatientRow,
+  personRefOf,
 } from '../db/index.js'
 import {
   newLoginWithOtp,
   newOneTime,
   patientLoginByTyped,
   reissueStatements,
+  selfLinkEmailStatements,
 } from '../records/links.js'
 import { usersWithForm } from './admin-reports.js'
 import { isLive, recordOf, recordPage } from './patients.js'
+import { emptyPick, loginPick } from './pick.js'
+import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
   actorOf,
@@ -118,7 +128,7 @@ async function newSelfLogin(
   }
   const otp = await newOneTime(ctx.now, ctx.staffKey)
   const actor = actorOf(session)
-  await ctx.db.batch([
+  const [, linked] = await ctx.db.batch([
     newLoginWithOtp(ctx.db, otp, {
       signIn: p.number,
       // cr-8-sit3-functional-2 (R50): the record's email, when no other login holds it.
@@ -129,8 +139,12 @@ async function newSelfLogin(
       nameEn: '',
       at: ctx.now,
       by: actor,
+      unlessSelfLinked: p.id,
     }),
+    // Only for the login made just above; its audit lines only for the link made.
     linkStatement(ctx.db, {
+      afterChange: true,
+      onlyIfFree: true,
       login: { signIn: p.number },
       patient: p.id,
       relationship: 'self',
@@ -138,11 +152,168 @@ async function newSelfLogin(
       by: actor,
       actingAdmin: actingAdminOf(session),
     }),
-    audit(ctx, 'login_create', { patient: p.id, login: { signIn: p.number } }),
-    audit(ctx, 'link_add', { patient: p.id, login: { signIn: p.number } }),
+    audit(ctx, 'login_create', { patient: p.id, login: { signIn: p.number }, afterChange: true }),
+    audit(ctx, 'link_add', { patient: p.id, login: { signIn: p.number }, afterChange: true }),
   ])
+  // (bug cr-11-sit2-pen-01) Another request made the self link first: no password is shown.
+  // (bug cr-11-sit4-pen-01) Or the record was deleted: nothing was written.
+  if (linked?.meta.changes !== 1) {
+    if (!(await isLiveRecord(ctx.db, p.id))) return notFoundIn(ctx, lang)
+    return linksPage(ctx, lang, p, 409, { problem: 'self_exists' })
+  }
   const back = portalPaths.staff.section(lang, p.id, 'links')
   return oneTimePage(ctx, lang, kind, p.number, otp, back)
+}
+
+/** Why this link cannot be made, by the links that stand now; null when it can (R65). */
+async function linkRefusal(
+  ctx: Ctx,
+  p: PatientRow,
+  loginId: number,
+  rel: Relationship,
+): Promise<'already_linked' | 'self_exists' | null> {
+  const links = await linksOfPatient(ctx.db, p.id)
+  if (links.some((l) => l.login_id === loginId)) return 'already_linked'
+  if (rel !== 'self') return null
+  const loginSelf = await first<{ id: number }>(
+    ctx.db,
+    "SELECT id FROM login_patient WHERE login_id = ?1 AND relationship = 'self'",
+    loginId,
+  )
+  return loginSelf !== null || links.some((l) => l.relationship === 'self') ? 'self_exists' : null
+}
+
+/** True when the record is no longer live or the login is removed: what names them is 404. */
+async function gone(ctx: Ctx, patient: number, loginId: number): Promise<boolean> {
+  const [live, login] = await Promise.all([
+    isLiveRecord(ctx.db, patient),
+    loginById(ctx.db, loginId),
+  ])
+  return !live || login === null || isRemovedLogin(login)
+}
+
+/** The rules of linking a patient login to a record (R65): one link a login and record, one self
+ *  link a record and a login. Null when the link was made (audited, notice `account_linked`);
+ *  `gone` when the record or the login was deleted meanwhile (404). */
+async function addLink(
+  ctx: Ctx,
+  p: PatientRow,
+  loginId: number,
+  rel: Relationship,
+): Promise<'already_linked' | 'self_exists' | 'gone' | null> {
+  const session = sessionOf(ctx)
+  // Read first, so that a refused request writes nothing at all. The insert holds the same rules
+  // itself (bug cr-11-sit2-pen-01): of two requests at the same moment one writes no row.
+  const refused = await linkRefusal(ctx, p, loginId, rel)
+  if (refused !== null) return refused
+  const [made] = await ctx.db.batch([
+    linkStatement(ctx.db, {
+      login: loginId,
+      patient: p.id,
+      relationship: rel,
+      at: ctx.now,
+      by: actorOf(session),
+      actingAdmin: actingAdminOf(session),
+      onlyIfFree: true,
+    }),
+    audit(ctx, 'link_add', { patient: p.id, login: loginId, afterChange: true }),
+    ...(rel === 'self' ? selfLinkEmailStatements(ctx, loginId, p.id) : []),
+  ])
+  if (made?.meta.changes !== 1) {
+    if (await gone(ctx, p.id, loginId)) return 'gone'
+    return (await linkRefusal(ctx, p, loginId, rel)) ?? 'already_linked'
+  }
+  await noticeFor(ctx, 'account_linked').run()
+  return null
+}
+
+/** (cr-11-T81, Q16, R65) "Link this record to another account": the login is chosen with a look-up
+ *  and linked by the same rules as `add` on the links section. */
+function registerLinkNew(routes: RouteTable, lang: CoreLang): void {
+  const path = portalPaths.staff.linkLogin(lang, 0).replace('/0/', '/:pid/')
+  const page = async (
+    ctx: Ctx,
+    p: PatientRow,
+    status: number,
+    login: PickVM<LoginSuggestionVM>,
+    form: {
+      values?: Record<string, string>
+      errors?: FieldError[]
+      problem?: 'self_exists' | 'already_linked' | 'search_limited' | null
+    } = {},
+  ) => {
+    const chrome = await portalChrome(ctx, sessionOf(ctx), lang)
+    return portalPage(
+      status,
+      portalRenderer(ctx).staffPortal.linkLogin({
+        chrome,
+        patient: personRefOf(p),
+        login,
+        form: {
+          token: '',
+          values: form.values ?? {},
+          errors: form.errors ?? [],
+          problem: form.problem ?? null,
+        },
+      }),
+    )
+  }
+  routes.get(
+    path,
+    async ({ ctx, params }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (p === null) return notFoundIn(ctx, lang)
+      if (p.merged_into !== null) {
+        return seeOther(portalPaths.staff.linkLogin(lang, p.merged_into))
+      }
+      return page(ctx, p, 200, emptyPick())
+    },
+    'links.edit',
+  )
+  routes.post(
+    path,
+    async ({ ctx, params, body }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (!isLive(p)) return notFoundIn(ctx, lang)
+      const sent = pickSent(body, 'login')
+      const relRaw = one(body, 'rel')
+      const rel = RELATIONSHIPS.find((r) => r === relRaw)
+      const values: Record<string, string> = rel === undefined ? {} : { rel }
+      const typed =
+        sent.act === 'find' || sent.act === 'clear' || sent.value === ''
+          ? null
+          : await patientLoginByTyped(ctx.db, sent.value)
+      const chosen = typed === null ? null : await loginChoice(ctx.db, typed.id, lang)
+      if (chosen !== null) values.login = chosen.signIn
+
+      // Q16: `find`, `pick` and `clear` save nothing and check no other field.
+      if (sent.act !== null) {
+        const { pick, limited } = await loginPick(ctx, lang, sent, chosen, sent.act === 'find')
+        if (limited) return page(ctx, p, 429, pick, { values, problem: 'search_limited' })
+        return page(ctx, p, 200, pick, { values })
+      }
+
+      const errors: FieldError[] = []
+      if (sent.error !== null) errors.push({ field: 'login', code: sent.error })
+      else if (sent.value === '') errors.push({ field: 'login', code: 'required' })
+      else if (chosen === null) errors.push({ field: 'login', code: 'invalid' })
+      if (rel === undefined) errors.push({ field: 'rel', code: 'required' })
+      if (chosen === null || rel === undefined) {
+        const search = sent.error === 'choose'
+        const { pick, limited } = await loginPick(ctx, lang, sent, chosen, search)
+        if (limited) return page(ctx, p, 429, pick, { values, problem: 'search_limited' })
+        return page(ctx, p, 422, pick, { values, errors })
+      }
+      const problem = await addLink(ctx, p, chosen.id, rel)
+      if (problem === 'gone') return notFoundIn(ctx, lang)
+      if (problem !== null) {
+        return page(ctx, p, 409, emptyPick(sent.q, chosen), { values, problem })
+      }
+      return seeOther(portalPaths.staff.section(lang, p.id, 'links'))
+    },
+    'links.edit',
+  )
+  onlyMethods(routes, path, true)
 }
 
 function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
@@ -163,7 +334,6 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
   routes.post(
     path,
     async ({ ctx, params, body }) => {
-      const session = sessionOf(ctx)
       const p = await recordOf(ctx, params.pid)
       if (!isLive(p)) return notFoundIn(ctx, lang)
       const op = one(body, 'op')
@@ -198,33 +368,9 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
             errors: [{ field: 'login', code: 'invalid' }],
           })
         }
-        const links = await linksOfPatient(ctx.db, p.id)
-        if (links.some((l) => l.login_id === login.id)) {
-          return linksPage(ctx, lang, p, 409, { values, problem: 'already_linked' })
-        }
-        if (rel === 'self') {
-          const loginSelf = await first<{ id: number }>(
-            ctx.db,
-            "SELECT id FROM login_patient WHERE login_id = ?1 AND relationship = 'self'",
-            login.id,
-          )
-          if (loginSelf !== null || links.some((l) => l.relationship === 'self')) {
-            return linksPage(ctx, lang, p, 409, { values, problem: 'self_exists' })
-          }
-        }
-        await ctx.db.batch([
-          linkStatement(ctx.db, {
-            login: login.id,
-            patient: p.id,
-            relationship: rel,
-            at: ctx.now,
-            by: actorOf(session),
-            actingAdmin: actingAdminOf(session),
-          }),
-          audit(ctx, 'link_add', { patient: p.id, login: login.id }),
-          noticeFor(ctx, 'account_linked'),
-        ])
-        return back
+        const problem = await addLink(ctx, p, login.id, rel)
+        if (problem === 'gone') return notFoundIn(ctx, lang)
+        return problem === null ? back : linksPage(ctx, lang, p, 409, { values, problem })
       }
 
       if (op === 'remove') {
@@ -233,11 +379,13 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
         if (loginId === null || !links.some((l) => l.login_id === loginId)) {
           return notFoundIn(ctx, lang)
         }
-        await ctx.db.batch([
+        const [removed] = await ctx.db.batch([
           unlinkStatement(ctx.db, loginId, p.id),
-          audit(ctx, 'link_remove', { patient: p.id, login: loginId }),
-          noticeFor(ctx, 'unlinked'),
+          audit(ctx, 'link_remove', { patient: p.id, login: loginId, afterChange: true }),
         ])
+        // Removed meanwhile, by another request or a deletion: no line and no notice.
+        if (removed?.meta.changes !== 1) return notFoundIn(ctx, lang)
+        await noticeFor(ctx, 'unlinked').run()
         return back
       }
 
@@ -250,13 +398,28 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
 
 function registerIssue(routes: RouteTable, lang: CoreLang): void {
   const path = portalPaths.staff.loginPassword(lang, 0).replace('/0/', '/:lid/')
-  routes.get(path, () => Promise.resolve(seeOther(portalPaths.staff.home(lang))), 'signed-in')
+  // (contract 1.27.11, Q11 e; bug cr-11-sit4-functional-06) A removed login's address is 404.
+  const loginAt = async (ctx: Ctx, param: string | undefined) => {
+    const lid = idOf(param)
+    const login = lid === null ? null : await loginById(ctx.db, lid)
+    return login === null || isRemovedLogin(login) ? null : login
+  }
+  routes.get(
+    path,
+    async ({ ctx, params }) => {
+      const lid = idOf(params.lid)
+      const login = lid === null ? null : await loginById(ctx.db, lid)
+      return login !== null && isRemovedLogin(login)
+        ? notFoundIn(ctx, lang)
+        : seeOther(portalPaths.staff.home(lang))
+    },
+    'signed-in',
+  )
   routes.post(
     path,
     async ({ ctx, params, body }) => {
       const session = sessionOf(ctx)
-      const lid = idOf(params.lid)
-      const login = lid === null ? null : await loginById(ctx.db, lid)
+      const login = await loginAt(ctx, params.lid)
       if (login === null) return notFoundIn(ctx, lang)
       // R54: an assistant issues to patient logins only; never to the acted-as login (P13).
       if (login.role !== 'patient' && session.role !== 'admin') return forbiddenIn(ctx, lang)
@@ -285,21 +448,35 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
         return again(422, { values, errors })
       }
       const token = formToken(body)
-      if (token !== null && !(await takeFormToken(ctx.db, token, ctx.now))) {
+      // (1.27.10, bug cr-11-sit3-functional-3-01) Every page with the form sends a token: none, or a
+      // used one (reload, "back"), shows no password and ends no session. The users table and a
+      // staff login, which has no record, answer with the users page (the admin's).
+      if (token === null || !(await takeFormToken(ctx.db, token, ctx.now))) {
+        if (fromUsers || (record === null && session.role === 'admin')) {
+          const form = { token: '', values, errors: [], problem: null }
+          return usersWithForm(ctx, lang, 409, form, login.id)
+        }
         return again(409, { values, problem: 'token_reused' })
       }
       const otp = await newOneTime(ctx.now, ctx.staffKey)
-      // One batch: the new hash, every session of the login ended, the audit line naming the issuer.
-      await ctx.db.batch([
-        ...reissueStatements(ctx.db, login.id, otp),
-        audit(ctx, 'otp_issue', { login: login.id }),
+      // One batch: the new hash, the audit line naming the issuer, every session of the login ended.
+      const [write, ...ends] = reissueStatements(ctx.db, login.id, otp)
+      if (write === undefined) throw new Error('otp_issue: no statement')
+      const [written] = await ctx.db.batch([
+        write,
+        audit(ctx, 'otp_issue', { login: login.id, afterChange: true }),
+        ...ends,
       ])
+      // The login was removed meanwhile (Q11 d): no password is shown.
+      if (written?.meta.changes !== 1) return notFoundIn(ctx, lang)
       const back =
         record === null
           ? portalPaths.admin.users(lang)
           : portalPaths.staff.section(lang, record.id, 'links')
       const signIn = login.role === 'patient' ? login.sign_in : (login.email ?? login.sign_in)
-      return oneTimePage(ctx, lang, 'reset', signIn, otp, back)
+      const name = lang === 'fa' ? login.name_fa : login.name_en
+      const owner = login.role === 'patient' ? undefined : name
+      return oneTimePage(ctx, lang, 'reset', signIn, otp, back, owner)
     },
     'logins.issue_otp',
   )
@@ -309,6 +486,7 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
 export function registerLinks(routes: RouteTable): void {
   for (const lang of LANGS) {
     registerLinkSection(routes, lang)
+    registerLinkNew(routes, lang)
     registerIssue(routes, lang)
   }
 }

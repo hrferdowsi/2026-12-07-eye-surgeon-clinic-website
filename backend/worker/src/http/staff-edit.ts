@@ -23,6 +23,7 @@ import {
   type RequestRow,
 } from '../db/index.js'
 import { audit } from '../audit.js'
+import { nameValues } from './person-values.js'
 import { promiseDays } from '../diary/index.js'
 import { seeOther } from './respond.js'
 import {
@@ -46,11 +47,11 @@ type Found = { kind: 'booking'; row: BookingRow } | { kind: 'request'; row: Requ
 
 function valuesOf(found: Found): FormValues {
   if (found.kind === 'request') {
-    return { name: found.row.name, tel: found.row.phone ?? '', note: found.row.note }
+    return { ...nameValues(found.row), tel: found.row.phone ?? '', note: found.row.note }
   }
   const b = found.row
   return {
-    name: b.name,
+    ...nameValues(b),
     tel: b.phone,
     child: b.is_child === 1 ? 'yes' : 'no',
     ...(b.age === null ? {} : { age: String(b.age) }),
@@ -77,9 +78,12 @@ async function targetOf(ctx: Ctx, found: Found): Promise<Target> {
 
 /** Where the office goes after a change: the booking's day, or the request list. */
 const backTo = (lang: CoreLang, found: Found) =>
-  found.kind === 'booking'
-    ? paths.staff.day(tehranDate(instantAt(found.row.starts_at)))
-    : inLang(lang, paths.staff.requests())
+  inLang(
+    lang,
+    found.kind === 'booking'
+      ? paths.staff.day(tehranDate(instantAt(found.row.starts_at)))
+      : paths.staff.requests(),
+  )
 
 async function editPage(
   ctx: Ctx,
@@ -119,23 +123,24 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const found = await find(ctx, kind, params.id)
       if (found === null) return notFound(ctx, lang)
       const hasEmail = found.kind === 'request' && found.row.email !== null
-      const form = staffEditForm(body, found.kind, hasEmail)
+      const form = staffEditForm(body, found.kind, hasEmail, ctx.config)
       if (!form.ok) return editPage(ctx, lang, 422, found, form.values, form.errors)
       const d = form.data
       if (found.kind === 'request') {
         await editRequest(
           ctx.db,
           found.row.id,
-          { name: d.name, phone: d.phone?.e164 ?? null, note: d.note },
+          { name: d.name, person: d.person, phone: d.phone?.e164 ?? null, note: d.note },
           // (1.12.0 P14, change request request-edit-delete-audit) Field names only.
           [audit(ctx, 'request_edit', { fields: ['name', 'phone', 'note'], afterChange: true })],
         )
       } else {
-        await editBooking(
+        const written = await editBooking(
           ctx.db,
           found.row.id,
           {
             name: d.name,
+            person: d.person,
             phone: d.phone?.e164 ?? found.row.phone,
             is_child: d.child?.child === true ? 1 : 0,
             age: d.child?.child === true ? d.child.age : null,
@@ -144,12 +149,13 @@ function register(routes: RouteTable, lang: CoreLang): void {
           // (cr-8-sit3-pen-01, P14) Field names only, never the values.
           [
             audit(ctx, 'booking_edit', {
-              patient: found.row.patient_id,
+              patient: { booking: found.row.id },
               fields: ['name', 'phone', 'is_child', 'age', 'note'],
               afterChange: true,
             }),
           ],
         )
+        if (!written) return notFound(ctx, lang)
       }
       await done(ctx, 'corrected')
       return seeOther(backTo(lang, found))

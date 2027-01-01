@@ -4,7 +4,7 @@
 // with the follow-up and patient filled in (1.17.0, change request follow-up-book-link:
 // /staff/follow-ups/{fid}/book/; no free time is answered with the doctor's day). In the Visits
 // section of the staff pages.
-import { portalPaths, type StaffFollowUpsVM } from '@clinic/shared/core'
+import { nameFor, portalPaths, type StaffFollowUpsVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { visitsDict } from '../../i18n/visits.js'
 import { StaffFrame, Tel } from './parts.js'
@@ -29,9 +29,7 @@ export function StaffFollowUpsPage({ vm }: { vm: StaffFollowUpsVM }): ReactEleme
               <div className="row__main">
                 <p className="row__name">
                   <a href={portalPaths.staff.section(s.lang, x.patient.id, 'path')}>
-                    <bdi>
-                      {x.patient.first} {x.patient.last}
-                    </bdi>
+                    <bdi>{nameFor(s.lang, x.patient)}</bdi>
                   </a>
                   {x.booking === null ? (
                     <span className="tag tag--off">{w.path.notBooked}</span>

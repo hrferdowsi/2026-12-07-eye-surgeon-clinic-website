@@ -80,11 +80,18 @@ describe('cr-8-T12: staff logins by the admin (R56, BA-45)', () => {
     expect(vm(admin.calls, 'admin.newUser').calendarsWithoutLogin.map((c) => c.id)).toContain(1)
     const res = await admin.post('/staff/admin/users/new/', {
       ...OPTOMETRIST,
+      // (cr-11, R56) A calendar has no account yet, so the form says which one is used.
+      doctor: 'new',
       form_token: 'new-user-token-01',
     })
     expect(res.statusCode).toBe(200)
     const page = vm(admin.calls, 'staffPortal.oneTimePassword')
-    expect(page).toMatchObject({ kind: 'staff', signIn: OPTOMETRIST.email })
+    // (bug cr-11-sit7-functional-2-02) The name in the page's language, for the `h1`.
+    expect(page).toMatchObject({
+      kind: 'staff',
+      signIn: OPTOMETRIST.email,
+      owner: OPTOMETRIST.name_fa,
+    })
     expect(
       await row(
         admin.db,
@@ -101,7 +108,7 @@ describe('cr-8-T12: staff logins by the admin (R56, BA-45)', () => {
       { actor: admin.loginId },
     ])
     // The same email again: 409 `email_taken`; the same token again: no password.
-    const again = await admin.post('/staff/admin/users/new/', OPTOMETRIST)
+    const again = await admin.post('/staff/admin/users/new/', { ...OPTOMETRIST, doctor: 'new' })
     expect(again.statusCode).toBe(409)
     expect(vm(admin.calls, 'admin.newUser').form.problem).toBe('email_taken')
     const signIn = await admin.app.inject({
@@ -111,6 +118,32 @@ describe('cr-8-T12: staff logins by the admin (R56, BA-45)', () => {
       payload: encode({ user: OPTOMETRIST.email, pass: page.password }),
     })
     expect(signIn.headers.location).toBe('/password/')
+  })
+
+  it('bug cr-11-sit3-pen-02 (R56): of two accounts sent at once for one free calendar one is made; the other is 422 `doctor` and writes nothing', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const send = (n: number) =>
+      admin.post('/staff/admin/users/new/', {
+        ...OPTOMETRIST,
+        email: `twice${String(n)}@example.com`,
+        doctor: '1',
+        form_token: `two-at-once-token-${String(n)}`,
+      })
+    const answers = await Promise.all([send(1), send(2)])
+    expect(answers.map((r) => r.statusCode).sort()).toEqual([200, 422])
+    expect(vm(admin.calls, 'admin.newUser').form.errors).toEqual([
+      { field: 'doctor', code: 'invalid' },
+    ])
+    expect(
+      await rows(
+        admin.db,
+        `SELECT d.id AS calendar FROM login l LEFT JOIN doctor d ON d.login_id = l.id
+         WHERE l.role = 'doctor'`,
+      ),
+    ).toEqual([{ calendar: 1 }])
+    expect(await rows(admin.db, "SELECT 1 FROM audit WHERE action = 'login_create'")).toHaveLength(
+      1,
+    )
   })
 
   it('BA-45: a disabled login cannot sign in and keeps its name; disabling the last admin or oneself is refused', async () => {

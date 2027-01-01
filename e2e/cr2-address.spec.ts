@@ -99,7 +99,14 @@ for (const lang of LANGS) {
     })
     const main = page.getByRole('main')
     const footer = page.getByRole('contentinfo')
-    const body = await page.locator('body').innerText()
+    // (cr-11, DS-109) The ticket ends with the office map, whose drawing labels its streets: the
+    // address is counted in the page's words, the map left out.
+    await expect(main.locator('svg[role="img"]').filter({ visible: true })).toHaveCount(1)
+    const body = await page.evaluate(() => {
+      for (const map of document.querySelectorAll<SVGElement>('svg[role="img"]'))
+        map.style.display = 'none'
+      return document.body.innerText
+    })
     for (const street of STREETS[lang]) {
       expect(count(body, street), `${s(street)} on the confirmation`).toBe(1)
       await expect(footer).not.toContainText(street)

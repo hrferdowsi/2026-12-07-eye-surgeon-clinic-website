@@ -3,7 +3,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type CoreLang } from '@clinic/shared'
+import { portalPaths, type CoreLang } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
@@ -26,6 +26,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -113,7 +114,7 @@ describe('bugs cr-8-sit7-accessibility-2, -regression-1, -mobile-1 (WCAG 3.3.1):
         expect(scripts(html).some((s) => /session[^/]*\.js$/.test(s ?? ''))).toBe(true)
       }
     const js = readFileSync(join(import.meta.dirname, '../src/scripts/session.js'), 'utf8')
-    expect(js).toContain('[data-focus="summary"]')
+    expect(js).toContain('[data-focus]')
     expect(js).toContain('.focus()')
   })
 })
@@ -123,35 +124,13 @@ describe('bug cr-8-sit7-accessibility-3 (WCAG 3.3.1): the record’s account for
     for (const lang of LANGS) {
       const m = main(page(lang, 'record-links-tick-one'))
       expect(m).toMatch(
-        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary">[\s\S]*?href="#issue-42-checked"/,
+        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary" autofocus="">[\s\S]*?href="#issue-42-checked"/,
       )
       expect([...m.matchAll(/class="errsum"/g)].length).toBe(1)
     }
   })
-  it('the link form refused: a summary, the field tied to its error; the link field not refilled by another form', () => {
-    for (const lang of LANGS) {
-      const m = main(page(lang, 'record-links-unknown'))
-      expect(m).toMatch(/class="errsum" role="alert" tabindex="-1" data-focus="summary"/)
-      expect(m).toContain('href="#l-login"')
-      expect(m).toMatch(/id="l-login"[^>]*aria-invalid="true"/)
-      const tick = main(page(lang, 'record-links-tick-one'))
-      expect(tick).toMatch(/id="l-login"[^>]*value=""/)
-    }
-  })
-})
-
-describe('bug cr-8-sit7-accessibility-4 (1.15.0 422): a login no patient account has', () => {
-  it('the add form open, the typed login kept, the words beside the field and in the summary', () => {
-    for (const lang of LANGS) {
-      const w = dict(lang).rec
-      const m = main(page(lang, 'record-links-unknown'))
-      expect(m).toMatch(/<details class="more" open="">/)
-      expect(m).toMatch(/id="l-login"[^>]*value="9999999"/)
-      expect(m).toContain(`<p class="error" id="l-login-e">`)
-      expect([...m.matchAll(new RegExp(w.linkUnknown, 'g'))].length).toBe(2)
-    }
-    expect(staffEn.rec.linkUnknown).toBe('No patient account has this number or email.')
-  })
+  // The form that linked another account is now a page of its own: its refusals, and bug
+  // cr-8-sit7-accessibility-4, are in cr-11-c8-link-login.test.ts (cr-11-T90).
 })
 
 describe('change request row-fee-reason (R80, BA-73): the doctor and the reason on the day row', () => {
@@ -209,7 +188,7 @@ describe('bug cr-8-sit7-mobile-4: the differences from the mockups', () => {
       expect(rec).toContain(`<summary class="btn btn--line btn--s">${s.rec.edit}</summary>`)
       const links = main(page(lang, 'record-links'))
       expect(links).toContain(
-        `<summary class="btn btn--line btn--s">${s.rec.linkAnother}</summary>`,
+        `<a class="btn btn--line btn--s" href="${portalPaths.staff.linkLogin(lang, 11)}">${s.rec.linkAnother}</a>`,
       )
       expect(links).toMatch(
         new RegExp(`class="btn btn--line btn--s" href="[^"]*/links/">${s.record.cancel}</a>`),

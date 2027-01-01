@@ -7,7 +7,8 @@ const PREFIX: Record<Lang, string> = { fa: '', en: '/en', ar: '/ar', tg: '/tg' }
 const pre = (lang: Lang): string => PREFIX[lang]
 
 export const paths = {
-  home: (lang: Lang) => `${pre(lang)}/`,
+  /** (cr-11, Q18) `/` itself is no language's address: the Worker answers it with one of the four. */
+  home: (lang: Lang) => `/${lang}/`,
   about: (lang: Lang) => `${pre(lang)}/about/`,
   office: (lang: Lang) => `${pre(lang)}/office/`,
   abroad: (lang: Lang) => `${pre(lang)}/abroad/`,
@@ -29,6 +30,9 @@ export const paths = {
   requestDone: (lang: Lang, viewKey: string) => `${pre(lang)}/request/done/${viewKey}/`,
   check: (lang: Lang) => `${pre(lang)}/check/`,
   checkCancel: (lang: Lang) => `${pre(lang)}/check/cancel/`,
+
+  /** (cr-11, Q19) Language-free: site.js and account.js post here. */
+  preferences: () => '/preferences/',
 
   healthz: () => '/healthz',
   sitemap: () => '/sitemap.xml',
@@ -63,6 +67,7 @@ export const paths = {
 
 // (cr-8) The portal's paths (openapi.yaml P1): Persian at the root, English under /en. Ids are
 // internal record, login, note and message ids, never a patient number (P9).
+import type { CalendarWho } from './cr11-types.js'
 import type { CoreLang } from './types.js'
 
 const plang = (lang: CoreLang): string => (lang === 'en' ? '/en' : '')
@@ -98,6 +103,9 @@ export const portalPaths = {
     book: (lang: CoreLang) => `${plang(lang)}/portal/book/`,
     bookConfirm: (lang: CoreLang) => `${plang(lang)}/portal/book/confirm/`,
     bookDone: (lang: CoreLang) => `${plang(lang)}/portal/book/done/`,
+    /** (cr-11, R99, R103) */
+    profile: (lang: CoreLang) => `${plang(lang)}/portal/profile/`,
+    erase: (lang: CoreLang) => `${plang(lang)}/portal/erase/`,
     satisfaction: (lang: CoreLang) => `${plang(lang)}/portal/satisfaction/`,
   },
 
@@ -155,6 +163,43 @@ export const portalPaths = {
     /** (cr-8 cycle 2) The landing page of the "Requests" section: the call requests, with tabs to
      *  the change requests and the requests to the admin (staff.fa.html#requests). */
     requests: (lang: CoreLang) => `${plang(lang)}/staff/requests/`,
+
+    // ---------- (cr-11) ----------
+    profile: (lang: CoreLang) => `${plang(lang)}/staff/profile/`,
+    /** Q15: the look-up that suggests, POST only. */
+    suggest: (lang: CoreLang, kind: 'patients' | 'logins' | 'users') =>
+      `${plang(lang)}/staff/suggest/${kind}/`,
+    linkLogin: (lang: CoreLang, pid: number) =>
+      `${plang(lang)}/staff/patients/${id(pid)}/links/new/`,
+    /** Q13: settle the record's and the account's email. */
+    recordEmail: (lang: CoreLang, pid: number) =>
+      `${plang(lang)}/staff/patients/${id(pid)}/details/email/`,
+    newMessage: (lang: CoreLang) => `${plang(lang)}/staff/messages/new/`,
+    messageList: (lang: CoreLang, list: 'colleagues' | 'patients') =>
+      `${plang(lang)}/staff/messages/${list}/`,
+    patientThread: (lang: CoreLang, pid: number) =>
+      `${plang(lang)}/staff/messages/patient/${id(pid)}/`,
+    /** Q24: the form of a new booking on the month that holds `date`. */
+    newBookingMonth: (lang: CoreLang, date: TehranDate, doctor: number) =>
+      `${plang(lang)}/staff/bookings/new/month/${date}/${id(doctor)}/`,
+    unlink: (lang: CoreLang, booking: number) =>
+      `${plang(lang)}/staff/bookings/${id(booking)}/unlink/`,
+    /** Q22: move a visit to another time. */
+    time: (lang: CoreLang, booking: number) => `${plang(lang)}/staff/bookings/${id(booking)}/time/`,
+    /** Q21: working days. `days` is also where a closure is sent. */
+    days: (lang: CoreLang) => `${plang(lang)}/staff/closures/`,
+    daysOf: (lang: CoreLang, date: TehranDate, who: CalendarWho) =>
+      `${plang(lang)}/staff/closures/${date}/${String(who)}/`,
+    daysGo: (lang: CoreLang) => `${plang(lang)}/staff/closures/go/`,
+    dayForm: (lang: CoreLang, date: TehranDate, who: CalendarWho, op: 'close' | 'open') =>
+      `${plang(lang)}/staff/closures/${date}/${String(who)}/${op}/`,
+    openings: (lang: CoreLang) => `${plang(lang)}/staff/closures/openings/`,
+    deleteOpening: (lang: CoreLang, opening: number) =>
+      `${plang(lang)}/staff/closures/openings/${id(opening)}/delete/`,
+    reopenDay: (lang: CoreLang, closure: number) =>
+      `${plang(lang)}/staff/closures/${id(closure)}/reopen/`,
+    /** Q20: the list of online services. */
+    switches: (lang: CoreLang) => `${plang(lang)}/staff/switches/`,
   },
 
   admin: {
@@ -165,6 +210,13 @@ export const portalPaths = {
     user: (lang: CoreLang, lid: number, op: 'disable' | 'enable') =>
       `${plang(lang)}/staff/admin/users/${id(lid)}/${op}/`,
     act: (lang: CoreLang) => `${plang(lang)}/staff/admin/act/`,
+    /** (cr-11, R58) One login's profile, where acting as it starts. */
+    actLogin: (lang: CoreLang, lid: number) => `${plang(lang)}/staff/admin/act/${id(lid)}/`,
+    /** (cr-11, R103) */
+    erase: (lang: CoreLang, pid: number) => `${plang(lang)}/staff/admin/patients/${id(pid)}/erase/`,
+    sealed: (lang: CoreLang) => `${plang(lang)}/staff/admin/sealed/`,
+    sealedPage: (lang: CoreLang, n: number) => `${plang(lang)}/staff/admin/sealed/page/${id(n)}/`,
+    sealedRecord: (lang: CoreLang, pid: number) => `${plang(lang)}/staff/admin/sealed/${id(pid)}/`,
     merge: (lang: CoreLang) => `${plang(lang)}/staff/admin/merge/`,
     mergeCompare: (lang: CoreLang) => `${plang(lang)}/staff/admin/merge/compare/`,
     mergeConfirm: (lang: CoreLang) => `${plang(lang)}/staff/admin/merge/confirm/`,

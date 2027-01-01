@@ -11,6 +11,7 @@ import {
   LIST_WIDTHS,
   alternates,
   box,
+  homeOf,
   langControl,
   langLinks,
   lp,
@@ -42,9 +43,9 @@ async function expectList(page: Page, current: CLang, expected: CLang[]) {
     await expect(a).toHaveAttribute('hreflang', code)
     const href = must(await a.getAttribute('href'), `the ${code} link's address`)
     // The same page in that language: the current address with its language prefix swapped.
-    const here = new URL(page.url()).pathname.replace(/^\/(en|ar|tg)\//, '/')
+    const here = new URL(page.url()).pathname.replace(/^\/(fa|en|ar|tg)\//, '/')
     expect(href, `the ${code} link leads to the same page in ${code}`).toBe(
-      `${lp(code)}${here}`.replace(/^\/\//, '/'),
+      here === '/' ? homeOf(code) : `${lp(code)}${here}`,
     )
     if (alts[code] !== undefined)
       expect(href, `and agrees with the page's own hreflang ${code}`).toBe(alts[code])

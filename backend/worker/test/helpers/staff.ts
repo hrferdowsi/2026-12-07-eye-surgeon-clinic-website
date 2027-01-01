@@ -7,7 +7,10 @@ import {
   fromSlotValue,
   type Role,
   type StaffBookingFormVM,
-  type StaffClosuresVM,
+  type StaffCloseVM,
+  type StaffDaysVM,
+  type StaffHoursVM,
+  type StaffOpenVM,
   type StaffConfirmVM,
   type StaffDayVM,
   type StaffEditVM,
@@ -152,7 +155,10 @@ interface StaffVmOf {
   'staff.bookingForm': StaffBookingFormVM
   'staff.confirm': StaffConfirmVM
   'staff.edit': StaffEditVM
-  'staff.closures': StaffClosuresVM
+  'staff.days': StaffDaysVM
+  'staff.hours': StaffHoursVM
+  'staff.closeDay': StaffCloseVM
+  'staff.openDay': StaffOpenVM
   'staff.week': StaffWeekVM
 }
 

@@ -26,7 +26,13 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LIMITS, cleanText, lengthOf, normaliseOneTimePassword } from '@clinic/shared/core'
+import {
+  LIMITS,
+  PASSWORD_MIN,
+  cleanText,
+  lengthOf,
+  normaliseOneTimePassword,
+} from '@clinic/shared/core'
 import { secretBytes } from '../dist/bytes.js'
 import { generateOneTimePassword, hashPassword } from '../dist/password.js'
 
@@ -101,8 +107,10 @@ function upsertSql(user, hash) {
   const expires = `unixepoch() + ${String(OTP_SECONDS)}`
   return [
     '-- staff:sql (cr-7-T4; cr-8-T12): one admin login and its one-time password hash; no password.',
-    `INSERT INTO login (sign_in, password_hash, created_at, role, name_fa, name_en, must_change, otp_expires_at) VALUES (${u}, ${literal(hash)}, unixepoch(), 'admin', ${u}, ${u}, 1, ${expires})`,
+    `INSERT INTO login (sign_in, password_hash, created_at, role, name_fa, name_en, first_fa, first_en, name_check, must_change, otp_expires_at) VALUES (${u}, ${literal(hash)}, unixepoch(), 'admin', ${u}, ${u}, ${u}, ${u}, 1, 1, ${expires})`,
     `  ON CONFLICT (sign_in) DO UPDATE SET password_hash = excluded.password_hash, must_change = 1, otp_expires_at = ${expires}, paused_until = NULL;`,
+    // (bug cr-11-sit1-pen-01, BA-111) An act that ends with these sessions gets its end line.
+    `INSERT INTO audit (at, actor, acting_admin, action, patient_id, target_login, fields) SELECT unixepoch(), account_id, NULL, 'act_end', NULL, acting_as, '' FROM session WHERE acting_as IS NOT NULL AND account_id = (SELECT id FROM login WHERE sign_in = ${u});`,
     `DELETE FROM session WHERE account_id = (SELECT id FROM login WHERE sign_in = ${u});`,
     '',
   ].join('\n')
@@ -134,7 +142,7 @@ async function main() {
   }
   out.push(
     `One-time password for ${user}, shown only now, valid 7 days (spaces and capitals do not matter);`,
-    'sign in at /sign-in/ and choose a new password of at least 12 characters:',
+    `sign in at /sign-in/ and choose a new password of at least ${String(PASSWORD_MIN)} characters:`,
     `  ${shown}`,
     '',
     'Apply the account to the live database (from product/):',

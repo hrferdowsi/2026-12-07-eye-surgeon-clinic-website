@@ -39,7 +39,7 @@ export interface Fetcher {
 export interface Env {
   DB: D1Database
   ASSETS: Fetcher
-  /** "production" on the live site; FAKE_NOW and DEV_CLIENT_HEADER are refused there. */
+  /** "production" on the live site; FAKE_NOW and every DEV_ value are refused there. */
   ENVIRONMENT?: string
   /** Base64 of at least 32 bytes: the key of the client and phone subjects (standards 11.1). */
   CLIENT_HASH_KEY?: string
@@ -49,5 +49,7 @@ export interface Env {
   FAKE_NOW?: string
   /** Outside production only: the header holding the client address, e.g. x-forwarded-for. */
   DEV_CLIENT_HEADER?: string
+  /** Outside production only: the header holding the country, in place of request.cf (Q18). */
+  DEV_COUNTRY_HEADER?: string
   LOG_LEVEL?: string
 }

@@ -22,7 +22,12 @@ import {
   type WeekVM,
 } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
-import { bookedOverlapping, closuresOverlapping, webBookingsCreated } from '../db/index.js'
+import {
+  bookedOverlapping,
+  closuresOverlapping,
+  openingsOf,
+  webBookingsCreated,
+} from '../db/index.js'
 import { gridFor, mainCal, slotSecondsOf, type Cal } from './hours.js'
 
 export type Calendar = Pick<BookingPageVM, 'mode' | 'requestFirstCause' | 'nextFree' | 'weeks'>
@@ -39,18 +44,23 @@ export async function daysOf(
   w: Window,
   cal: Cal = mainCal(config),
 ): Promise<DayVM[]> {
-  const [booked, closed] = await Promise.all([
+  const [booked, closed, openings] = await Promise.all([
     bookedOverlapping(db, w.from, w.to, cal.doctorId),
     closuresOverlapping(db, w.from, w.to, cal.doctorId),
+    openingsOf(db, cal.doctorId, w.today, w.lastDate),
   ])
   const length = slotSecondsOf(cal.hours)
   const days: DayVM[] = []
   for (const date of windowDates(w)) {
-    const grid = gridFor(cal.hours, date)
+    const grid = gridFor(cal.hours, date, openings)
     const ahead = grid.filter((t) => t >= w.earliest)
     if (ahead.length === 0) continue
     if (grid.every((t) => overlaps(t, t + length, closed))) {
-      days.push({ date, state: 'closed', slots: [] })
+      // MK-93: the office's closure says more than the doctor's, so it is named when both stand.
+      const office = closed.some(
+        (c) => c.doctor_id === null && grid.some((t) => overlaps(t, t + length, [c])),
+      )
+      days.push({ date, state: 'closed', closedBy: office ? 'office' : 'doctor', slots: [] })
       continue
     }
     const slots = ahead.map((t) =>

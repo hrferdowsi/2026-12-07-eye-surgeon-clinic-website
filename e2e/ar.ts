@@ -49,3 +49,38 @@ export const OLD_DESCRIPTIONS_AR = [
 
 // cr-5: the Arabic alt text of the earlier theatre print, retired with it (MK-30). Kept here because tools/scan.mjs (R2) exempts this file.
 export const RETIRED_THEATRE_ALT_AR = 'بثوب الجراحة والكمامة، أثناء عملية'
+
+// cr-11: the words the about page's spec looks for.
+export const ABOUT_AR = {
+  surgeon: 'جرّاح عيون',
+  university: 'جامعة الشهيد بهشتي للعلوم الطبية',
+  medicine: (n: string) => `أكثر من ${n} عامًا من الخبرة في الطب`,
+  family: 'عائلت',
+}
+export const ABOUT_GONE_AR = ['أين يستقبل المرضى']
+
+/** The drawn map (content/messages.md, "The drawn map"; cr-11-55, MK-69): the labels, in the
+ *  drawing's order, and the text alternative. */
+export const MAP_LABELS_AR = [
+  'شارع شريعتي',
+  'شارع زيبا(كودكان ميناب)',
+  'نحو ظفر',
+  'نحو ميرداماد',
+  'العيادة، رقم 58',
+  'مترو شريعتي',
+]
+export const MAP_NAME_AR =
+  'خريطة الطريق إلى العيادة؛ علامة الشمال تشير إلى الأعلى واليمين. يمتد شارع شريعتي من ظفر شمالًا إلى ميرداماد جنوبًا. العيادة في رقم 58، شارع زيبا (كودكان ميناب): شرق شارع شريعتي، على الجانب الجنوبي من شارع زيبا. يوجد موقف حافلات على الجانب نفسه من شارع شريعتي، جنوب شارع زيبا بقليل. مترو شريعتي على الجانب الغربي من شارع شريعتي، أبعد نحو الجنوب.'
+
+// cr-11-T150 (cr11-services-abroad.spec.ts): the form for patients from abroad and booking switched
+// off (content/messages.md, "Online services switched off").
+export const ABROAD_CLOSED_AR = {
+  heading: 'اتصل بالعيادة',
+  text: 'نموذج الأسئلة غير متاح في هذه الصفحة حاليًا. يُرجى الاتصال بالعيادة.',
+  refused: 'لم يُرسل سؤالك، لأن إرسال الأسئلة من هذه الصفحة غير متاح حاليًا. اتصل بالعيادة:',
+}
+export const ABROAD_FOOTER_AR = 'المرضى من خارج إيران'
+export const CALL_THE_OFFICE_AR = 'اتصل بالعيادة:'
+export const NOT_BOOKABLE_HERE_AR = 'لا يمكنك الحجز عبر الإنترنت من هنا حاليًا.'
+export const SEND_WORDS_AR = 'أرسل سؤالك|إرسال سؤال|أرسل التفاصيل'
+export const PREFERENCES_NAV_AR = 'اللغة، تسجيل الدخول'

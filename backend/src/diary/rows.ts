@@ -1,5 +1,11 @@
 // Database rows to the staff view models (contracts/shared-types.ts BookingRowVM, RequestRowVM).
-import type { BookingRowVM, RequestRowVM, TehranDate, Weekday } from '@clinic/shared/core'
+import {
+  splitPhone,
+  type BookingRowVM,
+  type RequestRowVM,
+  type TehranDate,
+  type Weekday,
+} from '@clinic/shared/core'
 import type { BookingRow, RequestRow } from '../db/rows-types.js'
 import { instantAt } from './grid.js'
 
@@ -9,8 +15,40 @@ const WEEKDAYS: readonly Weekday[] = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 
  *  (bug cr-8-sit5-functional-2). */
 export const isAbroad = (e164: string): boolean => e164 !== '' && !e164.startsWith('+98')
 
+/** (cr-11, Q1, Q2) The split name, the mark on it and the code of the number, from a database
+ *  that has the columns. A row written before them keeps only `name`; a number stored without a
+ *  code takes it from splitPhone. */
+function cr11Of(
+  r: BookingRow | RequestRow,
+): Pick<BookingRowVM, 'person' | 'nameCheck' | 'phoneCc'> {
+  const cc = r.phone_cc === undefined ? undefined : (r.phone_cc ?? splitPhone(r.phone ?? '')?.cc)
+  return {
+    ...(r.first_name === undefined || r.first_name === ''
+      ? {}
+      : {
+          person: {
+            first: r.first_name,
+            last: r.last_name ?? '',
+            firstEn: r.first_name_en ?? '',
+            lastEn: r.last_name_en ?? '',
+          },
+        }),
+    ...(r.name_check === undefined ? {} : { nameCheck: r.name_check === 1 }),
+    ...(cc === undefined ? {} : { phoneCc: cc }),
+  }
+}
+
 export function bookingRowVM(b: BookingRow): BookingRowVM {
   return {
+    ...cr11Of(b),
+    ...(b.email === undefined || b.email === null ? {} : { email: b.email }),
+    // (Q22) Who is counted: marked, booked and not arrived. The Node server reads no mark.
+    ...(b.closure_id === undefined
+      ? {}
+      : {
+          mustChange:
+            b.closure_id !== null && b.status === 'booked' && (b.visit_state ?? null) === null,
+        }),
     id: b.id,
     reference: b.reference,
     startsAt: instantAt(b.starts_at),
@@ -39,6 +77,9 @@ function countryOf(r: RequestRow): RequestRowVM['country'] {
 
 export function requestRowVM(r: RequestRow, promiseDay: TehranDate | null): RequestRowVM {
   return {
+    ...cr11Of(r),
+    // (cr-11, Q5) Null reads as the doctor.
+    ...(r.whom === undefined || r.kind !== 'call' ? {} : { whom: r.whom ?? 'doctor' }),
     id: r.id,
     reference: r.reference,
     kind: r.kind,

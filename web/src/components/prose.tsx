@@ -5,8 +5,8 @@ import { Fragment, type ReactElement, type ReactNode } from 'react'
 import type { Block, Inline } from '../content/markdown.js'
 import { resolveLink } from '../content/links.js'
 import { prune } from '../content/prune.js'
-import { tokenValue } from '../content/tokens.js'
-import { formatPhone, formatPhoneIntl, telHref } from '../format.js'
+import { shownPhone, tokenValue } from '../content/tokens.js'
+import { telHref } from '../format.js'
 
 export interface ProseContext {
   config: SiteConfig
@@ -63,14 +63,9 @@ export function InlineText({ c, p }: { c: readonly Inline[]; p: ProseContext }):
         const value = tokenValue(n.name, p.config, p.lang)
         if (value === null) return null
         if (value.kind === 'text') return value.text
-        // formatPhone already gives the international form on English, Arabic and Tajik pages.
-        const shown =
-          p.international === true || value.international === true
-            ? formatPhoneIntl(value.e164, p.lang)
-            : formatPhone(value.e164, p.lang)
         return (
           <a key={i} href={telHref(value.e164)}>
-            <bdi dir="ltr">{shown}</bdi>
+            <bdi dir="ltr">{shownPhone(value, p.lang, p.international)}</bdi>
           </a>
         )
       }
@@ -131,7 +126,7 @@ export function Prose({
 }: {
   blocks: readonly Block[]
   p: ProseContext
-  section?: OwnSection
+  section?: OwnSection | undefined
 }): ReactElement {
   const kept = prune(blocks, p.config, p.lang)
   const out: ReactElement[] = []

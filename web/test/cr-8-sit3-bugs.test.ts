@@ -28,6 +28,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -103,7 +104,7 @@ describe('bugs cr-8-sit3-accessibility-1, -2, -3: the Patients page', () => {
     for (const lang of LANGS) {
       const t = dict(lang).patients
       const html = page(lang, 'portal-staff-patients-start')
-      expect(body(html)).toMatch(new RegExp(`<h1[^>]*>${t.heading}</h1>`))
+      expect(body(html)).toMatch(new RegExp(`<h1[^>]*>${t.heading}</h1><p>[^<]+</p>`))
       expect(body(html)).toContain(`action="${portalPaths.staff.find(lang)}"`)
       expect(body(html)).toContain(`href="${portalPaths.staff.newPatient(lang)}"`)
       expect(body(html)).toMatch(
@@ -151,7 +152,7 @@ describe('bugs cr-8-sit3-accessibility-1, -2, -3: the Patients page', () => {
       expect(input).toMatch(/aria-describedby="[^"]*f-q-e/)
       expect(body(short)).toContain('id="f-q-e"')
       // The server's words, not the browser's bubble.
-      expect(tag(short, /<form class="filters"[^>]*>/)).toContain('noValidate=""')
+      expect(tag(short, /<form class="filters filters--lookup"[^>]*>/)).toContain('noValidate=""')
     }
   })
 })
@@ -160,9 +161,9 @@ describe('bugs cr-8-sit3-accessibility-4, mobile-1, mobile-3: the new record', (
   it('-4: the Back link has the class that gives it 24 by 24 px; mobile-3: the form is noValidate', () => {
     for (const lang of LANGS) {
       const html = page(lang, 'record-new')
-      expect(tag(html, /<a class="back"[^>]*>/)).not.toBe('')
+      expect(tag(html, /<a class="backlink"[^>]*>/)).not.toBe('')
       expect(tag(html, /<form class="form staff-form new-record"[^>]*>/)).toContain('noValidate=""')
-      expect(html).toMatch(/a\.back \{[^}]*min-height: 24px/)
+      expect(html).toMatch(/a\.backlink[^{]*\{[^}]*min-height: 44px/)
     }
   })
   it('mobile-1: the "record you want to create" line wraps; an email is shown as typed', () => {
@@ -182,7 +183,7 @@ describe('bug cr-8-sit2-accessibility-2: the sign-in refusal takes focus', () =>
   it('wrong, locked and expired: the message is focusable and marked for account.js; ended is not', () => {
     for (const lang of LANGS) {
       for (const id of ['portal-signin-wrong', 'portal-signin-locked', 'portal-signin-expired']) {
-        const n = tag(page(lang, id), /<div class="notice notice--danger"[^>]*>/)
+        const n = tag(page(lang, id), /<p class="notice notice--danger"[^>]*>/)
         expect(n).toContain('tabindex="-1"')
         expect(n).toContain('data-focus="summary"')
       }
@@ -196,18 +197,20 @@ describe('bug cr-8-sit2-functional-2: a staff login reissued (kind reset) reads 
     for (const lang of LANGS) {
       const a = portalDict(lang).account
       const html = page(lang, 'portal-otp-staff-reset')
-      const sheet = tag(html, /<div class="otp noprint"[\s\S]*?<\/dl>/)
+      const sheet = tag(html, /<div class="otp"[\s\S]*?<\/dl>/)
       expect(text(sheet)).toContain(a.signInName)
       expect(text(sheet)).not.toContain(a.number)
-      expect(sheet).toContain('doctor2@example.com')
+      expect(sheet.replaceAll('<wbr/>', '')).toContain('doctor2@example.com')
       expect(text(html)).toContain(a.giveItStaff)
       expect(text(html)).not.toContain(a.giveIt)
-      const slip = tag(html, /<div class="slip slip-only">[\s\S]*$/)
-      expect(slip).toContain('doctor2@example.com')
-      expect(slip).not.toContain('doctor۲')
+      // (cr-11-T132, R51a) The paper names the email without giving it.
+      const slip = tag(html, /<div class="slip slip--sign-in">[\s\S]*$/)
+      expect(slip).not.toContain('@example.com')
       for (const l of LANGS) {
-        expect(text(slip)).toContain(portalDict(l).account.slip.pageStaff)
-        expect(text(slip)).not.toContain(portalDict(l).account.slip.number)
+        const own = portalDict(l).account
+        expect(text(slip)).toContain(own.slip.page)
+        expect(text(slip)).toContain(own.slip.ownEmail)
+        expect(text(slip)).not.toContain(own.number)
       }
       // A patient's reset keeps the patient wording.
       expect(text(page(lang, 'portal-otp-desk'))).toContain(a.number)

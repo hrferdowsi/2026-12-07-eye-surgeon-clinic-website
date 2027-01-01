@@ -1,8 +1,16 @@
 // (cr-8-T40 part 2) The words of the requests pages (DS-78, DS-79), the merge (BA-55), the
 // record's archive, restore and delete forms (R64, BA-56), the history (R88) and the figures
 // (DS-81; R85, R97), in Persian and English. Persian from admin.fa.html and staff.fa.html; the
-// English is ours where the mockups have none (new words for marketing: the build report lists them).
-import type { AdminRequestKind, CoreLang, PayMethod, Satisfaction } from '@clinic/shared/core'
+// rest is approved or written by marketing ("Words for the build, 2026-12-31", cr-11-T58).
+import type {
+  AdminRequestKind,
+  CoreLang,
+  Lang,
+  PayMethod,
+  Satisfaction,
+  SwitchRow,
+  SuggestPlace,
+} from '@clinic/shared/core'
 
 type Codes = Partial<Record<string, string>>
 
@@ -12,7 +20,12 @@ export interface Admin2Dict {
   raise: {
     newRequest: string
     askDelete: string
+    /** (cr-11-sit4-functional-01, R103) The patient asked, by phone or at the desk. */
+    askErase: string
     askMerge: string
+    /** What each of the two is for, so that the one is not taken for the other. */
+    deleteAbout: string
+    eraseAbout: string
     which: string
     other: string
     otherHint: string
@@ -35,6 +48,8 @@ export interface Admin2Dict {
     show: string
     none: string
     noMatch: string
+    /** The status line above the list; `full`: the list holds no more, so there may be others. */
+    shown: (count: string, n: number, full: boolean) => string
     reason: string
     patient: string
     other: string
@@ -47,6 +62,10 @@ export interface Admin2Dict {
     declined: string
     toMerge: string
     toRecord: string
+    /** (cr-11-T55, R103) A request of kind `delete` with `erase`, and the way to its page. */
+    erase: string
+    toErase: string
+    sealed: string
     problems: Record<'closed' | 'stale', string>
     errors: Partial<Record<string, Codes>>
     note: string
@@ -117,6 +136,8 @@ export interface Admin2Dict {
     archivedNotice: string
     restoreNow: string
     requestInvalid: string
+    /** (cr-11-sit4-functional-02) A link to the erase page follows it. */
+    eraseAsked: string
   }
   audit: {
     title: string
@@ -133,6 +154,20 @@ export interface Admin2Dict {
     patientWho: (name: string) => string
     reasonLine: (reason: string) => string
     fields: (list: string) => string
+    /** (cr-11-T58) The names of changed fields that stand in no form's words. */
+    names: Partial<Record<string, string>>
+    /** (cr-11-T157, Q21) What a calendar line was on: the whole office, another doctor by number
+     *  while the view model has no name, two days, a day's hours, the length of each visit. */
+    office: string
+    doctorNo: (n: string) => string
+    days: (from: string, to: string) => string
+    dayHours: (day: string, hours: string) => string
+    each: (minutes: string) => string
+    /** (contract 1.27.8) A moved visit: its day, hours and doctor, old then new. */
+    moved: (old: string, now: string) => string
+    /** (1.27.8, BA-130) `place=`: where the look-up was paused; (R103) `asked_by=`. */
+    places: Partial<Record<string, string>> & Record<SuggestPlace | 'logins' | 'users', string>
+    askedBy: Partial<Record<string, string>> & Record<'phone' | 'desk' | 'portal', string>
     none: string
     noRecord: string
     system: string
@@ -143,6 +178,19 @@ export interface Admin2Dict {
     page: (n: string, of: string) => string
     errors: Partial<Record<string, Codes>>
     actions: Partial<Record<string, string>>
+    /** (cr-11; openapi Q20; messages.md, "Online services: the staff's list", History) One row of
+     *  the list of online services: `row` in words, then one of the three sentences. */
+    switches: {
+      services: Record<SwitchRow['feature'], string>
+      where: Record<SwitchRow['place'], string>
+      languages: Record<Lang, string>
+      inLanguages: (languages: string) => string
+      inAll: string
+      and: string
+      off: (row: string) => string
+      on: (row: string) => string
+      both: (where: string, off: string, on: string) => string
+    }
   }
   figures: {
     title: string
@@ -195,6 +243,11 @@ const fa: Admin2Dict = {
   raise: {
     newRequest: 'درخواست تازه',
     askDelete: 'درخواست حذف از مدیر',
+    askErase: 'درخواست پاک کردن اطلاعات بیمار',
+    deleteAbout:
+      'اگر خود بیمار خواسته است اطلاعاتش پاک شود، به جای این «درخواست پاک کردن اطلاعات بیمار» را بزنید.',
+    eraseAbout:
+      'وقتی خود بیمار، تلفنی یا حضوری، خواسته است اطلاعاتش پاک شود. در دلیل بنویسید کی و چطور خواست. مدیر پیش از پاک کردن می‌بیند چه پاک می‌شود و چه می‌ماند.',
     askMerge: 'درخواست یکی کردن دو پرونده',
     which: 'چه درخواستی؟',
     other: 'شمارهٔ پروندهٔ دیگر',
@@ -225,6 +278,7 @@ const fa: Admin2Dict = {
     show: 'نمایش',
     none: 'درخواستی نیست.',
     noMatch: 'با این مشخصات درخواستی نیست.',
+    shown: (count, _, full) => (full ? `${count} درخواست تازه‌تر` : `${count} درخواست`),
     reason: 'دلیل:',
     patient: 'پرونده:',
     other: 'پروندهٔ دیگر:',
@@ -241,6 +295,9 @@ const fa: Admin2Dict = {
     declined: 'انجام نشد',
     toMerge: 'یکی کردن دو پرونده',
     toRecord: 'بایگانی یا حذف',
+    erase: 'پاک کردن اطلاعات بیمار',
+    toErase: 'پاک کردن اطلاعات',
+    sealed: 'پرونده‌های قفل‌شده',
     problems: {
       closed: 'این درخواست پیش‌تر پاسخ گرفته است.',
       stale:
@@ -276,15 +333,24 @@ const fa: Admin2Dict = {
     why: 'اگر انجام نمی‌دهید، دلیل (بیمار آن را می‌بیند)',
     approve: 'تأیید: مشخصات تغییر کند',
     decline: 'انجام نشود',
-    fields: { tel: 'شمارهٔ موبایل', email: 'ایمیل' },
+    fields: {
+      tel: 'شمارهٔ موبایل',
+      email: 'ایمیل',
+      reason: 'دلیل',
+      first_en: 'نام به انگلیسی',
+      last_en: 'نام خانوادگی به انگلیسی',
+      em_first: 'تماس ضروری: نام',
+      em_last: 'تماس ضروری: نام خانوادگی',
+    },
   },
   merge: {
     title: 'یکی کردن دو پرونده',
-    back: 'بازگشت به درخواست‌ها',
-    lead: 'شمارهٔ دو پرونده‌ای را که یک نفرند بنویسید. ابتدا دو پرونده کنار هم نشان داده می‌شوند.',
-    keep: 'پرونده‌ای که می‌ماند (شمارهٔ پرونده)',
-    other: 'پرونده‌ای که در آن یکی می‌شود (شمارهٔ پرونده)',
-    compare: 'کنار هم دیدن',
+    back: 'درخواست‌ها',
+    // content/messages.md, "The look-up", merging (cr-11-52)
+    lead: 'دو پروندهٔ یک بیمار را انتخاب کنید. در گام بعد آن‌ها را کنار هم می‌بینید. تا تأیید نکنید، چیزی یکی نمی‌شود.',
+    keep: 'پروندهٔ اول',
+    other: 'پروندهٔ دوم',
+    compare: 'مقایسهٔ دو پرونده',
     caption: 'برای هر مشخصه‌ای که فرق دارد، یکی را انتخاب کنید',
     detail: 'مشخصه',
     keeps: (no) => `${no} (می‌ماند)`,
@@ -299,17 +365,15 @@ const fa: Admin2Dict = {
     confirm: 'یکی شوند',
     cancel: 'انصراف',
     problems: {
-      same: 'هر دو شماره به یک پرونده می‌رسند. دو پروندهٔ جدا بنویسید.',
+      same: 'در هر دو خانه یک پرونده انتخاب شده است. دو پروندهٔ جدا انتخاب کنید.',
       merged: 'یکی از این دو پرونده پیش‌تر در پروندهٔ دیگری یکی شده است.',
     },
     errors: {
       // (cr-9-T4, bugs cr-8-accessibility-p1-3, cr-8-sit11-accessibility-2; 1.20.0 422)
       keep: {
-        required: 'شمارهٔ پرونده‌ای را که می‌ماند بنویسید.',
         invalid: 'پرونده‌ای با این شمارهٔ پرونده نیست. شماره را دوباره ببینید.',
       },
       other: {
-        required: 'شمارهٔ پروندهٔ دوم را بنویسید.',
         invalid: 'پرونده‌ای با این شمارهٔ پرونده نیست. شماره را دوباره ببینید.',
       },
       sure: { required: 'برای یکی کردن، تأیید کنید که هر دو پرونده را دیده‌اید.' },
@@ -324,12 +388,12 @@ const fa: Admin2Dict = {
     reasonHint: 'تا ۳۰۰ حرف. فقط مدیر آن را می‌بیند.',
     sure: 'مطمئنم.',
     deleteNote:
-      'حذف فقط برای پرونده‌ای است که هیچ ویزیت انجام‌شده، یادداشت، پیام یا پرداختی ندارد. مشخصات پاک می‌شود و شمارهٔ پرونده دوباره به کار نمی‌رود.',
+      'حذف فقط برای پرونده‌ای است که هیچ ویزیت انجام‌شده، یادداشت، پیام، پرداخت، مسیر جراحی یا معاینهٔ پس از عمل ندارد. مشخصات پاک می‌شود و شمارهٔ پرونده دوباره به کار نمی‌رود.',
     undo: 'حذف برگشت ندارد.',
     problems: {
       already: 'این کار پیش‌تر روی این پرونده انجام شده است.',
       not_empty:
-        'این پرونده ویزیت انجام‌شده، یادداشت، پیام یا پرداخت دارد و حذف نمی‌شود. به جای آن بایگانی کنید.',
+        'این پرونده ویزیت انجام‌شده، یادداشت، پیام، پرداخت، مسیر جراحی یا معاینهٔ پس از عمل دارد و حذف نمی‌شود. به جای آن بایگانی کنید.',
     },
     archiveQ: { before: 'پروندهٔ ', after: ' بایگانی شود؟' },
     deleteQ: { before: 'پروندهٔ ', after: ' برای همیشه حذف شود؟' },
@@ -344,6 +408,8 @@ const fa: Admin2Dict = {
     restoreNow: 'برگرداندن پرونده',
     requestInvalid:
       'درخواستی که این کار برای آن بود پیش‌تر پاسخ گرفته یا دربارهٔ کار یا پروندهٔ دیگری است. اگر این کار هنوز لازم است، دوباره بفرستید؛ این بار درخواستی بسته نمی‌شود.',
+    eraseAsked:
+      'بیمار خواسته است اطلاعاتش پاک شود و درخواست او هنوز باز است. این کار از صفحهٔ دیگری انجام می‌شود، نه با این حذف.',
   },
   audit: {
     title: 'سابقهٔ دسترسی و تغییرات',
@@ -360,6 +426,46 @@ const fa: Admin2Dict = {
     patientWho: (name) => `${name} (بیمار)`,
     reasonLine: (reason) => `دلیل: ${reason}`,
     fields: (list) => `(${list})`,
+    names: {
+      text: 'متن',
+      heading: 'عنوان',
+      withdrawn: 'پس گرفته شد',
+      shared: 'نشان دادن به بیمار',
+      status: 'وضعیت',
+      stage: 'مرحله',
+      next_step: 'قدم بعدی',
+      verified: 'بررسی مشخصات',
+      confirmed_at: 'تأیید نوبت',
+      starts_at: 'روز و ساعت',
+      doctor: 'پزشک',
+      kind: 'نوع',
+      amount: 'مبلغ',
+      percent: 'درصد',
+      why: 'دلیل',
+      name: 'نام',
+      phone: 'شمارهٔ تلفن',
+      is_child: 'برای کودک',
+      age: 'سن',
+      note: 'یادداشت',
+      password: 'رمز',
+      agree: 'موافقت',
+    },
+    office: 'همهٔ مطب',
+    doctorNo: (n) => `پزشک ${n}`,
+    days: (from, to) => `از ${from} تا ${to}`,
+    dayHours: (day, hours) => `${day} ${hours}`,
+    each: (minutes) => `هر نوبت ${minutes}`,
+    moved: (old, now) => `قبلاً: ${old}؛ اکنون: ${now}`,
+    places: {
+      find: 'در صفحهٔ بیماران',
+      visit: 'هنگام ثبت نوبت',
+      check_in: 'هنگام پذیرش',
+      message: 'در پیام تازه',
+      merge: 'هنگام یکی کردن دو پرونده',
+      logins: 'هنگام وصل کردن حساب',
+      users: 'هنگام انتخاب کاربر',
+    },
+    askedBy: { phone: 'درخواست تلفنی', desk: 'درخواست حضوری', portal: 'درخواست از صفحهٔ بیمار' },
     none: 'با این مشخصات چیزی در سابقه نیست.',
     noRecord: 'ندارد',
     system: 'سامانه',
@@ -393,11 +499,16 @@ const fa: Admin2Dict = {
       login_enable: 'باز کردن حساب',
       visit_check_in: 'رسیدن بیمار',
       visit_link: 'وصل کردن نوبت به پرونده',
+      booking_relink: 'وصل کردن نوبت به پروندهٔ دیگر',
+      booking_unlink: 'جدا کردن نوبت از پرونده',
       visit_state: 'وضعیت ویزیت',
       booking_cancel: 'لغو نوبت',
       change_request: 'درخواست تغییر مشخصات',
       act_start: 'شروع کار به جای کاربر',
       act_end: 'پایان کار به جای کاربر',
+      profile_open: 'دیدن مشخصات کاربر',
+      search_limit: 'جست‌وجوی بیش از حد؛ متوقف شد',
+      suggest_limit: 'جست‌وجوی بیش از حد؛ متوقف شد',
       booking_move: 'جابه‌جا کردن نوبت',
       booking_create: 'ثبت نوبت',
       booking_edit: 'تغییر نوبت',
@@ -405,6 +516,8 @@ const fa: Admin2Dict = {
       booking_confirm: 'تأیید نوبت',
       closure_create: 'بستن روز یا ساعت',
       closure_reopen: 'باز کردن روز یا ساعت',
+      opening_create: 'باز کردن روز، خارج از برنامهٔ هفتگی',
+      opening_delete: 'برداشتن روزِ بازشده',
       hours_set: 'ساعت کار',
       request_mark: 'درخواست تماس',
       request_edit: 'تغییر درخواست تماس',
@@ -430,7 +543,25 @@ const fa: Admin2Dict = {
       patient_merge: 'یکی کردن پرونده‌ها',
       patient_archive: 'بایگانی پرونده',
       patient_restore: 'بیرون آوردن از بایگانی',
+      patient_erase: 'پاک کردن اطلاعات بیمار',
+      sealed_open: 'باز کردن پروندهٔ قفل‌شده',
       patient_delete: 'حذف پرونده',
+      switches: 'تغییر خدمات آنلاین',
+    },
+    switches: {
+      services: {
+        booking: 'نوبت‌گیری آنلاین',
+        call: 'درخواست تماس',
+        abroad: 'فرم بیماران خارج از ایران',
+      },
+      where: { public: 'در سایت', portal: 'در صفحهٔ بیمار' },
+      languages: { fa: 'فارسی', en: 'انگلیسی', ar: 'عربی', tg: 'تاجیکی' },
+      inLanguages: (languages) => `به ${languages}`,
+      inAll: 'در همهٔ زبان‌ها',
+      and: ' و ',
+      off: (row) => `${row} را خاموش کرد`,
+      on: (row) => `${row} را روشن کرد`,
+      both: (where, off, on) => `${where}: ${off} خاموش؛ ${on} روشن`,
     },
   },
   figures: {
@@ -512,6 +643,11 @@ const en: Admin2Dict = {
   raise: {
     newRequest: 'New request',
     askDelete: 'Ask the admin to delete',
+    askErase: 'Ask to delete the patient’s information',
+    deleteAbout:
+      'If the patient asked for their information to be deleted, use “Ask to delete the patient’s information” instead.',
+    eraseAbout:
+      'For when the patient has asked, by phone or in person, for their information to be deleted. Say in the reason when and how they asked. Before deleting, the admin sees what goes and what stays.',
     askMerge: 'Ask to merge with another record',
     which: 'What should be done?',
     other: 'The other record’s number',
@@ -524,8 +660,8 @@ const en: Admin2Dict = {
       kind: { required: 'Choose what should be done.', invalid: 'Choose what should be done.' },
       reason: { required: 'Write the reason.', too_long: 'The reason is up to 1000 characters.' },
       other_patient: {
-        required: 'Write the other record’s number.',
-        invalid: 'Write the number of another record, not this one.',
+        required: 'Enter the other record’s number.',
+        invalid: 'Enter the number of another record, not this one.',
       },
       patient: { required: 'The record was not found.', invalid: 'The record was not found.' },
     },
@@ -542,6 +678,8 @@ const en: Admin2Dict = {
     show: 'Show',
     none: 'No requests.',
     noMatch: 'No request matches.',
+    shown: (count, n, full) =>
+      full ? `The ${count} newest requests` : `${count} ${n === 1 ? 'request' : 'requests'}`,
     reason: 'Reason:',
     patient: 'Record:',
     other: 'Other record:',
@@ -558,6 +696,9 @@ const en: Admin2Dict = {
     declined: 'Not done',
     toMerge: 'Merge two records',
     toRecord: 'Archive or delete',
+    erase: 'Delete a patient’s information',
+    toErase: 'Delete the information',
+    sealed: 'Locked records',
     problems: {
       closed: 'This request has already been answered.',
       stale:
@@ -588,7 +729,7 @@ const en: Admin2Dict = {
   change: {
     title: "Patients' changes of details",
     none: 'No change of details is waiting.',
-    caption: (name, no, date) => `${name}, record number ${no} · ${date}`,
+    caption: (name, no, date) => `${name}, patient number ${no} · ${date}`,
     detail: 'Detail',
     now: 'Now',
     asked: 'Patient asks for',
@@ -596,15 +737,23 @@ const en: Admin2Dict = {
     why: 'If you decline, the reason (the patient sees it)',
     approve: 'Approve: change the details',
     decline: 'Decline',
-    fields: { tel: 'Mobile number', email: 'Email' },
+    fields: {
+      tel: 'Mobile number',
+      email: 'Email',
+      reason: 'Reason',
+      first_en: 'First name in English',
+      last_en: 'Last name in English',
+      em_first: 'Emergency contact: first name',
+      em_last: 'Emergency contact: last name',
+    },
   },
   merge: {
     title: 'Merge two records',
-    back: 'Back to the requests',
-    lead: 'Write the numbers of two records that are the same person. The two are shown side by side first.',
-    keep: 'Record that stays (record number)',
-    other: 'Record merged into it (record number)',
-    compare: 'Show side by side',
+    back: 'Requests',
+    lead: 'Choose the two records of one patient. In the next step you see them side by side. Nothing is merged until you confirm.',
+    keep: 'First record',
+    other: 'Second record',
+    compare: 'Compare the two records',
     caption: 'For each detail that differs, choose one',
     detail: 'Detail',
     keeps: (no) => `${no} (stays)`,
@@ -615,40 +764,38 @@ const en: Admin2Dict = {
     moves: (visits, notes, messages, payments, links, other, keep) =>
       `What moves: ${visits} visits, ${notes} notes, ${messages} messages, ${payments} payments, ${links} accounts. A search or sign-in with ${other} reaches ${keep} from now on.`,
     undo: 'This cannot be undone.',
-    sure: 'I have looked at both records and I am sure they are one person.',
+    sure: 'I have checked both records and they are the same person.',
     confirm: 'Merge them',
     cancel: 'Cancel',
     problems: {
-      same: 'Both numbers lead to the same record. Write two different records.',
+      same: 'The same record is chosen in both fields. Choose two different records.',
       merged: 'One of these records has already been merged into another.',
     },
     errors: {
       keep: {
-        required: 'Write the number of the record that stays.',
         invalid: 'No record has this patient number. Check the number.',
       },
       other: {
-        required: 'Write the number of the second record.',
         invalid: 'No record has this patient number. Check the number.',
       },
-      sure: { required: 'To merge, confirm that you have looked at both records.' },
+      sure: { required: 'To merge, confirm that you have checked both records.' },
     },
   },
   record: {
     heading: "The admin's actions on this record",
     archive: 'Archive the record',
-    restore: 'Take it out of the archive',
+    restore: 'Restore the record',
     delete: 'Delete the record',
     reason: 'Reason',
     reasonHint: 'Up to 300 characters. Only the admin sees it.',
     sure: 'I am sure.',
     deleteNote:
-      'Delete is only for a record with no checked-in visit, note, message or payment. The details are erased and the record number is never used again.',
+      'Delete is only for a record with no checked-in visit, note, message, payment, surgical pathway or check-up. The details are erased and the patient number is never used again.',
     undo: 'A deletion cannot be undone.',
     problems: {
       already: 'This has already been done to this record.',
       not_empty:
-        'This record has a checked-in visit, a note, a message or a payment, so it cannot be deleted. Archive it instead.',
+        'This record has a checked-in visit, a note, a message, a payment, a surgical pathway or a check-up, so it cannot be deleted. Archive it instead.',
     },
     archiveQ: { before: 'Archive the record of ', after: '?' },
     deleteQ: { before: 'Delete record ', after: ' for good?' },
@@ -661,13 +808,15 @@ const en: Admin2Dict = {
     doDelete: 'Delete it',
     keep: 'Keep it',
     archivedNotice: 'Archived.',
-    restoreNow: 'Bring the record back',
+    restoreNow: 'Restore the record',
     requestInvalid:
       'The request this was for has already been answered, or is about something else. If this is still needed, send it again; no request will be marked done this time.',
+    eraseAsked:
+      'The patient has asked for their information to be deleted, and that request is still open. That is done on a page of its own, not with this delete.',
   },
   audit: {
     title: 'Access and change history',
-    patientNo: 'Record number',
+    patientNo: 'Patient number',
     login: 'User (sign-in name or email)',
     action: 'Action',
     all: 'All',
@@ -680,6 +829,50 @@ const en: Admin2Dict = {
     patientWho: (name) => `${name} (patient)`,
     reasonLine: (reason) => `Reason: ${reason}`,
     fields: (list) => `(${list})`,
+    names: {
+      text: 'text',
+      heading: 'heading',
+      withdrawn: 'withdrawn',
+      shared: 'shown to the patient',
+      status: 'status',
+      stage: 'stage',
+      next_step: 'next step',
+      verified: 'details checked',
+      confirmed_at: 'confirmation',
+      starts_at: 'day and time',
+      doctor: 'doctor',
+      kind: 'kind',
+      amount: 'amount',
+      percent: 'percentage',
+      why: 'reason',
+      name: 'name',
+      phone: 'phone number',
+      is_child: 'for a child',
+      age: 'age',
+      note: 'note',
+      password: 'password',
+      agree: 'agreement',
+    },
+    office: 'the whole office',
+    doctorNo: (n) => `doctor ${n}`,
+    days: (from, to) => `${from} to ${to}`,
+    dayHours: (day, hours) => `${day} ${hours}`,
+    each: (minutes) => `each visit ${minutes}`,
+    moved: (old, now) => `before: ${old}; now: ${now}`,
+    places: {
+      find: 'on the Patients page',
+      visit: 'while adding a visit',
+      check_in: 'while checking in',
+      message: 'in a new message',
+      merge: 'while merging two records',
+      logins: 'while linking an account',
+      users: 'while choosing a user',
+    },
+    askedBy: {
+      phone: 'asked by phone',
+      desk: 'asked in person',
+      portal: 'asked from the patient’s page',
+    },
     none: 'Nothing in the history matches.',
     noRecord: 'None',
     system: 'The system',
@@ -689,10 +882,10 @@ const en: Admin2Dict = {
     next: 'Next page',
     page: (n, of) => `Page ${n} of ${of}`,
     errors: {
-      patient_no: { invalid: 'Write the record number correctly.' },
+      patient_no: { invalid: 'Enter the patient number correctly.' },
       login: { invalid: 'No user has this sign-in name or email.' },
-      from: { invalid: 'Write the date correctly.' },
-      to: { invalid: 'Write the "To" date correctly, after "From".' },
+      from: { invalid: 'Enter the date correctly.' },
+      to: { invalid: 'Enter the "To" date correctly, after "From".' },
     },
     actions: {
       sign_in: 'Signed in',
@@ -713,11 +906,16 @@ const en: Admin2Dict = {
       login_enable: 'Account opened',
       visit_check_in: 'Patient arrived',
       visit_link: 'Visit linked to the record',
+      booking_relink: 'Visit linked to another record',
+      booking_unlink: 'Visit’s link to the record removed',
       visit_state: 'Visit status',
       booking_cancel: 'Booking cancelled',
       change_request: 'Change of details requested',
       act_start: 'Started acting for a user',
       act_end: 'Stopped acting for a user',
+      profile_open: 'User profile opened',
+      search_limit: 'Too many searches; paused',
+      suggest_limit: 'Too many searches; paused',
       booking_move: 'Booking moved',
       booking_create: 'Booking made',
       booking_edit: 'Booking changed',
@@ -725,6 +923,8 @@ const en: Admin2Dict = {
       booking_confirm: 'Booking confirmed',
       closure_create: 'Day or hours closed',
       closure_reopen: 'Day or hours opened',
+      opening_create: 'Day opened, outside the weekly hours',
+      opening_delete: 'Opened day removed',
       hours_set: 'Working hours',
       request_mark: 'Call request',
       request_edit: 'Call request changed',
@@ -749,8 +949,27 @@ const en: Admin2Dict = {
       pathway_set: 'Surgical pathway',
       patient_merge: 'Records merged',
       patient_archive: 'Record archived',
-      patient_restore: 'Record taken out of the archive',
+      patient_restore: 'Record restored',
+      patient_erase: 'Patient’s information erased',
+      sealed_open: 'Locked record opened',
       patient_delete: 'Record deleted',
+      switches: 'Online services changed',
+    },
+    switches: {
+      services: {
+        booking: 'online booking',
+        call: 'call requests',
+        abroad: 'form for patients from abroad',
+      },
+      where: { public: 'on the public site', portal: 'on the patient page' },
+      languages: { fa: 'Persian', en: 'English', ar: 'Arabic', tg: 'Tajik' },
+      inLanguages: (languages) => `in ${languages}`,
+      inAll: 'in all languages',
+      and: ' and ',
+      off: (row) => `Turned off ${row}`,
+      on: (row) => `Turned on ${row}`,
+      both: (where, off, on) =>
+        `${where.charAt(0).toUpperCase()}${where.slice(1)}: ${off} off; ${on} on`,
     },
   },
   figures: {
@@ -766,14 +985,14 @@ const en: Admin2Dict = {
       doctor: 'Doctor',
       booked: 'Booked',
       seen: 'Seen',
-      noShow: 'Did not come',
+      noShow: 'Did not attend',
       cancelled: 'Cancelled',
     },
     success: 'Visits and the surgical pathway',
     seenSurgical: 'Seen, on the surgical pathway',
     seenRoutine: 'Seen, routine visit',
-    reachedRecommended: 'Reached a surgery recommendation',
-    reachedBooked: 'Surgery date set',
+    reachedRecommended: 'Operation advised',
+    reachedBooked: 'Operation date set',
     newPatients: 'New patients',
     wait: 'Average wait, from arrival to exam',
     minutes: (n) => `${n} minutes`,
@@ -811,16 +1030,16 @@ const en: Admin2Dict = {
     total: 'Total',
     paymentsCount: 'Payments',
     satisfaction: "Patients' answers after a visit (never published)",
-    answers: { good: 'Good', could_be_better: 'Could have been better', poor: 'Poor' },
+    answers: { good: 'Good', could_be_better: 'Could be better', poor: 'Poor' },
     comments: "Patients' comments",
     commentCols: { at: 'When', doctor: 'Doctor', answer: 'Answer', comment: 'Comment' },
     empty: 'No visit was recorded in this period.',
     note: 'No figure is a target for the number of operations.',
     errors: {
-      from: { required: 'Write the "From" date.', invalid: 'Write the "From" date correctly.' },
+      from: { required: 'Enter the "From" date.', invalid: 'Enter the "From" date correctly.' },
       to: {
-        required: 'Write the "To" date.',
-        invalid: 'Write the "To" date correctly, after "From" and within a year.',
+        required: 'Enter the "To" date.',
+        invalid: 'Enter the "To" date correctly, after "From" and within a year.',
       },
       doctor: { invalid: 'Choose a doctor from the list.' },
     },

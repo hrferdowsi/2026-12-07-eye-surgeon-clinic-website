@@ -8,15 +8,16 @@ related:
   - /questions/
   - /office/
   - /abroad/
+  - /other-cities/
 ---
 
 This is general information and does not replace an examination.
 
-A visit to an eye doctor, especially for a problem that may lead to surgery, is easier with a little preparation. This article says in general terms what helps and what usually happens at an eye examination. If the office has anything particular to say about visits, it is on the [practical questions](/questions/) page.
+A visit to an eye doctor, especially for a problem that may lead to surgery, is easier with a little preparation. This article says in general terms what helps and what usually happens at an eye examination. What this office asks of patients is on the [practical questions](/questions/) page.
 
 ## Before the visit {#before}
 
-Check the time of your booking and the office address again. The address, hours and directions are on the [office](/office/) page. If you booked on this site, you can see or cancel your booking in [Check a booking](/check/). If you cannot come, let the office know early, so the time can go to another patient.
+Check the time of your visit and the office address. The address, hours and directions are on the [office](/office/) page. If you booked on this site, you can see or cancel your booking in [Check a booking](/check/). If you cannot come, let the office know early, so the time can go to another patient.
 
 ## What to bring {#bring}
 
@@ -32,7 +33,7 @@ The doctor explains what the problem is and what treatment options there are. If
 
 ## If you travel from another city or from abroad {#travel}
 
-Visits and operations are in Tehran. If you are travelling from far away, bring your medical records. If surgery is needed, ask the doctor how long to stay in Tehran afterwards. If you live outside Iran, see the page for [patients abroad](/abroad/).
+Visits and operations are in Tehran. If you come from another city in Iran, see [patients from other cities](/other-cities/) and bring your medical records. If surgery is needed, ask the doctor how long to stay in Tehran afterwards. If you live outside Iran, see the page for [patients from abroad](/abroad/).
 
 ## What to ask {#questions}
 

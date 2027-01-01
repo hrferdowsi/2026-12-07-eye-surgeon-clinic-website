@@ -1,271 +1,625 @@
-// (cr-8-T35) The staff "Messages" section (S55, DS-76, R76, BA-69; staff.fa.html #messages): the
-// patients' new replies and the colleagues' messages, each list with a count that matches the
-// number on the section's name; a new message about no patient. And one thread (openapi
-// /staff/messages/{tid}/): every message in it with its controls (R75) and the reply box with
-// its "who sees this" line (DS-73). Every control is a POST form or a link and works without
-// script; a refused form comes back with its summary, which takes focus.
+// (cr-8-T35; cr-11-T47) The staff's messages as a messaging app (DS-117, DS-118; BA-109, BA-69,
+// R102, R76; mockups staff.*.html#messages and #thread): one list of the conversations with
+// colleagues and patients, latest first, and beside it the open one with its reply box in view.
+// One HTML for every width: on a phone the list and the conversation are two screens, and the
+// styles hide the other one's part. Every control is a link, a native details or a POST form and
+// works without script; a refused form comes back with its summary, which takes focus.
 import {
+  nameFor,
+  jalaliOf,
   portalPaths,
-  type PersonRef,
+  tehranDate,
+  type ConversationListVM,
+  type ConversationVM,
+  type PatientMessageVM,
   type StaffMessageVM,
   type StaffMessagesVM,
   type StaffThreadVM,
+  type TehranDate,
 } from '@clinic/shared/core'
-import type { ReactElement } from 'react'
-import { Count } from '../../components/portal-chrome.js'
+import { Fragment, type ReactElement, type ReactNode } from 'react'
+import { Count, OfficeTel, PatientNo, initialOf } from '../../components/portal-chrome.js'
 import { Icon } from '../../components/icons.js'
+import { messagesDict } from '../../i18n/messages.js'
 import { notesDict } from '../../i18n/notes.js'
+import { patientDict } from '../../i18n/patient.js'
 import { Csrf, StaffFrame, Summary, type StaffForm } from './parts.js'
 import {
-  Box,
   Controls,
-  Head,
   Text,
   authorName,
-  formOf,
   messageVersions,
   splitEdit,
+  talkVersions,
 } from './record-notes.js'
-import { useStaff } from './view.js'
+import { useStaff, type StaffView } from './view.js'
 
-const fullName = (p: PersonRef) => `${p.first} ${p.last}`
+/** The newest message's fragment: a conversation opened from the list opens at its end. */
+const LAST = 'last'
 
-/** One staff message in a list or a thread: author to addressee, time, marks, text, controls. */
-function Message({
-  m,
+/** Who a conversation is with, as its row and its heading name it. */
+function rowName(s: StaffView, c: ConversationVM): string {
+  if (!Array.isArray(c.with)) return nameFor(s.lang, c.with)
+  const w = notesDict(s.lang)
+  const names = c.with.map((x) => x.name)
+  if (c.everyone) return w.messages.fromTo(names[0] ?? w.you, w.messages.all)
+  return messagesDict(s.lang).names(names)
+}
+
+/** When the last message was: its time today, "yesterday", else its day. */
+function rowTime(s: StaffView, at: string, today: TehranDate | undefined): string {
+  const day = tehranDate(at)
+  if (day === today) return s.time(at)
+  return today !== undefined && nextDay(day) === today
+    ? messagesDict(s.lang).yesterday
+    : s.shortDay(at)
+}
+
+const nextDay = (day: TehranDate): TehranDate =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+
+function Row({
+  c,
   open,
-  sees,
-  f,
+  today,
 }: {
-  m: StaffMessageVM
-  /** On the Messages page, a link to the thread; in the thread, none. */
+  c: ConversationVM
   open: boolean
-  sees: string
-  /** (bug cr-8-sit10-functional-3) This message's refused edit: opens with its error. */
-  f?: StaffForm | undefined
+  today: TehranDate | undefined
 }): ReactElement {
   const s = useStaff()
   const { lang } = s
-  const w = notesDict(lang)
-  const me = s.portal?.me.name ?? null
-  const mine = me !== null && m.author.login.name === me && m.author.actingAdmin === null
-  const to = m.to === null ? w.messages.all : me !== null && m.to.name === me ? w.you : m.to.name
+  const w = messagesDict(lang)
+  const patient = c.kind === 'patient'
+  const name = rowName(s, c)
+  // (1.27.7) Whom a colleagues' conversation is about; the language of a patient's account, when it
+  // is not this page's, because the answer should be in it.
+  const more =
+    c.about != null
+      ? w.about(nameFor(s.lang, c.about))
+      : c.lang != null && c.lang !== lang
+        ? w.language[c.lang]
+        : null
+  const href = patient
+    ? portalPaths.staff.patientThread(lang, c.id)
+    : portalPaths.staff.thread(lang, c.id)
   return (
-    <li className={m.withdrawn ? 'entry entry--gone' : mine ? 'entry entry--mine' : 'entry'}>
-      <Head>
-        {m.withdrawn ? <span className="tag tag--off">{w.withdrawn}</span> : null}
-        {m.unread ? <span className="tag tag--new">{w.messages.unread}</span> : null}
+    <li>
+      <a
+        className={c.unread ? 'conv conv--unread' : 'conv'}
+        href={`${href}#${LAST}`}
+        aria-current={open ? 'true' : undefined}
+      >
+        <span className={patient ? 'me__av me__av--p' : 'me__av'} aria-hidden="true">
+          {initialOf(name, lang)}
+        </span>
+        <span className="conv__top">
+          <b>
+            <bdi>{name}</bdi>
+          </b>
+          <time dateTime={c.at}>{rowTime(s, c.at, today)}</time>
+        </span>
+        <span className="conv__last">
+          <span className="conv__kind">
+            {patient ? w.patient : w.colleague}
+            {more === null ? null : (
+              <>
+                {' · '}
+                <bdi>{more}</bdi>
+              </>
+            )}{' '}
+            ·&nbsp;
+          </span>
+          {c.withdrawn ? notesDict(lang).withdrawn : <bdi dir="auto">{c.preview}</bdi>}
+          {c.unread ? <span className="dot" aria-hidden="true" /> : null}
+        </span>
+        {c.unread ? <span className="vh">{w.unread}</span> : null}
+      </a>
+    </li>
+  )
+}
+
+/** The list's side: which conversations, and the rows. */
+function Conversations({
+  vm,
+  open,
+}: {
+  vm: ConversationListVM | undefined
+  open?: { kind: ConversationVM['kind']; id: number } | undefined
+}): ReactElement {
+  const { lang } = useStaff()
+  const w = messagesDict(lang)
+  const list = vm?.list ?? 'all'
+  const items = vm?.items ?? []
+  const filters = [
+    { key: 'all', name: w.all, href: portalPaths.staff.messages(lang), n: 0 },
+    {
+      key: 'patients',
+      name: w.patients,
+      href: portalPaths.staff.messageList(lang, 'patients'),
+      n: vm?.unread.patients ?? 0,
+    },
+    {
+      key: 'colleagues',
+      name: w.colleagues,
+      href: portalPaths.staff.messageList(lang, 'colleagues'),
+      n: vm?.unread.colleagues ?? 0,
+    },
+  ]
+  return (
+    <div className="msgs__side">
+      <nav className="msgs__filter" aria-label={w.filter}>
+        {filters.map((f) => (
+          <a key={f.key} href={f.href} aria-current={f.key === list ? 'true' : undefined}>
+            {f.name}
+            {f.n > 0 ? <Count n={f.n} lang={lang} /> : null}
+          </a>
+        ))}
+      </nav>
+      {items.length === 0 ? (
+        <p className="soft">{w.none}</p>
+      ) : (
+        <ul className="msgs__list">
+          {items.map((c) => (
+            <Row
+              key={`${c.kind}-${String(c.id)}`}
+              c={c}
+              today={vm?.today}
+              open={c.kind === open?.kind && c.id === open.id}
+            />
+          ))}
+        </ul>
+      )}
+      {typeof vm?.earlier !== 'string' ? null : (
+        <p className="msgs__more">
+          <a href={vm.earlier}>{notesDict(lang).talk.earlier}</a>
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** S55, DS-117: the conversations. No conversation is open here, so from 60rem the other side is
+ *  an empty pane; on a phone the list is the screen. */
+export function StaffMessagesPage({ vm }: { vm: StaffMessagesVM }): ReactElement {
+  const { lang } = useStaff()
+  return (
+    <StaffFrame chrome={vm.chrome} tab="messages">
+      <div className="phead-p">
+        <h1>{notesDict(lang).inbox.title}</h1>
+        <a className="btn btn--line btn--s" href={portalPaths.staff.newMessage(lang)}>
+          <Icon name="plus" />
+          {notesDict(lang).inbox.new}
+        </a>
+      </div>
+      <div className="msgs msgs--list">
+        <Conversations vm={vm.conversations} />
+        <div className="thread thread--none" aria-hidden="true">
+          <Icon name="message" />
+        </div>
+      </div>
+    </StaffFrame>
+  )
+}
+
+/** What a message of either kind of conversation shows. */
+interface Bubble {
+  id: number
+  at: string
+  who: string
+  mine: boolean
+  ask: boolean
+  text: string
+  withdrawn: boolean
+  marks: ReactNode
+  /** Its menu: only what the session may do to it (R75). */
+  menu: {
+    can: Parameters<typeof Controls>[0]['can']
+    edit: string
+    withdraw: string
+    versions: string
+    /** The page its edit and its withdrawal come back to (contract 1.27.7). */
+    from?: 'messages'
+  }
+}
+
+function BubbleItem({
+  m,
+  last,
+  f,
+}: {
+  m: Bubble
+  last: boolean
+  /** (bug cr-8-sit10-functional-3) This message's refused edit: its menu opens with the error. */
+  f: StaffForm | undefined
+}): ReactElement {
+  const s = useStaff()
+  const w = notesDict(s.lang)
+  const { can } = m.menu
+  const kind = [
+    'bubble',
+    m.mine ? 'bubble--mine' : '',
+    m.ask ? 'bubble--ask' : '',
+    m.withdrawn ? 'bubble--gone' : '',
+  ]
+  return (
+    <li
+      className={kind.filter(Boolean).join(' ')}
+      id={last ? LAST : undefined}
+      data-row={`m${String(m.id)}`}
+    >
+      <p className="bubble__head">
         <b>
-          <bdi>{w.messages.fromTo(authorName(w, m.author, me), to)}</bdi>
+          <bdi>{m.who}</bdi>
         </b>
-        <span>{s.when(m.at)}</span>
-        {m.edited ? <span>{w.edited}</span> : null}
-      </Head>
-      <p className="small soft">
-        {m.patient === null ? (
-          w.inbox.noPatient
-        ) : (
-          <>
-            {w.inbox.about}{' '}
-            <a href={portalPaths.staff.section(lang, m.patient.id, 'messages')}>
-              <bdi>{fullName(m.patient)}</bdi>
-            </a>
-          </>
-        )}
+        <time dateTime={m.at}>{s.time(m.at)}</time>
+        {m.withdrawn ? <span className="tag tag--off">{w.withdrawn}</span> : null}
+        {m.marks}
       </p>
       <Text text={m.text} withdrawn={m.withdrawn} />
-      {open ? (
-        <div className="entry__act">
-          <a className="btn btn--quiet btn--s" href={portalPaths.staff.thread(lang, m.threadId)}>
-            {w.messages.reply}
-          </a>
-        </div>
-      ) : null}
-      {m.withdrawn ? null : (
-        <Controls
-          // In the thread, the id splitEdit gives the refused edit's summary links.
-          id={`${open ? 'm' : 'th'}-${String(m.id)}`}
-          text={m.text}
-          can={m.can}
-          edit={portalPaths.staff.message(lang, m.id, 'edit')}
-          withdraw={portalPaths.staff.message(lang, m.id, 'withdraw')}
-          versions={messageVersions(lang, m.id)}
-          sees={sees}
-          f={f}
-        />
+      {m.withdrawn || !(can.edit || can.withdraw || can.versions) ? null : (
+        <details
+          className="vmenu bubble__menu"
+          data-menu=""
+          open={f === undefined ? undefined : true}
+        >
+          <summary aria-label={messagesDict(s.lang).menu}>
+            <Icon name="dots" />
+          </summary>
+          <Controls
+            id={`th-${String(m.id)}`}
+            text={m.text}
+            can={can}
+            edit={m.menu.edit}
+            withdraw={m.menu.withdraw}
+            versions={m.menu.versions}
+            sees="th-sees"
+            f={f}
+            {...(m.menu.from === undefined ? {} : { from: m.menu.from })}
+          />
+        </details>
       )}
     </li>
   )
 }
 
-/** S55, DS-76: the patients' new replies, the colleagues' messages, a new message. */
-export function StaffMessagesPage({ vm }: { vm: StaffMessagesVM }): ReactElement {
+/** The messages, oldest first, under the day each was written (Tehran time). */
+function Messages({
+  items,
+  editOf,
+  label,
+  children,
+}: {
+  items: readonly Bubble[]
+  editOf: (id: number) => StaffForm | undefined
+  label: string
+  children?: ReactNode
+}): ReactElement {
+  const s = useStaff()
+  const days = new Map<TehranDate, Bubble[]>()
+  for (const m of items) {
+    const day = tehranDate(m.at)
+    days.set(day, [...(days.get(day) ?? []), m])
+  }
+  const lastId = items.at(-1)?.id
+  // The year stands beside a day only when it is not the newest message's.
+  const yearOf = (day: string) => (s.lang === 'fa' ? jalaliOf(day).year : day.slice(0, 4))
+  const newest = [...days.keys()].at(-1) ?? ''
+  return (
+    // The region scrolls from 60rem, so a keyboard has to reach it (WCAG 2.1.1).
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <div className="thread__body" role="group" aria-labelledby={label} tabIndex={0}>
+      <div className="thread__lines">
+        {children}
+        {items.length === 0 ? <p className="soft">{notesDict(s.lang).talk.none}</p> : null}
+        {[...days].map(([day, list]) => (
+          <Fragment key={day}>
+            <h3 className="dayhead">
+              {yearOf(day) === yearOf(newest) ? s.shortDay(list[0]?.at ?? '') : s.date(day)}
+            </h3>
+            <ol className="bubbles">
+              {list.map((m) => (
+                <BubbleItem key={m.id} m={m} last={m.id === lastId} f={editOf(m.id)} />
+              ))}
+            </ol>
+          </Fragment>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** The reply at the conversation's foot, with who will read it above the box (DS-73). */
+function Reply({
+  f,
+  action,
+  hidden,
+  sees,
+  placeholder,
+  children,
+}: {
+  f: StaffForm
+  action: string
+  hidden: { name: string; value: string }
+  sees: string
+  placeholder: string
+  children?: ReactNode
+}): ReactElement {
+  const s = useStaff()
+  const w = notesDict(s.lang)
+  const e = f.errors.find((x) => x.field === 'text')
+  const typed = f.values.text
+  return (
+    <form
+      className="thread__reply"
+      method="post"
+      action={action}
+      noValidate
+      aria-label={w.inbox.replyHeading}
+      data-staff-action=""
+      data-row="reply"
+    >
+      <Csrf value={s.portal?.csrf ?? ''} />
+      <input type="hidden" name={hidden.name} value={hidden.value} />
+      <Summary f={f} />
+      <p className="sees" id="th-sees">
+        <Icon name="user" />
+        <span>{sees}</span>
+      </p>
+      <div className="row2">
+        <label className="vh" htmlFor="th-text">
+          {w.messages.reply}
+        </label>
+        <textarea
+          className="input"
+          id="th-text"
+          name="text"
+          rows={2}
+          maxLength={4000}
+          required
+          placeholder={placeholder}
+          defaultValue={typeof typed === 'string' ? typed : ''}
+          aria-invalid={e === undefined ? undefined : true}
+          aria-describedby={e === undefined ? 'th-sees th-c' : 'th-sees th-c th-text-e'}
+        />
+        <button className="btn" type="submit" data-sending={s.t.sending}>
+          {messagesDict(s.lang).send}
+        </button>
+      </div>
+      <p className="vh" id="th-c">
+        {w.max(s.n(4000))}
+      </p>
+      {e === undefined ? null : (
+        <p className="error" id="th-text-e">
+          <Icon name="stop" />
+          {f.messages.text?.[e.code] ?? w.text.required}
+        </p>
+      )}
+      {children}
+    </form>
+  )
+}
+
+/** One conversation (BA-69, BA-109): the list beside it, its messages and the reply. */
+export function StaffThreadPage({ vm }: { vm: StaffThreadVM }): ReactElement {
   const s = useStaff()
   const { lang } = s
-  const w = notesDict(lang)
-  const f = formOf(w, 'nm', vm.form)
-  const sentTo = typeof vm.form.values.to === 'string' ? vm.form.values.to : ''
-  const toErr = f.errors.find((e) => e.field === 'to')
-  const unread = vm.threads.filter((m) => m.unread).length
-  const typed = f.errors.length > 0 || sentTo !== ''
+  const patient = vm.patient ?? null
+  const first = vm.messages[0]
   return (
     <StaffFrame chrome={vm.chrome} tab="messages">
-      <h1>{w.inbox.title}</h1>
-      <section className="stack" aria-labelledby="m-pt">
-        <h2 id="m-pt">
-          {w.inbox.patients}
-          {vm.patientReplies.length > 0 ? <Count n={vm.patientReplies.length} lang={lang} /> : null}
-        </h2>
-        {vm.patientReplies.length === 0 ? (
-          <p className="soft">{w.inbox.none}</p>
-        ) : (
-          <ol className="entries">
-            {vm.patientReplies.map((r) => (
-              <li className="entry" key={r.id}>
-                <Head>
-                  <span className="tag tag--new">
-                    {r.isQuestion || r.answered ? w.inbox.answer : w.messages.unread}
-                  </span>
-                  <b>
-                    <a href={portalPaths.staff.section(lang, r.patient.id, 'talk')}>
-                      <bdi>{fullName(r.patient)}</bdi>
-                    </a>
-                  </b>
-                  <span>{s.when(r.at)}</span>
-                  {r.edited ? <span>{w.edited}</span> : null}
-                </Head>
-                <p className="small soft">
-                  {s.t.visit.number} <bdi dir="ltr">{s.digits(r.patient.number)}</bdi>
-                </p>
-                <Text text={r.text} withdrawn={r.withdrawn} />
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-      <section className="stack" aria-labelledby="m-st">
-        <h2 id="m-st">
-          {w.inbox.colleagues}
-          {unread > 0 ? <Count n={unread} lang={lang} /> : null}
-        </h2>
-        {vm.threads.length === 0 ? (
-          <p className="soft">{w.inbox.none}</p>
-        ) : (
-          <ol className="entries">
-            {vm.threads.map((m) => (
-              <Message key={m.id} m={m} open sees="nm-sees" />
-            ))}
-          </ol>
-        )}
-        <details className="more" open={typed ? true : undefined}>
-          <summary className="btn btn--line">
-            <Icon name="plus" />
-            {w.inbox.new}
-          </summary>
-          <form
-            className="write"
-            method="post"
-            action={portalPaths.staff.messages(lang)}
-            noValidate
-            aria-labelledby="nm-h"
-          >
-            <Csrf value={vm.chrome.csrf} />
-            <h2 id="nm-h" className="vh">
-              {w.inbox.new}
-            </h2>
-            <Summary f={f} />
-            <div className="field field--narrow">
-              <label className="label" htmlFor="nm-to">
-                {w.messages.to}
-              </label>
-              <select
-                className="input"
-                id="nm-to"
-                name="to"
-                required
-                defaultValue={sentTo}
-                aria-invalid={toErr === undefined ? undefined : true}
-                aria-describedby={toErr === undefined ? undefined : 'nm-to-e'}
-              >
-                <option value="">{w.messages.choose}</option>
-                {vm.staff.map((x) => (
-                  <option key={x.id} value={String(x.id)}>
-                    {x.name}
-                  </option>
-                ))}
-                <option value="all">{w.messages.all}</option>
-              </select>
-              {toErr === undefined ? null : (
-                <p className="error" id="nm-to-e">
-                  <Icon name="alert" />
-                  {w.to.required}
-                </p>
-              )}
-            </div>
-            <Box f={f} label={w.messages.label} sees={w.messages.sees} />
-            <div className="btn-row">
-              <button className="btn" type="submit" data-sending={s.t.sending}>
-                {w.messages.send}
-              </button>
-            </div>
-          </form>
-        </details>
-        <p className="small soft">{w.inbox.newNote}</p>
-      </section>
+      <div className="phead-p msgs-h1">
+        <h1>{notesDict(lang).inbox.title}</h1>
+      </div>
+      <div className="msgs msgs--thread">
+        <Conversations
+          vm={vm.conversations}
+          open={
+            patient !== null
+              ? { kind: 'patient', id: patient.person.id }
+              : first === undefined
+                ? undefined
+                : { kind: 'colleague', id: first.threadId }
+          }
+        />
+        <section className="thread" aria-labelledby="th-h">
+          {patient !== null ? (
+            <PatientThread vm={vm} patient={patient} />
+          ) : first === undefined ? (
+            <p className="soft">{notesDict(lang).talk.none}</p>
+          ) : (
+            <ColleagueThread vm={vm} first={first} />
+          )}
+        </section>
+      </div>
     </StaffFrame>
   )
 }
 
-/** One thread (BA-69): its messages, oldest first as the server sends them, and the reply. */
-export function StaffThreadPage({ vm }: { vm: StaffThreadVM }): ReactElement {
+function ThreadHead({
+  vm,
+  name,
+  patient,
+  children,
+}: {
+  vm: StaffThreadVM
+  name: string
+  patient: boolean
+  children?: ReactNode
+}): ReactElement {
+  const { lang } = useStaff()
+  const w = messagesDict(lang)
+  return (
+    <div className="thread__head">
+      <a className="back" href={portalPaths.staff.messages(lang)} aria-label={w.back}>
+        <Icon name="back" />
+      </a>
+      <span className={patient ? 'me__av me__av--p' : 'me__av'} aria-hidden="true">
+        {initialOf(name, lang)}
+      </span>
+      {/* (bug cr-8-sit10-accessibility-2) A sent message opens its conversation: the page changed,
+          so focus goes to the conversation's heading (design-spec "Keyboard order"). */}
+      <h2 id="th-h" tabIndex={-1} data-focus={vm.chrome.notice === null ? undefined : 'heading'}>
+        <bdi>{name}</bdi>
+      </h2>
+      <span className={patient ? 'tag' : 'tag tag--held'}>{patient ? w.patient : w.colleague}</span>
+      {children}
+    </div>
+  )
+}
+
+function ColleagueThread({
+  vm,
+  first,
+}: {
+  vm: StaffThreadVM
+  first: StaffMessageVM
+}): ReactElement {
   const s = useStaff()
   const { lang } = s
   const w = notesDict(lang)
+  const words = messagesDict(lang)
   // (bug cr-8-sit10-functional-3, 1.18.0) A refused edit carries `form.values.edit`: its error
-  // opens that message's edit form, and the reply box stays clean.
-  const { box: f, editOf } = splitEdit(w, 'th', vm.form)
-  const first = vm.messages[0]
+  // opens that message's menu, and the reply box stays clean.
+  const { box, editOf } = splitEdit(w, 'th', vm.form)
+  const me = s.portal?.me.name ?? null
+  // The other people of the conversation, from its first message: the list holds the newest only.
+  const others = [first.author.login.name, first.to?.name ?? null].filter(
+    (x): x is string => x !== null && x !== me,
+  )
+  const everyone = first.to === null
+  const name = everyone
+    ? w.messages.fromTo(others[0] ?? w.you, w.messages.all)
+    : words.names(others)
+  const about = first.patient
   return (
-    <StaffFrame chrome={vm.chrome} tab="messages">
-      <p className="small">
-        <a href={portalPaths.staff.messages(lang)}>{w.inbox.back}</a>
-      </p>
-      {/* (bug cr-8-sit10-accessibility-2) A new message opens its conversation: the page
-          changed, so focus goes to its heading (design-spec "Keyboard order"). */}
-      <h1 tabIndex={-1} data-focus={vm.chrome.notice === null ? undefined : 'heading'}>
-        {w.inbox.thread}
-      </h1>
-      {vm.messages.length === 0 ? (
-        <p className="soft">{w.inbox.none}</p>
-      ) : (
-        <ol className="entries">
-          {vm.messages.map((m) => (
-            <Message key={m.id} m={m} open={false} sees="th-sees" f={editOf(m.id)} />
-          ))}
-        </ol>
-      )}
-      {first === undefined ? null : (
-        <form
-          className="write"
-          method="post"
-          action={portalPaths.staff.messages(lang)}
-          noValidate
-          aria-labelledby="th-h"
-          data-staff-action=""
-          data-row="reply"
-        >
-          <Csrf value={vm.chrome.csrf} />
-          <input type="hidden" name="thread" value={String(first.threadId)} />
-          <h2 id="th-h">{w.inbox.replyHeading}</h2>
-          <Summary f={f} />
-          <Box f={f} label={w.messages.reply} sees={w.inbox.threadSees} />
-          <div className="btn-row">
-            <button className="btn" type="submit" data-sending={s.t.sending}>
-              {w.inbox.send}
-            </button>
-          </div>
-        </form>
-      )}
-    </StaffFrame>
+    <>
+      <ThreadHead vm={vm} name={name} patient={false}>
+        {about === null ? null : (
+          <p className="small soft">
+            {w.inbox.about}{' '}
+            <a href={portalPaths.staff.section(lang, about.id, 'messages')}>
+              <bdi>{nameFor(s.lang, about)}</bdi>
+            </a>{' '}
+            · {s.t.visit.number} <PatientNo value={about.number} lang={lang} />
+          </p>
+        )}
+      </ThreadHead>
+      <Messages
+        label="th-h"
+        editOf={editOf}
+        items={vm.messages.map((m) => ({
+          id: m.id,
+          at: m.at,
+          who: authorName(w, m.author, me),
+          mine: m.author.login.name === me && m.author.actingAdmin === null,
+          ask: false,
+          text: m.text,
+          withdrawn: m.withdrawn,
+          marks: (
+            <>
+              {m.unread ? <span className="tag tag--new">{words.unread}</span> : null}
+              {m.edited ? <span>{w.edited}</span> : null}
+            </>
+          ),
+          menu: {
+            can: m.can,
+            edit: portalPaths.staff.message(lang, m.id, 'edit'),
+            withdraw: portalPaths.staff.message(lang, m.id, 'withdraw'),
+            versions: messageVersions(lang, m.id),
+          },
+        }))}
+      />
+      <Reply
+        f={box}
+        action={portalPaths.staff.messages(lang)}
+        hidden={{ name: 'thread', value: String(first.threadId) }}
+        sees={everyone ? words.seesAll : words.seesColleague(words.names(others))}
+        placeholder={words.placeholder}
+      />
+    </>
+  )
+}
+
+/** R102: the same record's conversation with the patient (R77), read and answered here. */
+function PatientThread({
+  vm,
+  patient,
+}: {
+  vm: StaffThreadVM
+  patient: NonNullable<StaffThreadVM['patient']>
+}): ReactElement {
+  const s = useStaff()
+  const { lang } = s
+  const w = notesDict(lang)
+  const words = messagesDict(lang)
+  const { box, editOf } = splitEdit(w, 'th', vm.form)
+  const me = s.portal?.me.name ?? null
+  const name = nameFor(s.lang, patient.person)
+  const who = (m: PatientMessageVM) =>
+    m.fromPatient ? m.author.login.name : authorName(w, m.author, me)
+  return (
+    <>
+      <ThreadHead vm={vm} name={name} patient>
+        <p className="small soft">
+          {s.t.visit.number} <PatientNo value={patient.person.number} lang={lang} /> ·{' '}
+          <a href={portalPaths.staff.section(lang, patient.person.id, 'talk')}>
+            {s.t.visit.openRecord}
+          </a>
+        </p>
+      </ThreadHead>
+      <Messages
+        label="th-h"
+        editOf={editOf}
+        items={patient.messages.map((m) => ({
+          id: m.id,
+          at: m.at,
+          who: who(m),
+          // The office's side of the conversation, whoever wrote it.
+          mine: !m.fromPatient,
+          ask: m.isQuestion && !m.answered && !m.withdrawn,
+          text: m.text,
+          withdrawn: m.withdrawn,
+          marks: (
+            <>
+              {m.isQuestion && !m.withdrawn ? (
+                <span className={m.answered ? 'tag' : 'tag tag--new'}>
+                  {m.answered ? w.talk.answered : w.talk.waiting}
+                </span>
+              ) : null}
+              {m.edited ? <span>{w.edited}</span> : null}
+            </>
+          ),
+          menu: {
+            can: {
+              edit: m.mine && !m.fromPatient,
+              withdraw: m.mine && !m.fromPatient,
+              versions: m.mine && !m.fromPatient && m.edited,
+            },
+            edit: portalPaths.staff.talk(lang, m.id, 'edit'),
+            withdraw: portalPaths.staff.talk(lang, m.id, 'withdraw'),
+            versions: talkVersions(lang, m.id),
+            from: 'messages',
+          },
+        }))}
+      >
+        {patient.earlier === null ? null : (
+          <p className="small talkpage">
+            {w.talk.latest} <a href={patient.earlier}>{w.talk.earlier}</a>
+          </p>
+        )}
+      </Messages>
+      <Reply
+        f={box}
+        action={portalPaths.staff.section(lang, patient.person.id, 'talk')}
+        hidden={{ name: 'from', value: 'messages' }}
+        sees={words.seesPatient}
+        placeholder={words.placeholderTo(name)}
+      >
+        <p className="safety">
+          {patientDict(lang).safety} <OfficeTel ctx={{ config: s.config, lang }} />
+        </p>
+      </Reply>
+    </>
   )
 }

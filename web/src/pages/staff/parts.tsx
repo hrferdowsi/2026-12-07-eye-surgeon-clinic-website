@@ -6,6 +6,7 @@
 // closure or call-request control.
 import {
   jalaliOf,
+  nameFor,
   paths,
   portalPaths,
   type BookingRowVM,
@@ -15,6 +16,8 @@ import {
   type FormValues,
   type Instant,
   type PatientRowVM,
+  type PersonNames,
+  type PersonRef,
   type Phone,
   type Reason,
   type RequestRowVM,
@@ -25,11 +28,15 @@ import type { Lang } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
-import { Count, PortalFrame } from '../../components/portal-chrome.js'
+import { Notice as MessageBox, type NoticeProps } from '../../components/notice.js'
+import { Code, Count, PatientNo, PortalFrame } from '../../components/portal-chrome.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
+import { foreignLandline } from '../../components/phone-field.js'
 import { telHref } from '../../format.js'
+import { dict } from '../../i18n/index.js'
 import { timeLabel } from '../../format-time.js'
 import type { StaffDict } from '../../i18n/staff.js'
+import { switchesDict } from '../../i18n/switches.js'
 import { useStaff, type AnyStaffChrome } from './view.js'
 
 export interface StaffCtx {
@@ -49,6 +56,8 @@ export type StaffTab =
   | 'hours'
   | 'messages'
   | 'admin'
+  | 'home'
+  | 'switches'
   | null
 
 /** Latin "HH:mm" in Tehran, for a form value. */
@@ -67,6 +76,54 @@ export function Tel({ phone }: { phone: Phone }): ReactElement | null {
         {s.phone(phone)}
       </bdi>
     </a>
+  )
+}
+
+/** (cr-11-T146, T133) A sentence with names and numbers in it: each stands in a part of its own, so
+ *  a Latin name in a Persian sentence does not turn what follows it round. */
+export function Filled({
+  text,
+  parts,
+}: {
+  text: string
+  parts: Readonly<Record<string, ReactNode>>
+}): ReactElement {
+  return (
+    <>{text.split(/\{(\w+)\}/).map((x, i) => (i % 2 === 0 ? x : <bdi key={x}>{parts[x]}</bdi>))}</>
+  )
+}
+
+/** (cr-11-T176, Q25, BA-167) Whom a booking or a request is for, in the page's language: the record it
+ *  is linked to, else the names of the row itself, whose `name` is always as typed. */
+export function rowName(
+  lang: Lang,
+  r: {
+    name: string
+    person?: PersonNames | null | undefined
+    patient?: PersonNames | null | undefined
+  },
+): string {
+  const who = r.patient ?? r.person ?? null
+  return who === null ? r.name : nameFor(lang, who) || r.name
+}
+
+/** The {name} and {number} of a record, for `Filled`. */
+export function RecordIn({
+  text,
+  person: p,
+}: {
+  text: string
+  person: Pick<PersonRef, 'first' | 'last' | 'firstEn' | 'lastEn' | 'number'>
+}): ReactElement {
+  const { lang } = useStaff()
+  return (
+    <Filled
+      text={text}
+      parts={{
+        name: nameFor(lang, p),
+        number: <PatientNo value={p.number} lang={lang} />,
+      }}
+    />
   )
 }
 
@@ -141,31 +198,23 @@ export function ActionForm({
   )
 }
 
+/** The message box (components/notice.tsx) in the language of the staff page. `focus`: (bug
+ *  cr-8-sit4-accessibility-2) a refusal the page comes back with takes focus, as an error
+ *  summary does (design-spec "Accessibility"). */
 export function Notice({
-  danger = false,
-  icon = danger ? 'alert' : 'info',
-  role,
   focus = false,
-  children,
-}: {
-  danger?: boolean
-  icon?: 'alert' | 'info' | 'lock' | 'check'
-  role?: 'alert' | 'status'
-  /** (bug cr-8-sit4-accessibility-2) A refusal the page comes back with: forms.js moves focus
-   *  to it, as to an error summary (design-spec "Accessibility"). */
-  focus?: boolean
-  children: ReactNode
-}): ReactElement {
+  ...rest
+}: Omit<NoticeProps, 'lang' | 'focus'> & { focus?: boolean }): ReactElement {
+  const s = useStaff()
   return (
-    <div
-      className={danger ? 'notice notice--danger' : 'notice'}
-      role={role}
-      tabIndex={focus ? -1 : undefined}
-      data-focus={focus ? 'summary' : undefined}
-    >
-      <Icon name={icon} />
-      <div className="stack-s">{children}</div>
-    </div>
+    <MessageBox
+      {...rest}
+      lang={s.lang}
+      focus={focus ? 'summary' : undefined}
+      // (bug cr-11-sit7-accessibility-2) without the script too; it comes before a summary there
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+      autoFocus={focus}
+    />
   )
 }
 
@@ -208,6 +257,9 @@ const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
   hours: 'hours',
   messages: 'messages',
   admin: 'admin',
+  home: 'home',
+  // (cr-11-T128) the list of online services stands among the pages of the office's hours
+  switches: 'hours',
 }
 
 interface SubLink {
@@ -253,7 +305,10 @@ function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
         count: c?.adminRequests ?? 0,
       },
     ]
-  } else if ((tab === 'closures' || tab === 'week' || tab === 'hours') && role !== 'doctor') {
+  } else if (
+    (tab === 'closures' || tab === 'week' || tab === 'hours' || tab === 'switches') &&
+    role !== 'doctor'
+  ) {
     label = t.hoursTabs.label
     links = [
       { key: 'hours', href: portalPaths.staff.doctors(lang), label: t.hoursTabs.hours, count: 0 },
@@ -261,6 +316,12 @@ function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
         key: 'closures',
         href: s.path(paths.staff.closures()),
         label: t.hoursTabs.closures,
+        count: 0,
+      },
+      {
+        key: 'switches',
+        href: portalPaths.staff.switches(lang),
+        label: switchesDict(lang).title,
         count: 0,
       },
       { key: 'week', href: s.path(paths.staff.week()), label: t.hoursTabs.week, count: 0 },
@@ -283,8 +344,8 @@ function Paused({ chrome }: { chrome: AnyStaffChrome }): ReactElement {
   const { t } = useStaff()
   return (
     <>
-      {chrome.bookingsPaused ? <Notice icon="info">{<p>{t.bookingsPaused}</p>}</Notice> : null}
-      {chrome.requestsPaused ? <Notice icon="info">{<p>{t.requestsPaused}</p>}</Notice> : null}
+      {chrome.bookingsPaused ? <Notice>{<p>{t.bookingsPaused}</p>}</Notice> : null}
+      {chrome.requestsPaused ? <Notice>{<p>{t.requestsPaused}</p>}</Notice> : null}
     </>
   )
 }
@@ -296,20 +357,18 @@ function Templates(): ReactElement {
   return (
     <>
       <template data-notice="staff-failed">
-        <div className="notice notice--danger" role="alert">
-          <Icon name="alert" />
+        <Notice kind="error" role="alert">
           <p>
             <b>{t.failed}</b> {t.failedRest}
           </p>
-        </div>
+        </Notice>
       </template>
       <template data-notice="staff-offline">
-        <div className="notice notice--danger" role="status">
-          <Icon name="alert" />
+        <Notice kind="warning" role="status">
           <p>
             <b>{t.offline}</b> {t.offlineRest}
           </p>
-        </div>
+        </Notice>
       </template>
     </>
   )
@@ -320,13 +379,16 @@ function Templates(): ReactElement {
 export function StaffFrame({
   chrome,
   tab,
-  search = true,
+  notice = null,
+  ownNotice = false,
   children,
 }: {
   chrome: AnyStaffChrome
   tab: StaffTab
-  /** (cr-8-T14b) The patient search under the sections; false on the search page itself. */
-  search?: boolean
+  /** The page's own sentence in place of the general word of the one-shot notice. */
+  notice?: string | null
+  /** (cr-11-T146) The page says the one-shot notice itself, with the names it speaks of. */
+  ownNotice?: boolean
   children: ReactNode
 }): ReactElement {
   const s = useStaff()
@@ -346,12 +408,11 @@ export function StaffFrame({
     return (
       <PortalFrame
         ctx={{ config: s.config, lang: s.lang }}
-        chrome={s.portal}
+        chrome={ownNotice ? { ...s.portal, notice: null } : s.portal}
         section={tab === null ? null : SECTION[tab]}
         subnav={<SubTabs tab={tab} />}
         staffMain
-        notice={doneText}
-        search={search}
+        notice={doneText ?? notice}
       >
         <Paused chrome={s.portal} />
         {children}
@@ -380,14 +441,14 @@ export function StaffFrame({
       <main id="main" className="wrap staff-main" tabIndex={-1} data-staff-main="">
         <Paused chrome={cr7} />
         {doneText === null ? null : (
-          <Notice icon="check" role="status">
+          <Notice kind="success" role="status">
             <p>{doneText}</p>
           </Notice>
         )}
         {/* (cr-9-T4, bug cr-8-accessibility-p3-1; 1.20.0) the one-shot notice of a staff page
             in the cr-7 frame too (the portal frame draws it in its own place) */}
         {doneText === null && cr7.notice != null ? (
-          <Notice icon="check" role="status">
+          <Notice kind={cr7.notice === 'act_ended' ? 'information' : 'success'} role="status">
             <p>{portalDict(s.lang).notices[cr7.notice]}</p>
           </Notice>
         ) : null}
@@ -414,7 +475,7 @@ export function BookingMain({
   return (
     <div className="row__main">
       <p className="row__name">
-        <bdi>{b.name}</bdi>
+        <bdi>{rowName(s.lang, b)}</bdi>
         {cancelled ? (
           <span className="tag tag--bad">
             {b.cancelledBy === 'patient' ? t.day.cancelledByPatient : t.day.cancelled}
@@ -428,6 +489,10 @@ export function BookingMain({
           <span className="tag tag--new">{t.day.newTag}</span>
         )}
         {b.abroad && b.phone.trim() !== '' ? <span className="tag">{t.row.abroad}</span> : null}
+        {/* (BA-93) Until the booking is saved; a cancelled one cannot be. */}
+        {b.nameCheck === true && !cancelled ? (
+          <span className="tag tag--off">{t.row.nameCheck}</span>
+        ) : null}
       </p>
       <p className="row__meta">
         {withDay ? <span>{s.when(b.startsAt)}</span> : null}
@@ -442,7 +507,7 @@ export function BookingMain({
         {b.source === 'staff' ? <span>{t.row.byOffice}</span> : null}
         <span>
           {t.row.reference('')}
-          <bdi dir="ltr">{s.reference(b.reference)}</bdi>
+          <Code>{s.reference(b.reference)}</Code>
         </span>
       </p>
       {b.note === '' ? null : (
@@ -500,8 +565,8 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
   return (
     <div className="row__main">
       <p className="row__name">
-        <bdi>{r.name}</bdi>
-        {r.status === 'new' ? <span className="tag tag--new">{t.day.newTag}</span> : null}
+        <bdi>{rowName(s.lang, r)}</bdi>
+        {r.status === 'new' ? <span className="tag tag--new">{t.requests.newTag}</span> : null}
         {r.status === 'called' ? (
           <span className="tag">
             <Icon name="check" />
@@ -553,7 +618,7 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
         )}
         <span>
           {t.row.reference('')}
-          <bdi dir="ltr">{s.reference(r.reference)}</bdi>
+          <Code>{s.reference(r.reference)}</Code>
         </span>
       </p>
       {r.note === '' ? null : (
@@ -653,11 +718,16 @@ export function FieldErr({ f, field }: { f: StaffForm; field: FieldName }): Reac
   const e = errorFor(f, field)
   return e === undefined ? null : (
     <p className="error" id={`${fid(f, field)}-e`}>
-      <Icon name="alert" />
+      <Icon name="stop" />
       {message(f, e, t)}
     </p>
   )
 }
+
+/** The field a refused form without a summary gives the focus to (DS-169), with the script and
+ *  without it (bug cr-11-sit7-accessibility-2). */
+export const focusField = (on: boolean) =>
+  on ? ({ 'data-focus': 'field', autoFocus: true } as const) : {}
 
 export function invalid(f: StaffForm, field: FieldName) {
   const e = errorFor(f, field) !== undefined
@@ -669,15 +739,20 @@ export function invalid(f: StaffForm, field: FieldName) {
 
 /** State 06's summary on a staff form: each problem a link to its field. */
 export function Summary({ f }: { f: StaffForm }): ReactElement | null {
-  const { t, n } = useStaff()
+  const { t, n, lang } = useStaff()
   if (f.errors.length === 0) return null
+  const whole = dict(lang).forms.phone.errors.tel?.invalid
   return (
-    <div className="errsum" role="alert" tabIndex={-1} data-focus="summary">
+    // (bug cr-11-sit7-accessibility-2) without the script too
+    // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the summary
+    <div className="errsum" role="alert" tabIndex={-1} data-focus="summary" autoFocus>
       <h2>{t.bookingForm.summary(n(f.errors.length))}</h2>
       <ul>
         {f.errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${fid(f, e.field)}`}>{message(f, e, t)}</a>
+            <a href={`#${fid(f, e.field)}`}>
+              {foreignLandline(f.values, e) ? whole : message(f, e, t)}
+            </a>
           </li>
         ))}
       </ul>

@@ -396,3 +396,27 @@ describe('bugs cr-8-sit9-accessibility-1, -mobile-1 and -accessibility-2 (contra
     expect(await rows(admin.db, 'SELECT id FROM entry_version')).toEqual([])
   })
 })
+
+describe('R88, BA-79: every message sent leaves one line (bug cr-11-sit3-pen-04)', () => {
+  it('to all staff as to one person, the first of a thread and a reply', async () => {
+    const { admin, assistant, doctor1, p } = await office()
+    const lines = async () =>
+      (await rows(admin.db, `SELECT id FROM audit WHERE action = 'message_send'`)).length
+    await doctor1.post('/staff/messages/', { to: 'all', text: 'Sample to all' })
+    expect(await lines()).toBe(1)
+    await doctor1.post('/staff/messages/', { to: 'all', patient: String(p), text: 'Sample record' })
+    expect(await lines()).toBe(2)
+    await doctor1.post('/staff/messages/', { to: String(assistant.loginId), text: 'Sample one' })
+    expect(await lines()).toBe(3)
+    await assistant.post('/staff/messages/', { thread: '1', text: 'Sample reply to all' })
+    expect(await lines()).toBe(4)
+    // Everyone but the writer still has it to read.
+    const others = await row<{ n: number }>(
+      admin.db,
+      `SELECT count(*) AS n FROM login WHERE role <> 'patient' AND id <> ${String(doctor1.loginId)}`,
+    )
+    expect(
+      await row(admin.db, 'SELECT count(*) AS n FROM staff_unread WHERE message_id = 1'),
+    ).toEqual(others)
+  })
+})

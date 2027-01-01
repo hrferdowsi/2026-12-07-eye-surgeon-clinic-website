@@ -13,6 +13,7 @@ related:
   - /strabismus/esotropia/
   - /strabismus/exotropia/
   - /strabismus/lazy-eye/
+  - /strabismus/oblique-muscles/
 ---
 
 This is general information and does not replace an examination.
@@ -51,4 +52,4 @@ After surgery the white of the eye is red for some weeks. The eye may sting a li
 
 ## Risks {#risks}
 
-No operation is without risk, and the result cannot be guaranteed. Sometimes the eye moves less or more than needed, and another operation is required. Long-lasting redness, infection, short-term double vision and a reaction to the stitches can happen. Serious harm to the eye is rare. General anaesthesia also has its own risks, which the anaesthetist explains. Talk through the risks with the doctor before surgery.
+No operation is without risk, and the result cannot be guaranteed. Sometimes the eye moves less or more than needed, and another operation is required. Long-lasting redness, infection, short-term double vision and a reaction to the stitches can happen. Serious harm to the eye is rare. General anaesthesia also has its own risks, which the anaesthetist explains. Talk about the risks with the doctor before surgery.

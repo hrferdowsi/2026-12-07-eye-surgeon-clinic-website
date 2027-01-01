@@ -6,14 +6,16 @@
 import type { Lang } from '@clinic/shared'
 import { expect, test, type Page } from '@playwright/test'
 import { baseUrl } from './support/env.js'
+import { linesOf } from './support/lines.js'
 import { reachingPast } from './support/page-check.js'
+import { gotoInWebFont } from './support/web-font.js'
 
 const LANGS = ['fa', 'en', 'ar', 'tg'] as const
 const prefix = (lang: Lang) => (lang === 'fa' ? '' : `/${lang}`)
 
 async function at200(page: Page, url: string): Promise<void> {
   await page.setViewportSize({ width: 360, height: 800 })
-  await page.goto(url)
+  await gotoInWebFont(page, url)
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
     return document.fonts.ready
@@ -28,8 +30,7 @@ for (const lang of LANGS) {
     expect(await reachingPast(page)).toEqual([])
     const tel = page.locator('.aside ul.facts a[href^="tel:"]')
     await expect(tel).toHaveCount(1)
-    const lines = await tel.evaluate((a) => a.getClientRects().length)
-    expect(lines).toBe(1)
+    expect(await linesOf(tel)).toEqual([1])
   })
 
   test(`DS-26: at 360 px with text at 200% the booking page with a time chosen has no sideways scroll (${lang})`, async ({
@@ -58,7 +59,8 @@ for (const lang of LANGS) {
       for (const [path, selector, count] of [
         // cr-9-2: Instagram only; the LinkedIn placeholder (sample: true) is never rendered
         ['about/', 'main .social a', 1],
-        ['abroad/', 'main .prose a[href$="/privacy/"]', 1],
+        // (cr-11-T32, T85) the page's text no longer links the privacy page; its form does
+        ['abroad/', 'main a[href$="/privacy/"]', 1],
       ] as const) {
         await page.goto(`${baseUrl('sample')}${prefix(lang)}/${path}`)
         await page.evaluate(() => document.fonts.ready)
@@ -78,7 +80,7 @@ for (const lang of LANGS) {
 // button keeps its 14 px padding, the steps share one row and each drawing is 60 px.
 async function at320(page: Page, url: string, big: boolean): Promise<void> {
   await page.setViewportSize({ width: 320, height: 640 })
-  await page.goto(url)
+  await gotoInWebFont(page, url)
   await page.evaluate((big) => {
     if (big) document.documentElement.style.fontSize = '200%'
     return document.fonts.ready
@@ -87,19 +89,21 @@ async function at320(page: Page, url: string, big: boolean): Promise<void> {
 
 for (const lang of LANGS) {
   const at = (path: string) => `${baseUrl('sample')}${prefix(lang)}${path}`
+  const home = `${baseUrl('sample')}/${lang}/`
 
   test(`DS-30: at 320 px with text at 200% the home page has no sideways scroll and the hero buttons fit the column (${lang})`, async ({
     page,
   }) => {
-    await at320(page, at('/'), true)
+    await at320(page, home, true)
     expect(await reachingPast(page)).toEqual([])
     const widths = await page
       .locator('.hero__actions .btn')
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width))
     expect(widths).toHaveLength(2)
     for (const w of widths) expect(w).toBeLessThanOrEqual(288.5)
-    const tel = page.locator('.hero__actions a[href^="tel:"]')
-    expect(await tel.evaluate((a) => a.getClientRects().length)).toBe(1)
+    // The number on the button, in the office strip and in the footer (bug cr-11-sit7-mobile-2-1)
+    for (const place of ['.hero__actions', '.office-strip', '.foot'])
+      expect(await linesOf(page.locator(`${place} a[href^="tel:"] bdi`)), place).toEqual([1])
   })
 
   test(`DS-44: at 320 px with text at 200% the office page has no sideways scroll and the number is whole (${lang})`, async ({
@@ -107,10 +111,18 @@ for (const lang of LANGS) {
   }) => {
     await at320(page, at('/office/'), true)
     expect(await reachingPast(page)).toEqual([])
-    const tels = page.locator('main .facts a[href^="tel:"]')
-    expect(await tels.count()).toBeGreaterThan(0)
-    for (const n of await tels.evaluateAll((as) => as.map((a) => a.getClientRects().length)))
-      expect(n).toBe(1)
+    // beside the map and under the services
+    expect(await linesOf(page.locator('main .facts a[href^="tel:"] bdi'))).toEqual([1, 1])
+  })
+
+  test(`cr-11-sit7-mobile-2-1: at 320 px with text at 200% the number in a reading page's visit panel is whole (${lang})`, async ({
+    page,
+  }) => {
+    await at320(page, at('/eyelids/'), true)
+    expect(await reachingPast(page)).toEqual([])
+    const lines = await linesOf(page.locator('.visit__office a[href^="tel:"] bdi'))
+    expect(lines.length).toBeGreaterThan(0)
+    for (const n of lines) expect(n).toBe(1)
   })
 
   test(`DS-44: at 320 px with text at 200% the abroad page's choices fit and drop their drawing (${lang})`, async ({
@@ -145,7 +157,7 @@ for (const lang of LANGS) {
       page,
     }) => {
       await page.setViewportSize({ width, height: 640 })
-      await page.goto(at('/'))
+      await page.goto(home)
       expect(
         await page
           .locator('.hero__actions .btn--line')

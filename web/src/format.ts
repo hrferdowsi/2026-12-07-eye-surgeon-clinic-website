@@ -2,12 +2,14 @@
 import {
   instantOf,
   type Lang,
+  type PhoneVM,
   type SiteConfig,
   type TehranDate,
   type Weekday,
 } from '@clinic/shared/core'
 import { dict } from './i18n/index.js'
-import { tgCountryName, tgDay } from './locale-words.js'
+import { countryNamesAr } from './i18n/ar.js'
+import { sortByTgName, tgCountryName, tgDay } from './locale-words.js'
 
 const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
 const persian = (text: string) => text.replace(/\d/g, (d) => faDigits.format(Number(d)))
@@ -52,6 +54,23 @@ export function formatPhone(e164: string, lang: Lang): string {
   return digits(`0${groups.join(' ')}`, lang)
 }
 
+/** (bug cr-11-T31-regression-1; R20b, BA-95) A patient's number where the page has only its E.164
+ *  form: "+98 912 000 0000" in every language, never the office's national form. */
+export function formatPatientPhone(e164: string): string {
+  return formatPhone(e164, 'en')
+}
+
+/** (cr-11-T25, Q3) A patient's number with its country code, the same on every page: "+98 912 000
+ *  0000", "+968 9000 0000". Latin digits, left to right. */
+export function formatPhoneWithCode({ e164, cc }: PhoneVM): string {
+  const known = formatPatientPhone(e164)
+  if (known !== e164 || !e164.startsWith(`+${cc}`)) return known
+  const n = e164.slice(cc.length + 1)
+  const size = n.length === 8 ? 4 : 3
+  const groups = n.match(new RegExp(`\\d{${String(size)}}(?!\\d{1,2}$)|\\d+`, 'g')) ?? [n]
+  return `+${cc} ${groups.join(' ')}`
+}
+
 export function telHref(e164: string): string {
   return `tel:${e164}`
 }
@@ -67,10 +86,11 @@ export function weekFromSaturday(): readonly Weekday[] {
   return WEEK
 }
 
-/** "a, b and c" in the page's language. */
+/** "a, b and c" in the page's language; Arabic joins every item with its "and" (cr-11, MK-81). */
 export function joinList(items: readonly string[], lang: Lang): string {
   const t = dict(lang)
   if (items.length <= 1) return items.join('')
+  if (lang === 'ar') return items.join(t.and)
   return `${items.slice(0, -1).join(t.listSep)}${t.and}${items.at(-1) ?? ''}`
 }
 
@@ -86,14 +106,16 @@ export function clock(hhmm: string, lang: Lang): string {
   return CLOCK[lang](hhmm)
 }
 
-/** "Saturday, Monday and Wednesday, 16:00 to 19:00, Tehran time" (R4). */
-export function hoursLine(config: SiteConfig, lang: Lang): string {
+/** "Saturday, Monday and Wednesday, 16:00 to 19:00, Tehran time" (R4). (cr-11, MK-81) Tajik writes
+ *  the names of days small; the line begins with a capital only where it follows a full stop. */
+export function hoursLine(config: SiteConfig, lang: Lang, after?: 'full stop'): string {
   const t = dict(lang)
   const days = joinList(
     officeDays(config).map((d) => t.weekdays[d]),
     lang,
   )
-  return t.hoursLine(days, clock(config.hours.opens, lang), clock(config.hours.closes, lang))
+  const line = t.hoursLine(days, clock(config.hours.opens, lang), clock(config.hours.closes, lang))
+  return after === undefined ? line : line.charAt(0).toUpperCase() + line.slice(1)
 }
 
 /** cr-2-4a (R4, DS-10, DS-12): where the office is, without a street. The configured city;
@@ -106,8 +128,13 @@ const CITY_LINE: Record<Lang, (city: string, country: string) => string> = {
   tg: (city, country) => `${city}, ${countryName(country, 'tg')}`,
 }
 
+/** One of each per language: a page with two country lists asks for some 460 names. */
+const regionNames = new Map<Lang, Intl.DisplayNames>()
+
 function intlCountryName(code: string, lang: Lang): string {
-  return new Intl.DisplayNames(lang, { type: 'region' }).of(code) ?? code
+  const names = regionNames.get(lang) ?? new Intl.DisplayNames(lang, { type: 'region' })
+  regionNames.set(lang, names)
+  return names.of(code) ?? code
 }
 
 /** (cr-7-T14, standards 13f) A region's name: Intl in Persian, English and Arabic; the build's
@@ -115,12 +142,22 @@ function intlCountryName(code: string, lang: Lang): string {
 const COUNTRY_NAME: Record<Lang, (code: string) => string> = {
   fa: (code) => intlCountryName(code, 'fa'),
   en: (code) => intlCountryName(code, 'en'),
-  ar: (code) => intlCountryName(code, 'ar'),
+  ar: (code) => countryNamesAr[code] ?? intlCountryName(code, 'ar'),
   tg: tgCountryName,
 }
 
-function countryName(code: string, lang: Lang): string {
+export function countryName(code: string, lang: Lang): string {
   return COUNTRY_NAME[lang](code)
+}
+
+/** Country codes in the order of the names shown (the Worker has no Tajik order of its own). */
+export function sortCountries(codes: readonly string[], lang: Lang): string[] {
+  if (lang === 'tg') return sortByTgName(codes)
+  const { compare } = new Intl.Collator(lang)
+  return codes
+    .map((code) => ({ code, name: countryName(code, lang) }))
+    .sort((a, b) => compare(a.name, b.name))
+    .map((c) => c.code)
 }
 
 export function cityLine(config: SiteConfig, lang: Lang): string {

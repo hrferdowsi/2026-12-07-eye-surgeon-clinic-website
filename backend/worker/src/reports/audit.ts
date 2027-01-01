@@ -15,10 +15,13 @@ import {
   type FieldError,
   type FormBody,
   type FormValues,
+  type SiteConfig,
   type StaffRef,
 } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
-import { all, first, loginBySignIn, loginsByIds, type PersonRow } from '../db/index.js'
+import { isRemovedLogin, removedLogin } from '../db/staff.js'
+import { all, doctors, first, loginBySignIn, loginsByIds, type PersonRow } from '../db/index.js'
+import { doctorRef } from '../diary/doctors.js'
 import { dateRange } from './filter.js'
 
 export const AUDIT_PER_PAGE = 50
@@ -68,7 +71,7 @@ export async function auditFilterForm(
   let login: AuditFilter['login'] = null
   if (loginText !== '') {
     const found = await loginBySignIn(db, signInKind(loginText))
-    login = found === null ? 'missing' : found.id
+    login = found === null || isRemovedLogin(found) ? 'missing' : found.id
   }
   return {
     ok: true,
@@ -94,6 +97,8 @@ interface AuditLine {
   reason: string | null
   number: string | null
   target: string | null
+  /** (cr-11-T45, R103) On a `patient_erase` line: how the deletion was asked. */
+  asked_by: string | null
 }
 
 function whereOf(f: AuditFilter): { sql: string; values: (string | number)[] } {
@@ -146,7 +151,10 @@ export async function auditPage(
          (SELECT n.number FROM issued_number n
             WHERE coalesce(n.first_patient_id, n.patient_id) = a.patient_id
             ORDER BY n.alias_since IS NOT NULL, n.issued_at, n.number LIMIT 1) AS number,
-         (SELECT sign_in FROM login WHERE id = a.target_login) AS target
+         (SELECT sign_in FROM login WHERE id = a.target_login AND NOT ${removedLogin('login')})
+           AS target,
+         (SELECT asked_by FROM patient_erasure
+            WHERE a.action = 'patient_erase' AND patient_id = a.patient_id) AS asked_by
        FROM chosen c JOIN audit a ON a.id = c.id LEFT JOIN act_reason r ON r.audit_id = a.id
        ORDER BY ${order}`,
       ...where.values,
@@ -191,8 +199,29 @@ export async function auditRowsVM(
       action: l.action,
       patient: l.number,
       targetLogin: l.target,
-      fields: l.fields === '' ? [] : l.fields.split(','),
+      // R103: the erase line holds no field; how it was asked is on the erasure's own row.
+      fields: [
+        ...(l.fields === '' ? [] : l.fields.split(',')),
+        ...(l.asked_by === null ? [] : [`asked_by=${l.asked_by}`]),
+      ],
       reason: l.action === 'act_start' ? l.reason : null,
     }
   })
+}
+
+/** (1.27.7) AdminAuditVM.doctors: the doctors named by `doctor=<id>` in the rows. A doctor's id is
+ *  a calendar's, not a login's, so the page cannot read it from the rows' people. */
+export async function auditDoctors(
+  db: D1Database,
+  config: SiteConfig,
+  rows: readonly AuditRowVM[],
+  lang: CoreLang,
+): Promise<StaffRef[]> {
+  const named = new Set(
+    rows.flatMap((r) =>
+      r.fields.flatMap((f) => (f.startsWith('doctor=') ? [Number(f.slice(7))] : [])),
+    ),
+  )
+  if (named.size === 0) return []
+  return (await doctors(db)).filter((d) => named.has(d.id)).map((d) => doctorRef(config, d, lang))
 }

@@ -18,11 +18,14 @@ import {
   parseId,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
-import { patientById, patientIdByNumber, type AdminRequestRow } from '../db/index.js'
+import { anyDeleted } from '../db/live.js'
+import { emailChangedStatements, ownLogin } from '../records/email.js'
+import { codeOf, patientById, patientIdByNumber, type AdminRequestRow } from '../db/index.js'
 import {
   changeRowsOf,
   decideStatements,
   filterOf,
+  isEraseRequest,
   losesLastContact,
   raiseStatements,
   requestById,
@@ -144,14 +147,37 @@ function applyOf(
   })
   const newOf = (column: keyof typeof p, now: string) =>
     changes.find((c) => c.column === column)?.new ?? now
-  const names = changes.some((c) => c.column === 'first_name' || c.column === 'last_name')
-  return {
-    patient: p.id,
-    changes,
-    nameKey: names
-      ? nameKey(`${newOf('first_name', p.first_name)}${newOf('last_name', p.last_name)}`)
-      : null,
+  const changed = (...columns: (keyof typeof p)[]) =>
+    changes.some((c) => columns.includes(c.column))
+  // What follows from the changed columns, written in the same statement.
+  const derived: Apply['derived'] = []
+  if (changed('first_name', 'last_name')) {
+    const key = nameKey(`${newOf('first_name', p.first_name)}${newOf('last_name', p.last_name)}`)
+    derived.push({ column: 'name_key', value: key })
   }
+  if (changed('first_name_en', 'last_name_en')) {
+    const key = nameKey(
+      `${newOf('first_name_en', p.first_name_en)}${newOf('last_name_en', p.last_name_en)}`,
+    )
+    derived.push({ column: 'name_key_en', value: key })
+  }
+  if (changed('em_first', 'em_last')) {
+    const joined = `${newOf('em_first', p.em_first)} ${newOf('em_last', p.em_last)}`.trim()
+    derived.push({ column: 'em_name', value: joined }, { column: 'name_check', value: 0 })
+  } else if (changed('em_name')) {
+    // Asked by a page from before cr-11: the old split no longer says the name.
+    derived.push({ column: 'em_first', value: '' }, { column: 'em_last', value: '' })
+  }
+  for (const [column, code] of [
+    ['mobile', 'mobile_cc'],
+    ['landline', 'landline_cc'],
+    ['em_tel', 'em_tel_cc'],
+  ] as const) {
+    if (!changed(column)) continue
+    const number = newOf(column, '')
+    derived.push({ column: code, value: codeOf(number === '' ? null : number) })
+  }
+  return { patient: p.id, changes, derived }
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {
@@ -174,8 +200,13 @@ function register(routes: RouteTable, lang: CoreLang): void {
         const sent = one(body, key).trim()
         if (values[key] === undefined && sent !== '') values[key] = sent
       }
+      // (cr-11-T45, R103) The mark counts with kind `delete` only: the tick stands on the form
+      // whatever the kind.
+      const marked = one(body, 'erase') === 'on'
+      if (marked) values.erase = 'on'
       if (!form.ok) return listPage(ctx, lang, 422, NO_FILTER, { values, errors: form.errors })
       const d = form.data
+      const erase = marked && d.kind === 'delete'
       let patient: number | null = null
       let other: number | null = null
       if (d.patient !== null) {
@@ -195,15 +226,21 @@ function register(routes: RouteTable, lang: CoreLang): void {
           errors: [{ field: 'other_patient', code: 'invalid' }],
         })
       }
-      await ctx.db.batch([
+      const [stored] = await ctx.db.batch([
         ...raiseStatements(
           ctx.db,
-          { kind: d.kind, patient, otherPatient: other, reason: d.reason },
+          { kind: d.kind, patient, otherPatient: other, reason: d.reason, erase },
           writerOf(ctx),
         ),
-        audit(ctx, 'admin_request_raise', { patient, fields: [d.kind], afterChange: true }),
-        noticeFor(ctx, 'request_sent'),
+        audit(ctx, 'admin_request_raise', {
+          patient,
+          fields: erase ? [d.kind, 'erase'] : [d.kind],
+          afterChange: true,
+        }),
       ])
+      // (Q11 (d)) A record it names (or the login that raises it) was deleted meanwhile.
+      if (stored?.meta.changes !== 1) return notFoundIn(ctx, lang)
+      await noticeFor(ctx, 'request_sent').run()
       return seeOther(list)
     },
     'requests.raise',
@@ -232,6 +269,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const r = rid === null ? null : await requestById(ctx.db, rid)
       if (r === null) return notFoundIn(ctx, lang)
       if (r.kind !== 'detail_change' && session.role !== 'admin') return forbiddenIn(ctx, lang)
+      // (Q11) A decision on an open request about a deleted record: 404, nothing written.
+      if (r.status === 'open' && (await anyDeleted(ctx.db, [r.patient_id, r.other_patient_id]))) {
+        return notFoundIn(ctx, lang)
+      }
       const form = decideForm(body)
       // (1.19.0, bug cr-8-sit11-regression-1, BA-74, BA-75, WCAG 3.3.1) The 422 and every 409
       // name the request, with the decision and reply as typed, so the page draws the error
@@ -242,6 +283,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (!form.ok) return again(422, { errors: form.errors })
       if (r.status !== 'open') return again(409, { problem: 'closed' })
       const d = form.data
+      // (R103, contract 1.27.8) Done would say the information was deleted while nothing was:
+      // only the erase page marks such a request done.
+      if (d.decision === 'done' && isEraseRequest(r)) {
+        return again(422, { errors: [{ field: 'decision', code: 'invalid' }] })
+      }
       let apply: Apply | null = null
       if (r.kind === 'detail_change' && d.decision === 'done') {
         const p = r.patient_id === null ? null : await patientById(ctx.db, r.patient_id)
@@ -257,7 +303,15 @@ function register(routes: RouteTable, lang: CoreLang): void {
         }
       }
       const statements = decideStatements(ctx.db, r.id, d, writerOf(ctx), apply)
-      const [decided] = await ctx.db.batch([
+      // (cr-11-T67, Q13 b) An approved change of the email reaches the own login.
+      const change = apply?.changes.find((c) => c.column === 'email' && c.old !== c.new)
+      const own =
+        change === undefined || apply === null
+          ? null
+          : await ownLogin(ctx.db, apply.patient, change.new)
+      const email =
+        own === null || apply === null ? [] : emailChangedStatements(ctx, apply.patient, own.id)
+      const results = await ctx.db.batch([
         ...statements.head,
         // P13, P14: the decision with both names while acting; the fields of the record changed.
         audit(ctx, 'admin_request_decide', {
@@ -265,13 +319,21 @@ function register(routes: RouteTable, lang: CoreLang): void {
           fields: [d.decision, ...(apply?.changes.map((c) => c.column) ?? [])],
           afterChange: true,
         }),
-        ...(statements.apply === null ? [] : [statements.apply]),
+        ...(statements.apply === null ? [] : [statements.apply, ...email]),
       ])
+      const [decided] = results
       if (decided?.meta.changes !== 1) {
         const now = await requestById(ctx.db, r.id)
         return again(409, { problem: now?.status === 'open' ? 'stale' : 'closed' })
       }
-      await noticeFor(ctx, 'decided').run()
+      // Q13 d: the statement that moves the login is the last but one of the batch.
+      const only =
+        own !== null &&
+        change !== undefined &&
+        change.new !== '' &&
+        own.email !== change.new &&
+        results.at(-2)?.meta.changes !== 1
+      await noticeFor(ctx, only ? 'email_record_only' : 'decided').run()
       return seeOther(r.kind === 'detail_change' ? changes : list)
     },
     'requests.decide_change',

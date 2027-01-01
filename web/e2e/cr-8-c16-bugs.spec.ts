@@ -153,18 +153,18 @@ test('bug cr-8-sit10-accessibility-2: after a payment or a next step the place i
   }
 })
 
-test('bug cr-8-sit10-accessibility-2: a new message opens its conversation with focus on the h1', async ({
+test('bug cr-8-sit10-accessibility-2: a new message opens its conversation with focus on its heading', async ({
   page,
 }) => {
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'staff-thread-sent'))
-    await expect(page.locator('main h1')).toBeFocused()
+    await expect(page.locator('#th-h')).toBeFocused()
     await page.goto(gallery(lang, 'staff-thread'))
-    await expect(page.locator('main h1')).not.toBeFocused()
+    await expect(page.locator('#th-h')).not.toBeFocused()
   }
 })
 
-test('bug cr-8-sit10-mobile-6: in the users filter each date stays together from 360 to 412 px, with space before the export', async ({
+test('bug cr-8-sit10-mobile-6: in the users filter each date stays together from 360 to 412 px, with space after the export', async ({
   page,
 }) => {
   for (const width of [360, 375, 412]) {
@@ -182,10 +182,11 @@ test('bug cr-8-sit10-mobile-6: in the users filter each date stays together from
       expect(tops.length).toBe(2)
       for (const t of tops) expect(new Set(t).size).toBe(1)
       const gap = await page.evaluate(() => {
-        const show = document.querySelector('form.filters > button')
+        // The export stands above the filter (cr-11-T54).
+        const show = document.querySelector('form.filters')
         const exp = document.querySelector('form.export')
         return show && exp
-          ? exp.getBoundingClientRect().top - show.getBoundingClientRect().bottom
+          ? show.getBoundingClientRect().top - exp.getBoundingClientRect().bottom
           : -1
       })
       expect(gap).toBeGreaterThanOrEqual(8)
@@ -193,7 +194,7 @@ test('bug cr-8-sit10-mobile-6: in the users filter each date stays together from
   }
 })
 
-test('bug cr-8-sit10-regression-2, DS-70: a Wednesday next free time keeps "Choose this time" inside 360 by 640', async ({
+test('bug cr-8-sit10-regression-2, DS-70: a Wednesday next free time takes two lines at most at 360 px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 640 })
@@ -206,10 +207,13 @@ test('bug cr-8-sit10-regression-2, DS-70: a Wednesday next free time keeps "Choo
       })
     })
     if (lang === 'en') await expect(page.locator('.next-free b')).toContainText('Wednesday')
-    const bottom = await page
-      .locator('.next-free .btn')
-      .evaluate((el) => el.getBoundingClientRect().bottom + scrollY)
-    expect(bottom).toBeLessThanOrEqual(640)
+    // (cr-11-T18, DS-106) Whom to see stands above the panel now, so the button is no longer in the
+    // first screen; what these bugs were about stays: the longest date takes two lines, not three.
+    const lines = await page.locator('.next-free b').evaluate((el) => {
+      const height = parseFloat(getComputedStyle(el).lineHeight)
+      return Math.round(el.getBoundingClientRect().height / height)
+    })
+    expect(lines).toBeLessThanOrEqual(2)
   }
 })
 

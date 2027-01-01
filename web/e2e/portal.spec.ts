@@ -48,7 +48,7 @@ for (const lang of LANGS)
     expect(problems).toEqual([])
   })
 
-test('DS-59: the banner is first after the skip link, has no close control, and its Stop is a POST with the csrf value', async ({
+test('DS-121: the acting tag follows the bar, has no close control, and its Stop is a POST with the csrf value', async ({
   page,
 }) => {
   let sent = ''
@@ -59,7 +59,8 @@ test('DS-59: the banner is first after the skip link, has no close control, and 
   await page.goto(gallery('fa', 'portal-chrome-acting'))
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'رفتن به متن صفحه' })).toBeFocused()
-  await page.keyboard.press('Tab')
+  // The office's name and the profile pill, then the tag.
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab')
   const stop = page.getByRole('region', { name: 'کار به جای کاربر دیگر' }).getByRole('button')
   await expect(stop).toHaveText('پایان')
   await expect(stop).toBeFocused()
@@ -71,38 +72,7 @@ test('DS-59: the banner is first after the skip link, has no close control, and 
   expect(sent).toBe('csrf=fixture-csrf-0000000008')
 })
 
-test('DS-59: at 1280 by 800 the banner stays in view while scrolling and a focused control is not under it; at 360 it scrolls away', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto(gallery('en', 'portal-chrome-acting'))
-  await page.evaluate(() => {
-    const filler = document.createElement('div')
-    filler.style.height = '3000px'
-    const link = document.createElement('a')
-    link.href = '#x'
-    link.textContent = 'far link'
-    document.querySelector('main')?.append(filler, link)
-  })
-  const banner = page.getByRole('region', { name: 'Acting as another user' })
-  await page.getByRole('link', { name: 'far link' }).focus()
-  const box = await banner.boundingBox()
-  expect(box?.y).toBe(0)
-  const linkBox = await page.getByRole('link', { name: 'far link' }).boundingBox()
-  expect((linkBox?.y ?? 0) >= (box?.height ?? 0)).toBe(true)
-  await page.setViewportSize({ width: 360, height: 640 })
-  await page.waitForFunction(() => innerWidth === 360)
-  const top = await page.evaluate(() => {
-    scrollTo({ top: 800, behavior: 'instant' })
-    const banner = document.querySelector('.actas')
-    return banner === null
-      ? 0
-      : [banner.getBoundingClientRect().top, getComputedStyle(banner).position, scrollY].join(' ')
-  })
-  expect(top).toBe('-800 static 800')
-})
-
-test('R55, 2.2.1: two minutes before the limit the warning takes focus; "I am continuing" keeps the session and returns focus', async ({
+test('R55, 2.2.1: two minutes before the limit the warning takes focus; "Stay signed in" keeps the session and returns focus', async ({
   page,
 }) => {
   await page.clock.install()
@@ -117,11 +87,11 @@ test('R55, 2.2.1: two minutes before the limit the warning takes focus; "I am co
   await page.clock.runFor(29_000)
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await page.clock.runFor(1_500)
-  const dialog = page.getByRole('alertdialog', { name: 'Still here?' })
+  const dialog = page.getByRole('alertdialog', { name: 'Are you still there?' })
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'I am continuing' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Stay signed in' })).toBeFocused()
   expect(await page.evaluate(() => document.querySelector('dialog')?.matches(':modal'))).toBe(true)
-  await dialog.getByRole('button', { name: 'I am continuing' }).click()
+  await dialog.getByRole('button', { name: 'Stay signed in' }).click()
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   expect(keeps).toEqual(['csrf=fixture-csrf-0000000008'])
   await expect(visits).toBeFocused()
@@ -150,6 +120,7 @@ test('without script the portal page works: no dialog, sign-out is a form', asyn
   const page = await context.newPage()
   await page.goto(gallery('fa', 'portal-chrome-idle'))
   await expect(page.locator('dialog')).toHaveCount(0)
+  await page.locator('details.me > summary').click()
   await expect(page.getByRole('button', { name: 'خروج' })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'رمز را هنگام نوشتن نشان بده' })).toHaveCount(0)
   await page.goto(gallery('fa', 'portal-signin'))
@@ -235,11 +206,15 @@ test('A11: sent offline, the form stays with what was typed and says so', async 
   await context.setOffline(false)
 })
 
-test('DS-58: two different new passwords: focus on the second field with its message; the order holds', async ({
+test('DS-58: two different new passwords: focus on the summary, whose line leads to the second field with its message; the order holds', async ({
   page,
 }) => {
   await page.goto(gallery('fa', 'portal-password-first-mismatch'))
   const again = page.getByLabel('تکرار رمز تازه')
+  // (bug cr-11-sit7-accessibility-2) the summary first, as on the other forms
+  await expect(page.locator('.errsum')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
   await expect(again).toBeFocused()
   await expect(again).toHaveAccessibleDescription('دو رمز یکی نیستند. دوباره بنویسید.')
   await page.keyboard.press('Shift+Tab')
@@ -251,7 +226,7 @@ test('DS-58: two different new passwords: focus on the second field with its mes
   await expect(page.getByRole('button', { name: 'ثبت رمز تازه' })).toBeFocused()
 })
 
-test('DS-57: the one-time password page puts focus on its heading; copy writes the password without the space', async ({
+test('DS-57: the one-time password page puts focus on its heading; copy writes the password alone', async ({
   page,
   context,
 }) => {
@@ -273,16 +248,52 @@ test('DS-57: the one-time password page puts focus on its heading; copy writes t
   await expect(page.locator('[data-copy-status]')).toHaveText('The password is copied.')
 })
 
-test('DS-57: the staff slip prints alone on one page: no header, sections, sheet or name', async ({
-  page,
+for (const id of [
+  'otp-signup',
+  'otp-desk',
+  'otp-reset',
+  'otp-own',
+  'otp-staff',
+  'otp-staff-reset',
+] as const)
+  test(`BA-142, DS-167, MK-90 ${id}: the sign-in slip prints alone on one A4 page, black, with the password in one run`, async ({
+    page,
+  }) => {
+    for (const lang of ['fa', 'en'] as const) {
+      await page.goto(gallery(lang, `portal-${id}`))
+      await expect(page.locator('button[data-print]')).toBeVisible()
+      await expect(page.locator('.slip')).toBeHidden()
+      const shown = await page.locator('[data-otp]').innerText()
+      const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+      expect(pdf.match(/\/Type\s*\/Page\b/g) ?? []).toHaveLength(1)
+      expect(pdf).toMatch(/\/MediaBox\s*\[\s*0 0 59[45][.\d]* 84[12][.\d]*\s*\]/)
+      await page.emulateMedia({ media: 'print' })
+      const slip = page.locator('.slip')
+      await expect(slip).toBeVisible()
+      // Nothing else of the page is on the paper: the same words with the slip alone.
+      const paper = (await page.locator('body').innerText()).trim()
+      expect(paper).toBe((await slip.innerText()).trim())
+      for (const code of await page.locator('.slip__code').all()) {
+        expect(await code.innerText()).toBe(shown)
+        expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/monospace/)
+      }
+      const colours = await slip.evaluate((e) => [
+        ...new Set([e, ...e.querySelectorAll('*')].map((x) => getComputedStyle(x).color)),
+      ])
+      expect(colours).toEqual(['rgb(0, 0, 0)'])
+      await page.emulateMedia({ media: null })
+    }
+  })
+
+test('BA-142, DS-175: without the script the password is there and no print button', async ({
+  browser,
 }) => {
-  await page.goto(gallery('fa', 'portal-otp-desk'))
-  await expect(page.getByRole('button', { name: 'چاپ برگهٔ ورود' })).toBeVisible()
-  await expect(page.locator('.slip')).toBeHidden()
-  await page.emulateMedia({ media: 'print' })
-  await expect(page.locator('.slip')).toBeVisible()
-  for (const sel of ['.staff-top', '.tabs', '.testline', '.otp', 'h1', '.skip'])
-    await expect(page.locator(sel).first(), sel).toBeHidden()
-  const pdf = await page.pdf({ format: 'A4' })
-  expect(pdf.toString('latin1').match(/\/Type\s*\/Page(?!s)/g) ?? []).toHaveLength(1)
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  for (const id of ['otp-signup', 'otp-desk', 'otp-staff']) {
+    await page.goto(gallery('en', `portal-${id}`))
+    await expect(page.locator('[data-otp]')).toBeVisible()
+    await expect(page.locator('button[data-print]')).toBeHidden()
+  }
+  await context.close()
 })

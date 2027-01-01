@@ -9,7 +9,7 @@ import { settle } from './support/page-check.js'
 const CREAM = [250, 244, 234]
 const near = (px: readonly number[]) => CREAM.every((c, i) => Math.abs(c - (px[i] ?? 0)) <= 2)
 
-for (const path of ['/', '/en/', '/ar/', '/tg/', '/office/', '/en/office/', '/en/about/'])
+for (const path of ['/fa/', '/en/', '/ar/', '/tg/', '/office/', '/en/office/', '/en/about/'])
   test(`DS-95: the sheet's top edge is straight at 320 to 1920 px (${path})`, async ({ page }) => {
     for (const width of [320, 375, 768, 1280, 1920]) {
       const at = `${String(width)} px`

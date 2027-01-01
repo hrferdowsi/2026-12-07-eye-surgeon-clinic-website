@@ -17,6 +17,7 @@ import {
 } from './cr2-ar-tg-support.js'
 import { DECEMBER_AR, JALALI_AR, STREET_NAME_AR, WHEN_AR } from './ar.js'
 import { must, ownClient } from './cr2-support.js'
+import { fillName } from './names.js'
 
 // Monday 14 December, Arabic; Wednesday 16 December, Tajik.
 const DAY = { ar: '2026-12-14', tg: '2026-12-16' }
@@ -29,6 +30,8 @@ const JALALI = {
   tg: /Бо тақвими эронӣ: чоршанбе, 25 Озар 1405/,
 }
 const PHONE = { ar: '+964', tg: '+992' }
+// The operator before seven digits: a Tajik number has nine digits (BA-140).
+const OPERATOR = { ar: '770', tg: '93' }
 
 for (const lang of ['ar', 'tg'] as const) {
   test(`cr-2-5 BA-13 R42 BA-17: a time booked in ${lang} shows the Gregorian date with the weekday and month in the page's language, the time in Latin digits with the Tehran-time label and the Jalali date; check finds it by +, by 00 and by other digits; cancel frees the time`, async ({
@@ -36,7 +39,7 @@ for (const lang of ['ar', 'tg'] as const) {
   }) => {
     await ownClient(page)
     const digits = uniqueDigits()
-    const phone = `${PHONE[lang]} 770 ${digits.slice(0, 3)} ${digits.slice(3)}`
+    const phone = `${PHONE[lang]} ${OPERATOR[lang]} ${digits.slice(0, 3)} ${digits.slice(3)}`
     const { reference, doneUrl } = await bookAt(page, lang, {
       day: DAY[lang],
       time: '16:00',
@@ -86,7 +89,7 @@ for (const lang of ['ar', 'tg'] as const) {
     expect(await ics.text()).toMatch(/DTSTART[^:]*:20261(?:214|216)T(?:160000|123000Z)/)
 
     // The same number in three spellings: with +, with 00, and (Arabic) in Arabic-Indic digits.
-    const tail = `770 ${digits.slice(0, 3)} ${digits.slice(3)}`
+    const tail = `${OPERATOR[lang]} ${digits.slice(0, 3)} ${digits.slice(3)}`
     const forms = [
       `00${PHONE[lang].slice(1)} ${tail}`,
       ...(lang === 'ar'
@@ -151,14 +154,14 @@ for (const lang of ['ar', 'tg'] as const) {
     await page.goto(`/${lang}/booking/`)
     await expect(page.locator('[data-form-region="request"]')).toHaveCount(0)
     await expect(page.locator('form')).toHaveCount(1)
-    await expect(page.locator('main a[href="/' + lang + '/abroad/"]').first()).toBeVisible()
+    await expect(page.locator('main a[href^="/' + lang + '/abroad/"]').first()).toBeVisible()
     const ctx = await browser.newContext({ javaScriptEnabled: false })
     try {
       const nojs = await ctx.newPage()
       await nojs.goto(`/${lang}/booking/`)
       await expect(nojs.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(nojs.locator('main a[href="tel:+982122845812"]:visible').first()).toBeVisible()
-      await expect(nojs.locator('main a[href="/' + lang + '/abroad/"]').first()).toBeVisible()
+      await expect(nojs.locator('main a[href^="/' + lang + '/abroad/"]').first()).toBeVisible()
       await expect(nojs.locator('main')).toContainText('16:00')
       await expect(nojs.locator('[data-form-region="request"]')).toHaveCount(0)
     } finally {
@@ -185,13 +188,13 @@ for (const lang of ['ar', 'tg'] as const) {
     for (const e of await errors.allInnerTexts()) expect(e).toMatch(script)
     await expect(page.locator('#b-tel')).toHaveAttribute('aria-describedby', /b-tel-e/)
 
-    await page.locator('#b-name').fill('Regression Tester')
+    await fillName(page, 'Regression Tester')
     await page.locator('#b-tel').fill('12345')
     await page.locator('#details input[name="child"][value="no"]').check()
     await page.locator('#details input[name="reason"]').first().check()
     await submitAndSettle(page, submit)
     await expect(page.locator('#b-tel-e')).toBeVisible()
-    await expect(page.locator('#b-tel-e')).toContainText('+9')
+    await expect(page.locator('#b-tel-e')).toContainText(script)
     // A valid number, still no agreement: the consent error remains and nothing is booked.
     await page.locator('#b-tel').fill('+968 9123 4567')
     await submitAndSettle(page, submit)
@@ -205,14 +208,14 @@ for (const lang of ['ar', 'tg'] as const) {
     context,
   }) => {
     const digits = uniqueDigits()
-    const phone = `${PHONE[lang]} 770 ${digits.slice(0, 3)} ${digits.slice(3)}`
+    const phone = `${PHONE[lang]} ${OPERATOR[lang]} ${digits.slice(0, 3)} ${digits.slice(3)}`
     await page.goto(`/${lang}/booking/`)
     await page
       .locator(`[data-form-region="booking"] label.slot:has(input[value="${DAY[lang]}T17:15"])`)
       .click()
     const next = page.locator('[data-continue]')
     if (await next.isVisible()) await next.click()
-    await page.locator('#b-name').fill('Regression Tester')
+    await fillName(page, 'Regression Tester')
     await page.locator('#b-tel').fill(phone)
     await page.locator('#details input[name="child"][value="no"]').check()
     await page.locator('#details input[name="reason"]').first().check()
@@ -225,12 +228,12 @@ for (const lang of ['ar', 'tg'] as const) {
       page.locator('[role="alert"], [role="status"]').filter({ hasText: script }).first(),
     ).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/${lang}/booking/$`))
-    await expect(page.locator('#b-tel')).toHaveValue(phone)
+    await expect(page.locator('#b-tel')).toHaveValue(phone.replace(/^\+\d+ /, ''))
     await context.setOffline(false)
     await submit.click()
     await expect(page).toHaveURL(new RegExp(`/${lang}/booking/done/`))
     const reference = must(
-      /(\d{4})\s(\d{4})/.exec(await page.locator('main').innerText()),
+      /(?<!\d)(\d{4})(\d{4})(?!\d)/.exec(await page.locator('main').innerText()),
       'reference',
     )
       .slice(1, 3)
@@ -244,7 +247,7 @@ for (const lang of ['ar', 'tg'] as const) {
     browser,
   }) => {
     const digits = uniqueDigits()
-    const phone = `${PHONE[lang]} 770 ${digits.slice(0, 3)} ${digits.slice(3)}`
+    const phone = `${PHONE[lang]} ${OPERATOR[lang]} ${digits.slice(0, 3)} ${digits.slice(3)}`
     // The second visitor opens the booking page before the first books.
     const ctx = await browser.newContext()
     try {
@@ -256,7 +259,7 @@ for (const lang of ['ar', 'tg'] as const) {
       const first = await bookAt(page, lang, { day: DAY[lang], time: '17:00', phone })
       const next = other.locator('[data-continue]')
       if (await next.isVisible()) await next.click()
-      await other.locator('#b-name').fill('Second Visitor')
+      await fillName(other, 'Second Visitor')
       await other
         .locator('#b-tel')
         .fill(`${PHONE[lang]} 771 ${digits.slice(0, 3)} ${digits.slice(3)}`)

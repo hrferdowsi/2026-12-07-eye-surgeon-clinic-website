@@ -14,6 +14,7 @@ import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { adminDict } from '../src/i18n/admin.js'
 import { admin2Dict } from '../src/i18n/admin-2.js'
+import { homeDict } from '../src/i18n/home.js'
 import { patientDict } from '../src/i18n/patient.js'
 import { staffDict } from '../src/i18n/staff.js'
 import { createRenderer } from '../src/renderer.js'
@@ -31,6 +32,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -63,17 +65,17 @@ const formTags = (html: string, end: string) =>
   (html.match(/<form\b[^>]*>/g) ?? []).filter((t) => new RegExp(`action="[^"]*${end}"`).test(t))
 
 describe('bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1 (R54, R58; admin.fa.html#users): the users row actions', () => {
-  it('"Work as them" opens the act page with that login, on open non-admin rows only', () => {
+  it('"Details" (cr-11-T54) opens the act page with that login, on open non-admin rows only', () => {
     for (const lang of LANGS) {
       const m = page(lang, 'admin-users')
-      const w = adminDict(lang).users
+      const { open } = homeDict(lang).acting
       for (const id of [3, 5, 41])
         expect(row(m, id)).toContain(
-          `href="${portalPaths.admin.act(lang)}${String(id)}/" aria-describedby="u-${String(id)}">${w.actAs}</a>`,
+          `href="${portalPaths.admin.act(lang)}${String(id)}/" aria-describedby="u-${String(id)}">${open}</a>`,
         )
       // the admin's own row, and the closed account
-      expect(row(m, 1)).not.toContain(w.actAs)
-      expect(row(m, 6)).not.toContain(w.actAs)
+      expect(row(m, 1)).not.toContain(open)
+      expect(row(m, 6)).not.toContain(open)
     }
   })
   it('"New password" is a disclosure with the tick, sent with from=users, on every open row but the own', () => {
@@ -107,12 +109,11 @@ describe('bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1 (R54, R58; admin.fa.ht
       expect(m.match(/data-focus="summary"/g)?.length).toBe(1)
     }
   })
-  it('the act page from a row lists that one login, chosen', () => {
+  it('(cr-11-T38) "Act as this user" on a row opens that login’s profile, with the reason', () => {
     for (const lang of LANGS) {
-      const m = page(lang, 'admin-act-one')
-      const options = m.match(/<option /g) ?? []
-      expect(options.length).toBe(2)
-      expect(m).toContain('<option value="41" selected="">')
+      const to = `${portalPaths.admin.act(lang)}41/`
+      expect(row(page(lang, 'admin-users'), 41)).toContain(`href="${to}"`)
+      expect(formAt(page(lang, 'admin-profile'), `${to}#home-h`)).toContain('name="reason"')
     }
   })
 })
@@ -139,7 +140,7 @@ describe('bugs cr-8-sit10-accessibility-1, -mobile-4, -regression-1 (P12; 1.18.0
         const m = page(lang, id)
         expect(m).toMatch(
           new RegExp(
-            `<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary">[\\s\\S]*?${w.problems[k]}`,
+            `<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary" autofocus="">[\\s\\S]*?${w.problems[k]}`,
           ),
         )
       }
@@ -159,7 +160,7 @@ describe('bug cr-8-sit10-functional-4 (R84): sign-in emails keep their digits', 
     const m = page('fa', 'admin-users')
     expect(m).toContain('<bdi dir="ltr">optometrist2@example.com</bdi>')
     expect(m).not.toContain('optometrist۲')
-    expect(row(m, 41)).toMatch(/<bdi>[۰-۹]+<\/bdi>/)
+    expect(row(m, 41)).toMatch(/<bdi class="code" dir="ltr">[۰-۹]{7}<\/bdi>/)
   })
 })
 
@@ -282,9 +283,11 @@ describe('bug cr-8-sit10-accessibility-2 (design-spec "Keyboard order"): the pla
       expect(reply[0]).toContain('data-row="reply"')
     }
   })
-  it('a new message opens its conversation with focus on the h1; without a notice, no focus is moved', () => {
+  it('a new message opens its conversation with focus on its heading; without a notice, no focus is moved', () => {
     for (const lang of LANGS) {
-      expect(page(lang, 'staff-thread-sent')).toMatch(/<h1 tabindex="-1" data-focus="heading">/)
+      expect(page(lang, 'staff-thread-sent')).toMatch(
+        /<h2 id="th-h" tabindex="-1" data-focus="heading">/,
+      )
       expect(page(lang, 'staff-thread')).not.toContain('data-focus="heading"')
     }
   })

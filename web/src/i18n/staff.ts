@@ -1,8 +1,9 @@
 // The staff pages' words (W9; design-spec F8 and "Staff"; mockups/staff.fa.html). Strings from
-// the mockup and the design are kept as written; the ones the design does not give are marked
-// "W9" and listed in the cycle report for the designer. (cr-8-T14a) R38 is superseded: the staff
+// the mockup and the design are kept as written; the ones the design does not give
+// are marketing's (cr-11-T58, "Words for the build, 2026-12-31"). (cr-8-T14a) R38 is superseded: the staff
 // pages exist in English too (staffEn, below; mockups/staff.en.html).
 import type {
+  EmailProblem,
   CoreLang,
   Lang,
   FieldErrorCode,
@@ -13,9 +14,29 @@ import type {
   RecordSection,
   Relationship,
   Weekday,
+  Whom,
 } from '@clinic/shared/core'
+import { formsEn, names as namesEn } from './forms-en.js'
+import { formsFa, names as namesFa } from './forms-fa.js'
+import type { FormsDict } from './forms-types.js'
 
 type Errors = Partial<Record<FieldErrorCode, string>>
+/** (cr-11-T48) The phones of the staff forms (openapi Q2). */
+export type PhoneFieldName = 'tel' | 'landline' | 'em_tel'
+
+/** (cr-11-T48, T50) The refusals of a phone in three parts named `field`: `number` for the number
+ *  itself, the forms' own words for the country and the code. An unknown code is said without
+ *  "call the office": the reader is the office. */
+const phoneRefusals = (
+  { phone }: FormsDict,
+  field: PhoneFieldName,
+  number: Errors,
+  unknown: string,
+): Record<string, Errors> => ({
+  [field]: { ...phone.errors.tel, ...number },
+  [`${field}_cc`]: { ...phone.errors.tel_cc, invalid: unknown },
+  [`${field}_country`]: { ...phone.errors.tel_country },
+})
 
 export interface StaffDict {
   /** A field left empty, when its own message is missing. */
@@ -36,13 +57,13 @@ export interface StaffDict {
   signOut: string
   tabsLabel: string
   tabs: { day: string; requests: string; closures: string; week: string }
-  /** W9: the tab count's accessible name. */
+  /** The tab count's accessible name. */
   newCount: (n: string) => string
-  /** W9: R26a, architecture section 7: the ceilings reached today. */
+  /** R26a, architecture section 7: the ceilings reached today. */
   bookingsPaused: string
   requestsPaused: string
-  /** The notice on the first page after a correction or a deletion (W13; the design's
-   *  «States»). The request deletion sentence is "W13". */
+  /** The notice on the first page after a correction or a deletion (the design's
+   *  «States»). */
   done: { corrected: string; deleted: string; requestDeleted: string }
   failed: string
   failedRest: string
@@ -55,20 +76,17 @@ export interface StaffDict {
     pass: string
     submit: string
     wrong: string
-    /** W9. */
     locked: string
     ended: string
     accounts: string
   }
   day: {
     counts: (booked: string, free: string) => string
-    /** W9. */
     unconfirmed: (n: string) => string
     previous: string
     today: string
     next: string
     print: string
-    /** W9. */
     notOfficeDay: string
     findLabel: string
     find: string
@@ -81,27 +99,49 @@ export interface StaffDict {
     add: string
     closeTime: string
     closed: string
-    /** W9: a closed row whose closure spans more than one time reopens all of it. */
+    /** A closed row whose closure spans more than one time reopens all of it. */
     reopenTime: string
     reopenSpan: string
     cancelled: string
-    /** W9. */
     cancelledByPatient: string
     footnote: string
-    /** W9: the list's accessible name. */
+    /** The list's accessible name. */
     listLabel: (day: string) => string
   }
   /** (cr-8-T19) The day list's visits (DS-67 to DS-69), check-in linking (DS-68) and the doctors'
-   *  hours (staff.fa.html#day, #checkin, #hours). Marked (proposal) where the mockup is silent. */
+   *  hours (staff.fa.html#day, #checkin, #hours). */
   visit: {
     status: {
       booked: string
-      arrived: (time: string) => string
+      arrived: string
       in_exam: string
       seen: string
       no_show: string
     }
+    /** (cr-11-T39, DS-115) Under the visit's time, once the patient is here. */
+    arrivedAt: (time: string) => string
     notLinked: string
+    more: string
+    menuFor: (name: string) => string
+    openVisitRecord: string
+    /** The column headings from 64rem, and the labels of what "More" holds. */
+    heads: Record<'time' | 'patient' | 'status' | 'with' | 'phone', string>
+    facts: Record<
+      'typed' | 'reason' | 'payment' | 'reference' | 'source' | 'referral' | 'email' | 'note',
+      string
+    >
+    notRecorded: string
+    /** The record page's visits (R70, cr-8-T20), in one line. */
+    arrivedSince: (time: string) => string
+    paymentNone: string
+    notChecked: string
+    freeTimes: (n: string, span: string, one: boolean) => string
+    freeOpen: string
+    /** The free times' first and last start. */
+    span: (from: string, to: string) => string
+    heading: (day: string) => string
+    todayCount: (booked: string, here: string) => string
+    key: { status: string; marks: string; notLinked: string }
     possibleSurgery: string
     stage: string
     number: string
@@ -109,8 +149,6 @@ export interface StaffDict {
     referral: string
     doctor: string
     payment: { paid: string; part: string; unpaid: string }
-    /** (bug cr-8-sit6-functional-2) a checked-in row with no payment recorded (the mockup). */
-    paymentNone: string
     /** (bug cr-8-sit6-functional-1; R80, BA-73) the doctor's mark on the day row. */
     fee: {
       free: string
@@ -128,17 +166,67 @@ export interface StaffDict {
     move: string
     moveTo: string
     moveDo: string
-    another: string
     goDate: string
+    /** (cr-11-T58) "Go to date" with a day that does not exist. Not the birth date's sentence: here a
+     *  day to come is right. */
+    noSuchDate: string
     year: string
     month: string
     day: string
     doctorField: string
     allDoctors: string
     show: string
-    problems: Record<'not_booked' | 'already' | 'not_linked' | 'order' | 'taken', string>
-    footnote: string
-    inOffice: (booked: string, here: string) => string
+    /** (bug cr-11-sit5-accessibility-3-1) The link into one day's free times. */
+    timesOf: (day: string) => string
+    problems: Record<
+      'not_booked' | 'already' | 'moved' | 'not_linked' | 'order' | 'taken' | 'seen',
+      string
+    >
+    /** (cr-11-T129, R70a, DS-161; messages.md) The record an unlinked visit may belong to. */
+    match: {
+      likely: string
+      possible: (n: string, one: boolean) => string
+      none: string
+      /** One record on the check-in page. */
+      possibleRecord: string
+      same: string
+      what: Record<'number' | 'phone' | 'name', string>
+      conflict: string
+      link: string
+      other: string
+    }
+    /** (cr-11-T146, BA-143; messages.md "Correcting a wrong link") {name} and {number} are the
+     *  record's, and are put in by `Filled`. */
+    wrong: {
+      another: string
+      remove: string
+      question: string
+      stays: string
+      again: string
+      cancel: string
+      visit: string
+      changed: string
+      sameEmail: string
+      checkEmail: string
+      now: string
+    }
+    /** (cr-11-T131, BA-146, MK-93) */
+    mustChange: string
+    /** (cr-11-T133, R33b, BA-158; messages.md "Moving a visit") The page that moves a visit. {name},
+     *  {date}, {time} and {doctor} of `done` are put in by `Filled`. */
+    time: {
+      title: string
+      patient: string
+      now: string
+      reference: string
+      legend: string
+      before: string
+      save: string
+      cancel: string
+      none: string
+      taken: string
+      done: string
+    }
     // the link page (DS-68)
     linkBack: string
     linkHeading: string
@@ -151,14 +239,13 @@ export interface StaffDict {
     thisOneLink: string
     openRecord: string
     searchAgain: string
-    searchLabel: string
-    find: string
     results: string
-    resultsNone: string
     noneOfThese: string
     noneLead: string
     create: string
-    linkProblems: Record<'already_linked' | 'not_booked', string>
+    linkProblems: Record<'already_linked' | 'not_booked' | 'seen', string> & {
+      search_limited?: string
+    }
     // the doctors' hours (staff.fa.html#hours)
     hoursHeading: string
     colDoctor: string
@@ -177,7 +264,6 @@ export interface StaffDict {
     hoursTo: (a: string, b: string) => string
     save: string
     inactive: string
-    hoursNote: string
     hoursErrors: {
       hours: string
       slot_minutes: string
@@ -200,37 +286,43 @@ export interface StaffDict {
     abroad: string
     adult: string
     child: (age: string) => string
-    /** W9: a child whose age was not given (staff bookings may leave it out). */
+    /** A child whose age was not given (staff bookings may leave it out). */
     childNoAge: string
     byOffice: string
     reference: (ref: string) => string
     note: string
     closedNote: string
-    /** W9: a request turned into a booking. */
+    /** A request turned into a booking. */
     booked: string
-    /** W9. */
     email: string
     other: string
     /** (bug cr-8-T29-regression-3; messages.md "Reasons", R91, R94) */
     routine: string
     postOp: string
+    /** (cr-11-T50, T49; BA-93) A name split at its last space by the migration. */
+    nameCheck: string
+    /** (cr-11-T50, BA-97) Whom the patient asked to see. */
+    whom: Record<Whom, string>
   }
   requests: {
     heading: string
     days: string
     via: string
     callBy: string
+    /** A request nobody has called yet. (The day list's mark is `day.newTag`.) */
+    newTag: string
     called: string
     markCalled: string
     toBooking: string
     close: string
-    /** W9. */
+    /** (cr-11-T50; staff.*.html#requests) In the row's menu. */
+    edit: string
     closedTag: string
-    /** W9: R26 cause. */
+    /** R26 cause. */
     noneFree: string
     paused: string
     empty: (months: string) => string
-    /** W9: pages of 50. */
+    /** Pages of 50. */
     page: (n: string, of: string) => string
     previous: string
     next: string
@@ -239,10 +331,11 @@ export interface StaffDict {
   /** (cr-8-T15a) Creating a record (S44, R60, R61; staff.fa.html#new, #similar; DS-62). */
   record: {
     heading: string
-    back: string
     lead: string
     first: string
     last: string
+    /** (cr-11-T48, DS-100) The English spelling: its closed control, two labels and hint. */
+    english: { open: string; labels: readonly [string, string]; hint: string }
     tel: string
     email: string
     oneOf: string
@@ -272,7 +365,10 @@ export interface StaffDict {
     address: string
     postal: string
     postalHint: string
+    /** The contact's name in one line, where a page shows it whole. */
     emName: string
+    emFirst: string
+    emLast: string
     emRel: string
     emTel: string
     insurance: string
@@ -292,13 +388,22 @@ export interface StaffDict {
     guardianHint: string
     rel: string
     rels: Record<Exclude<Relationship, 'self'>, string>
-    consent: string
+    /** (cr-11-T48, MK-59) The line above the button, before and after the notice's address. */
+    kept: readonly [string, string]
     submit: string
     cancel: string
     tokenReused: string
     errors: Partial<Record<string, Errors>>
     similarHeading: string
     similarWarning: string
+    /** (cr-11-T129, BA-144) The new record made from a booking. */
+    fromBooking: { line: string; age: (n: string) => string; number: string }
+    /** (cr-11-T70, MK-70) A listed record without an email, and the second button beside it. */
+    noEmail: string
+    openAndAdd: string
+    /** (cr-11-T129, R105, 1.27.8) At the desk the button links the visit too, and checks in on its day. */
+    checkInAndAdd: string
+    linkAndAdd: string
     creating: string
     matched: string
     matchedWhat: Record<PatientRowVM['matched'][number], string>
@@ -319,6 +424,20 @@ export interface StaffDict {
     allergyText: string
     notSet: string
     emergency: string
+    /** (cr-11-T49, BA-93, R2b) The terms of a name to check and of the English spelling. */
+    name: string
+    nameEn: string
+    /** (cr-11-T49, R104; messages.md) Two emails that differ. */
+    recordEmail: string
+    accountEmail: string
+    /** (cr-11-T68, MK-70; messages.md, "One patient, two emails") */
+    emails: {
+      both: string
+      differ: string
+      problems: Record<EmailProblem, string>
+    }
+    /** (cr-11-T49, Q8; messages.md) */
+    agreement: string
     referral: string
     edit: string
     save: string
@@ -335,11 +454,16 @@ export interface StaffDict {
     issueError: string
     unlink: string
     linkAnother: string
-    linkLogin: string
-    linkLoginHint: string
-    linkRel: string
+    /** (cr-11-T90, DS-145) The page that links the record to another account. */
+    linkLogin: {
+      heading: string
+      back: (name: string) => string
+      lead: (name: string) => string
+      rel: (name: string) => string
+      relError: (name: string) => string
+      choose: string
+    }
     linkDo: string
-    linkError: string
     /** (1.15.0, bug cr-8-sit7-accessibility-4) `add` named no patient login (422). */
     linkUnknown: string
     ownLogin: string
@@ -352,8 +476,11 @@ export interface StaffDict {
     hint: string
     withArchived: string
     create: string
-    found: (n: string) => string
+    /** (cr-11-T48, DS-116) What was searched and how many were found. */
+    found: (n: string, q: string, one: boolean) => string
     none: string
+    /** (cr-11-T38's words) Too many searches (429); the wait is not sent. */
+    limited: string
     number: string
     born: (year: string) => string
     verified: string
@@ -373,15 +500,20 @@ export interface StaffDict {
   }
   bookingForm: {
     heading: string
-    /** W9. */
     headingRequest: string
     when: string
     whenTime: string
-    onlyFree: string
-    /** W9: no free time is left to choose. */
+    /** (bug cr-11-T130-techlead-1) From the one fixed time to the months. */
+    another: string
+    /** (cr-11-T130, DS-163) The name of the month buttons' group. */
+    month: string
+    /** (cr-11-T130) Under the days: `n` is `booking.staff_months_ahead`. */
+    onlyFree: (n: string) => string
+    /** No free time is left to choose in the month shown. */
     noFree: string
     taken: string
-    name: string
+    /** (cr-11-T50, DS-100) */
+    names: readonly [string, string]
     tel: string
     child: string
     yes: string
@@ -395,15 +527,15 @@ export interface StaffDict {
     optional: string
     submit: string
     cancel: string
-    errors: Partial<Record<'slot' | 'name' | 'tel' | 'child' | 'age' | 'reason' | 'note', Errors>>
-    /** W9: the error summary heading. */
+    errors: Partial<Record<string, Errors>>
+    /** The error summary heading. */
     summary: (n: string) => string
   }
   confirm: {
     cancelHeading: (name: string) => string
     noMessage: string
     callYourself: string
-    /** W9: R32, the number is not Iranian. */
+    /** R32, the number is not Iranian. */
     abroadNumber: string
     freeLegend: string
     freeOpen: string
@@ -412,30 +544,26 @@ export interface StaffDict {
     cancelNo: string
     deleteHeading: (name: string) => string
     deleteBooking: (when: string) => string
-    /** W9. */
     deleteRequest: string
     deleteYes: string
     deleteNo: string
   }
   edit: {
     booking: string
-    /** W9. */
     request: string
     fixed: string
-    /** W9: a request's line. */
+    /** A request's line. */
     requestLine: (when: string, ref: string) => string
     submit: string
     cancel: string
     deleteHeading: string
     deleteLead: string
-    /** W9. */
     deleteLeadRequest: string
     deleteBooking: string
-    /** W9. */
     deleteRequest: string
-    /** W9: a request kept with an email only. */
+    /** A request kept with an email only. */
     telOptional: string
-    errors: Partial<Record<'name' | 'tel' | 'age' | 'note' | 'child', Errors>>
+    errors: Partial<Record<string, Errors>>
   }
   closures: {
     heading: string
@@ -470,7 +598,7 @@ export interface StaffDict {
     requests: string
     noneFree: string
     cancelled: string
-    /** W9: R35. */
+    /** R35. */
     abroad: string
     reason: string
     heard: string
@@ -478,9 +606,7 @@ export interface StaffDict {
     langLine: (byLang: Record<Lang, string>, child: string, adult: string) => string
     abroadLine: string
     abroadItem: (country: string, total: string, answered: string) => string
-    /** W9. */
     abroadNone: string
-    /** W9. */
     empty: string
   }
   weekdays: Record<Weekday, string>
@@ -488,6 +614,41 @@ export interface StaffDict {
 }
 
 const required = 'این خانه را پر کنید.'
+const unknownFa = 'این کد کشور را نمی‌شناسیم. آن را بررسی کنید.'
+const unknownEn = 'We do not know this country code. Check it.'
+/** (cr-11-T50) Who a booking or a request is for. */
+const visitorFa = {
+  ...namesFa,
+  ...phoneRefusals(
+    formsFa,
+    'tel',
+    { required: 'شمارهٔ تماس را بنویسید.', invalid: 'شمارهٔ تماس را کامل بنویسید.' },
+    unknownFa,
+  ),
+}
+/** The English spelling has no refusals of its own among the forms' words. */
+const spellingEn = {
+  first_en: {
+    required: 'Enter the first name in English too.',
+    chars: 'Use only English letters for the first name in English.',
+    too_long: 'The first name in English is longer than 40 letters.',
+  },
+  last_en: {
+    required: 'Enter the last name in English too.',
+    chars: 'Use only English letters for the last name in English.',
+    too_long: 'The last name in English is longer than 40 letters.',
+  },
+}
+const visitorEn = {
+  ...namesEn,
+  ...spellingEn,
+  ...phoneRefusals(
+    formsEn,
+    'tel',
+    { required: 'Enter the phone number.', invalid: 'Enter the full phone number.' },
+    unknownEn,
+  ),
+}
 
 export const staffFa: StaffDict = {
   required,
@@ -503,7 +664,7 @@ export const staffFa: StaffDict = {
   hoursTabs: {
     label: 'برنامهٔ مطب',
     hours: 'ساعت کار پزشکان',
-    closures: 'بستن روز و ساعت',
+    closures: 'روزهای کاری',
     week: 'شمار هفته',
   },
   skip: 'رفتن به متن صفحه',
@@ -544,7 +705,7 @@ export const staffFa: StaffDict = {
   },
   day: {
     counts: (booked, free) => `${booked}\u00a0نوبت گرفته‌شده، ${free}\u00a0نوبت خالی`,
-    unconfirmed: (n) => `${n}\u00a0تازه`,
+    unconfirmed: (n) => `${n}\u00a0تأیید نشده`,
     previous: 'روز قبل',
     today: 'امروز',
     next: 'روز بعد',
@@ -554,7 +715,7 @@ export const staffFa: StaffDict = {
     find: 'یافتن',
     free: 'خالی',
     confirmed: 'تأیید شده',
-    newTag: 'تازه',
+    newTag: 'تأیید نشده',
     confirm: 'تأیید',
     cancel: 'لغو',
     edit: 'اصلاح',
@@ -566,27 +727,54 @@ export const staffFa: StaffDict = {
     cancelled: 'لغو شده',
     cancelledByPatient: 'بیمار لغو کرد',
     footnote:
-      '«تازه» یعنی هنوز کسی در مطب این نوبت را تأیید نکرده است. «تأیید» فقط نشانهٔ مطب است که نوبت دیده شده؛ پیامی برای بیمار فرستاده نمی‌شود.',
+      '«تأیید نشده» یعنی هنوز کسی در مطب این نوبت را تأیید نکرده است. «تأیید» فقط نشانهٔ مطب است که نوبت دیده شده؛ پیامی برای بیمار فرستاده نمی‌شود.',
     listLabel: (day) => `ساعت‌های ${day}`,
   },
   visit: {
     status: {
       booked: 'ثبت شده',
-      arrived: (time) => `حاضر در مطب، از ${time}`,
+      arrived: 'حاضر در مطب',
       in_exam: 'در حال معاینه',
       seen: 'ویزیت شد',
       no_show: 'مراجعه نکرد',
     },
-    notLinked: 'به پرونده وصل نیست',
+    arrivedAt: (time) => `رسید ${time}`,
+    notLinked: 'بدون پرونده',
+    more: 'بیشتر',
+    menuFor: (name) => `کارهای دیگر برای ${name}`,
+    openVisitRecord: 'باز کردن پرونده',
+    heads: { time: 'ساعت', patient: 'بیمار', status: 'وضعیت', with: 'با', phone: 'تلفن' },
+    facts: {
+      typed: 'شمارهٔ پرونده‌ای که بیمار نوشته',
+      reason: 'علت',
+      payment: 'پرداخت',
+      reference: 'کد پیگیری',
+      source: 'ثبت',
+      referral: 'معرف',
+      email: 'ایمیل',
+      note: 'یادداشت بیمار',
+    },
+    notRecorded: 'ثبت نشده',
+    arrivedSince: (time) => `حاضر در مطب، از ${time}`,
+    paymentNone: 'پرداخت: ثبت نشده',
+    notChecked: '(بررسی نشده)',
+    freeTimes: (n, span) => `${n} زمان خالی (${span})`,
+    freeOpen: 'باز کردن',
+    span: (from, to) => `${from} تا ${to}`,
+    heading: (day) => `نوبت‌های ${day}`,
+    todayCount: (booked, here) => `امروز · ${booked} نوبت، ${here} نفر در مطب`,
+    key: {
+      status: 'وضعیت هر نوبت یک برچسب است:',
+      marks: 'و فقط وقتی کاری لازم است:',
+      notLinked: '(هر سه یعنی نوبت هنوز به پرونده‌ای وصل نیست)',
+    },
     possibleSurgery: 'احتمال جراحی',
     stage: 'مسیر جراحی',
     number: 'شمارهٔ پرونده',
     typedNumber: (n) => `شمارهٔ پرونده‌ای که بیمار نوشته: ${n} (بررسی نشده)`,
     referral: 'معرف:',
-    // (proposal)
     doctor: 'پزشک:',
     payment: { paid: 'پرداخت شد', part: 'بخشی پرداخت شد', unpaid: 'پرداخت نشد' },
-    paymentNone: 'پرداخت: ثبت نشده',
     fee: {
       free: 'بدون هزینه',
       adjust: 'تغییر مبلغ ویزیت',
@@ -599,62 +787,91 @@ export const staffFa: StaffDict = {
     seenDo: 'ویزیت شد',
     noShow: 'مراجعه نکرد',
     backToBooked: 'برگرداندن به «ثبت شده»',
-    // (proposal)
     move: 'دادن به پزشک دیگر',
-    // (proposal)
     moveTo: 'پزشک تازه',
-    // (proposal)
     moveDo: 'جابه‌جا کن',
-    another: 'تاریخ یا پزشک دیگر',
     goDate: 'رفتن به تاریخ',
-    // (proposal)
+    noSuchDate: 'این تاریخ وجود ندارد. روز، ماه و سال را دوباره ببینید.',
     year: 'سال',
-    // (proposal)
     month: 'ماه',
-    // (proposal)
     day: 'روز',
     doctorField: 'پزشک',
-    allDoctors: 'همه',
+    allDoctors: 'همهٔ پزشکان',
     show: 'نمایش',
+    timesOf: (day) => `ساعت‌های خالی ${day}`,
     problems: {
-      // (proposal)
       not_booked: 'این نوبت لغو شده است؛ چیزی تغییر نکرد.',
-      // (proposal)
       already: 'این بیمار پیش‌تر پذیرش شده است؛ چیزی تغییر نکرد.',
+      // (contract 1.27.12)
+      moved:
+        'این نوبت در این فاصله تغییر کرده است؛ چیزی ثبت نشد. زمان و پزشک کنونی آن در زیر آمده است.',
+      // (bug cr-11-sit5-functional-03) Said of a visit whose link was changed to
+      // another record meanwhile, and of one that has none.
       not_linked:
-        'این نوبت به پرونده‌ای وصل نیست. اول «پذیرش» را بزنید و پروندهٔ بیمار را انتخاب کنید.',
-      // (proposal)
+        'چیزی تغییر نکرد: اتصال این نوبت به پرونده دیگر آن‌طور نیست که صفحه نشان می‌داد. وضعیت کنونی آن در زیر آمده است. اگر به پرونده‌ای وصل نیست، اول پروندهٔ بیمار را به آن وصل کنید.',
+      seen: 'این نوبت دیگر «ویزیت شد» است؛ پروندهٔ وصل به آن عوض نمی‌شود.',
       order: 'اول «پذیرش» را بزنید؛ بیمار هنوز در مطب ثبت نشده است.',
-      // (proposal)
       taken: 'این پزشک در آن ساعت نوبت دیگری دارد، یا آن ساعت کار نمی‌کند؛ نوبت جابه‌جا نشد.',
     },
-    footnote:
-      'وضعیت هر نوبت با نوشته نشان داده می‌شود: ثبت شده، حاضر در مطب، در حال معاینه، ویزیت شد، مراجعه نکرد، لغو شده. نوبتی که به پرونده وصل نیست «ویزیت شد» نمی‌شود؛ اول «پذیرش» را بزنید. «تازه» و «تأیید» مثل قبل است.',
-    inOffice: (booked, here) => `${booked} نوبت، ${here} نفر در مطب`,
-    linkBack: 'بازگشت به نوبت‌های امروز',
+    match: {
+      likely: 'پروندهٔ احتمالی',
+      possible: (n) => `${n} پروندهٔ ممکن`,
+      none: 'پرونده‌ای پیدا نشد',
+      possibleRecord: 'پروندهٔ ممکن',
+      same: 'یکسان:',
+      what: { number: 'شمارهٔ پرونده', phone: 'تلفن', name: 'نام' },
+      conflict: 'نام و تلفن این پرونده با نوبت فرق دارد.',
+      link: 'وصل کردن به این پرونده',
+      other: 'یافتن یا ساختن پروندهٔ دیگر',
+    },
+    wrong: {
+      another: 'وصل کردن به پروندهٔ دیگر',
+      remove: 'برداشتن اتصال',
+      question: 'اتصال این نوبت به پروندهٔ {name}، {number}، برداشته شود؟',
+      stays: 'نوبت لغو نمی‌شود، ولی دیگر در صفحهٔ این بیمار دیده نمی‌شود.',
+      again:
+        'وضعیت این نوبت به «ثبت شده» برمی‌گردد. پس از وصل کردن به پروندهٔ درست، بیمار را دوباره پذیرش کنید.',
+      cancel: 'انصراف',
+      visit: 'نوبت',
+      changed: 'این نوبت به پروندهٔ {name}، {number}، وصل شد.',
+      sameEmail:
+        'ایمیل پروندهٔ {name}، {number}، همان ایمیل این نوبت است. شاید ایمیل بیمار دیگری باشد؛ آن را بررسی کنید.',
+      checkEmail: 'بررسی ایمیل پرونده',
+      now: 'اکنون به این پرونده وصل است',
+    },
+    mustChange: 'زمان باید تغییر کند: به بیمار تلفن بزنید',
+    time: {
+      title: 'تغییر زمان نوبت',
+      patient: 'بیمار',
+      now: 'زمان فعلی',
+      reference: 'کد پیگیری',
+      legend: 'روز و ساعت تازه',
+      before:
+        'کد پیگیری همان می‌ماند. پیامی برای بیمار فرستاده نمی‌شود؛ زمان تازه را تلفنی به او بگویید.',
+      save: 'ثبت زمان تازه',
+      cancel: 'انصراف',
+      none: 'یک زمان انتخاب کنید.',
+      taken: 'این زمان چند لحظه پیش گرفته شد. نوبت منتقل نشد؛ زمان دیگری انتخاب کنید.',
+      done: 'نوبت {name} به {date}، ساعت {time}، با {doctor} منتقل شد. کد پیگیری همان است. پیامی برای بیمار فرستاده نمی‌شود؛ به او تلفن بزنید.',
+    },
+    linkBack: 'نوبت‌های امروز',
     linkHeading: 'این نوبت به پروندهٔ کدام بیمار مربوط است؟',
     likely: 'پرونده‌های مشابه',
     likelyNone: 'بیماری با این مشخصات پیدا نشد.',
     matched: 'مشابه در:',
     thisOne: 'همین بیمار است: پذیرش',
-    // (proposal)
     thisOneLink: 'همین بیمار است: وصل به پرونده',
     openRecord: 'دیدن پرونده',
     searchAgain: 'جست‌وجوی دیگر',
-    searchLabel: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده',
-    find: 'یافتن',
-    // (proposal)
     results: 'نتیجهٔ جست‌وجو',
-    // (proposal)
-    resultsNone: 'با این جست‌وجو بیماری پیدا نشد.',
     noneOfThese: 'هیچ‌کدام نیست؟',
-    noneLead: 'برای این بیمار پروندهٔ تازه بسازید؛ نام و شمارهٔ تلفن از نوبت برداشته می‌شود.',
+    noneLead:
+      'برای این بیمار پروندهٔ تازه بسازید؛ نام، شمارهٔ تلفن و ایمیل از نوبت برداشته می‌شود و می‌توانید هر کدام را تغییر دهید.',
     create: 'ساختن پروندهٔ تازه',
     linkProblems: {
-      // (proposal)
       already_linked: 'این نوبت پیش‌تر به پرونده‌ای وصل شده است.',
-      // (proposal)
       not_booked: 'این نوبت لغو شده است و پذیرش نمی‌شود.',
+      seen: 'این نوبت دیگر «ویزیت شد» است؛ پروندهٔ وصل به آن عوض نمی‌شود.',
     },
     hoursHeading: 'ساعت کار پزشکان',
     colDoctor: 'پزشک',
@@ -663,45 +880,28 @@ export const staffFa: StaffDict = {
     colSlot: 'هر نوبت',
     colActs: 'کارها',
     noHours: 'ساعتی ثبت نشده است؛ نوبتی برای او پیشنهاد نمی‌شود.',
-    // (proposal)
     fixed: 'ساعت‌های تنظیم‌شدهٔ مطب؛ از این صفحه تغییر نمی‌کند.',
     setHours: 'ثبت ساعت کار',
     editHours: 'اصلاح',
-    // (proposal)
     opens: 'از',
-    // (proposal)
     closes: 'تا',
-    // (proposal)
     slot: 'مدت هر نوبت (دقیقه)',
     minutes: (n) => `${n} دقیقه`,
     hoursTo: (a, b) => `${a} تا ${b}`,
-    // (proposal)
     save: 'ثبت ساعت‌ها',
-    // (proposal)
     inactive: 'غیرفعال',
-    hoursNote:
-      'علت «عینک، لنز تماسی یا معاینهٔ معمول چشم» فقط نوبت‌های بینایی‌سنج را پیشنهاد می‌کند؛ تا وقتی ساعتی برای او ثبت نشده، بیمار شمارهٔ مطب را می‌بیند. نوبتی را می‌توان در همان ساعت به پزشک دیگری داد، اگر آن ساعتِ او خالی باشد.',
     hoursErrors: {
-      // (proposal)
       hours: 'ساعت را به شکل ۱۶:۰۰ بنویسید؛ «از» و «تا» هر دو با هم.',
-      // (proposal)
       slot_minutes:
         'مدت هر نوبت باید ۱۰ تا ۱۲۰ دقیقه باشد و ۶۰ بر آن بخش‌پذیر باشد، یا مضربی از ۶۰.',
-      // (proposal)
       opens: (day) => `${day}، «از»: ساعت را به شکل ۱۶:۰۰ بنویسید.`,
-      // (proposal)
       closes: (day) => `${day}، «تا»: ساعت را به شکل ۱۶:۰۰ و دیرتر از «از» بنویسید.`,
-      // (proposal)
       required: (day) => `${day}: «از» و «تا» را هر دو بنویسید، یا هر دو را خالی بگذارید.`,
-      // (proposal)
       of: (name) => `ساعت کار ${name}`,
     },
-    // (proposal)
     routine:
       'نوبت «عینک، لنز تماسی یا معاینهٔ معمول چشم» با دکتر فردوسی گرفته نمی‌شود؛ پزشک دیگری را انتخاب کنید.',
-    // (proposal)
     linked: 'این نوبت به پرونده‌ای وصل است و پاک نمی‌شود؛ می‌توانید آن را لغو کنید.',
-    // (proposal)
     patient: 'بیمار:',
   },
   row: {
@@ -719,16 +919,20 @@ export const staffFa: StaffDict = {
     other: 'مورد دیگر',
     routine: 'عینک، لنز تماسی یا معاینهٔ معمول چشم',
     postOp: 'معاینهٔ پس از عمل با دکتر فردوسی',
+    nameCheck: 'نام را بررسی کنید',
+    whom: { doctor: formsFa.whom.doctor.name, optometrist: formsFa.whom.optometrist.name },
   },
   requests: {
     heading: 'درخواست‌های تماس',
     days: 'روزهای بهتر:',
     via: 'راه تماس:',
     callBy: 'تماس تا:',
+    newTag: 'تازه',
     called: 'تماس گرفته شد',
     markCalled: 'تماس گرفته شد',
     toBooking: 'تبدیل به نوبت',
     close: 'بستن درخواست',
+    edit: 'اصلاح درخواست',
     closedTag: 'بسته شد',
     noneFree: 'نوبت خالی نبود',
     paused: 'نوبت‌گیری سایت بسته بود',
@@ -741,10 +945,14 @@ export const staffFa: StaffDict = {
   },
   record: {
     heading: 'ساختن پروندهٔ تازه',
-    back: 'بازگشت',
     lead: 'فقط نام، نام خانوادگی و یکی از شمارهٔ موبایل یا ایمیل لازم است. بقیه را هر وقت بیمار گفت کامل کنید.',
     first: 'نام',
     last: 'نام خانوادگی',
+    english: {
+      open: 'افزودن نام به انگلیسی (اختیاری)',
+      labels: ['نام به انگلیسی', 'نام خانوادگی به انگلیسی'],
+      hint: 'اگر گذرنامه دارید، مثل گذرنامه بنویسید. اگر ندارید، خالی بگذارید.',
+    },
     tel: 'شمارهٔ موبایل',
     email: 'ایمیل',
     oneOf: 'دست‌کم یکی از این دو.',
@@ -788,6 +996,8 @@ export const staffFa: StaffDict = {
     postal: 'کد پستی',
     postalHint: '۱۰ رقم',
     emName: 'تماس ضروری: نام',
+    emFirst: 'تماس ضروری: نام',
+    emLast: 'تماس ضروری: نام خانوادگی',
     emRel: 'نسبت',
     emTel: 'تماس ضروری: شماره',
     insurance: 'بیمه و معرف',
@@ -814,17 +1024,27 @@ export const staffFa: StaffDict = {
       child: 'فرزند',
       other: 'دیگر',
     },
-    consent: 'بیمار موافق است که مطب این مشخصات را در پرونده‌اش نگه دارد.', // W9, for marketing
+    kept: [
+      'این مشخصات در پروندهٔ بیمار در مطب نگه داشته می‌شود. اگر بیمار پرسید، متن کامل در',
+      'است.',
+    ],
     submit: 'ساختن پرونده',
     cancel: 'انصراف',
-    tokenReused: 'این فرم یک بار فرستاده شده است. پرونده را در جست‌وجو پیدا کنید.', // W9
+    tokenReused: 'این فرم یک بار فرستاده شده است. پرونده را در جست‌وجو پیدا کنید.',
     errors: {
-      first: { required: 'نام را بنویسید.', too_long: 'نام بیش از ۶۰ حرف است.' },
-      last: { required: 'نام خانوادگی را بنویسید.', too_long: 'نام خانوادگی بیش از ۶۰ حرف است.' },
-      tel: {
-        required: 'شمارهٔ موبایل یا ایمیل را بنویسید؛ یکی کافی است.',
-        invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-      },
+      ...namesFa,
+      // (cr-11-T48) The summary names whose name is missing.
+      em_first: { ...namesFa.first, required: 'نام تماس ضروری را بنویسید.' },
+      em_last: { ...namesFa.last, required: 'نام خانوادگی تماس ضروری را بنویسید.' },
+      ...phoneRefusals(
+        formsFa,
+        'tel',
+        {
+          required: 'شمارهٔ موبایل یا ایمیل را بنویسید؛ یکی کافی است.',
+          invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
+        },
+        unknownFa,
+      ),
       email: {
         required: 'شمارهٔ موبایل یا ایمیل را بنویسید؛ یکی کافی است.',
         invalid: 'نشانی ایمیل را کامل بنویسید.',
@@ -833,18 +1053,29 @@ export const staffFa: StaffDict = {
         invalid: 'این کد ملی درست نیست. ۱۰ رقم را دوباره ببینید.',
         checksum: 'این کد ملی درست نیست. ۱۰ رقم را دوباره ببینید.',
       },
-      passport: { invalid: 'شمارهٔ گذرنامه فقط حرف لاتین و رقم دارد.' }, // W9
-      birth: { invalid: 'این تاریخ وجود ندارد. روز، ماه و سال را دوباره ببینید.' }, // W9
-      landline: { invalid: 'تلفن ثابت را با کد شهر بنویسید.' }, // W9
-      postal: { invalid: 'کد پستی ۱۰ رقم است.' }, // W9
-      em_tel: { invalid: 'شمارهٔ تماس ضروری را کامل بنویسید.' }, // W9
+      passport: { invalid: 'شمارهٔ گذرنامه فقط حرف لاتین و رقم دارد.' },
+      birth: {
+        invalid: 'این تاریخ وجود ندارد یا هنوز نرسیده است. روز، ماه و سال را دوباره ببینید.',
+      },
+      ...phoneRefusals(
+        formsFa,
+        'landline',
+        { invalid: 'تلفن ثابت را با کد شهر بنویسید.' },
+        unknownFa,
+      ),
+      postal: { invalid: 'کد پستی ۱۰ رقم است.' },
+      ...phoneRefusals(
+        formsFa,
+        'em_tel',
+        { invalid: 'شمارهٔ تماس ضروری را کامل بنویسید.' },
+        unknownFa,
+      ),
       guardian: {
-        required: 'شمارهٔ پرونده یا ایمیل حساب ولی را بنویسید.', // W9
+        required: 'شمارهٔ پرونده یا ایمیل حساب ولی را بنویسید.',
         // (cr-9-T4, bug cr-8-audience-1-p3-1; WCAG 3.3.1, 3.3.3) names the field and what to do
         invalid:
           'حساب ولی: هیچ حساب بیماری با این شمارهٔ پرونده یا ایمیل نیست. آن را دوباره ببینید، یا برای بیمار حساب تازه بسازید.',
       },
-      consent: { required: 'برای ساختن پرونده، موافقت بیمار را تیک بزنید.' }, // W9
     },
     similarHeading: 'بیماری با مشخصات مشابه هست',
     similarWarning:
@@ -861,6 +1092,15 @@ export const staffFa: StaffDict = {
       number_hint: 'شمارهٔ پرونده',
     },
     open: 'همین بیمار است: باز کردن پرونده',
+    noEmail: 'ایمیل: ثبت نشده',
+    openAndAdd: 'باز کردن پرونده و افزودن ایمیل',
+    checkInAndAdd: 'همین بیمار است: پذیرش و افزودن ایمیل',
+    linkAndAdd: 'همین بیمار است: وصل به پرونده و افزودن ایمیل',
+    fromBooking: {
+      line: 'این فرم با اطلاعات نوبت بیمار پر شده است. می‌توانید هر کدام را تغییر دهید؛ خود نوبت تغییر نمی‌کند.',
+      age: (n) => `سنی که هنگام گرفتن نوبت نوشته شد: ${n} سال`,
+      number: 'پروندهٔ تازه شمارهٔ خودش را می‌گیرد.',
+    },
     anyway: 'فرد دیگری است: ساختن پروندهٔ تازه',
     backToForm: 'بازگشت به فرم',
   },
@@ -875,21 +1115,38 @@ export const staffFa: StaffDict = {
       talk: 'برای بیمار',
       visits: 'نوبت‌ها و پرداخت',
       path: 'مسیر جراحی',
-      links: 'حساب‌ها', // W9
+      links: 'حساب‌ها',
     },
     number: 'شمارهٔ پرونده',
     age: (n) => `${n} ساله`,
-    merged: 'شمارهٔ پیشین:', // W9
+    merged: 'شمارهٔ پیشین:',
     allergy: 'حساسیت:',
-    allergyText: 'در یادداشت‌های کادر درمان ثبت شده است.', // W9
+    allergyText: 'در یادداشت‌های کادر درمان ثبت شده است.',
     notSet: 'ثبت نشده',
     emergency: 'تماس ضروری',
+    name: 'نام و نام خانوادگی',
+    nameEn: 'نام به انگلیسی',
+    recordEmail: 'ایمیل پرونده',
+    accountEmail: 'ایمیل حساب',
+    emails: {
+      both: 'استفاده از این برای هر دو',
+      differ:
+        'دو ایمیل متفاوت ثبت شده است. از بیمار بپرسید کدام را به کار می‌برد و همان را انتخاب کنید. تا آن وقت، ورود با ایمیل حساب یا شمارهٔ پرونده است.',
+      problems: {
+        email_changed:
+          'این ایمیل در این فاصله تغییر کرده است. صفحه را تازه کنید و دوباره بررسی کنید.',
+        email_in_use:
+          'حساب دیگری این ایمیل را دارد؛ برای همین نمی‌توان آن را برای این حساب ثبت کرد.',
+        has_email: 'این ایمیل از قبل در این پرونده ثبت شده است.',
+      },
+    },
+    agreement: 'موافقت بیمار',
     referral: 'معرف',
     edit: 'اصلاح مشخصات',
     save: 'ثبت اصلاح',
     verify: 'مشخصات بررسی شد',
     linksHeading: 'حساب‌های وصل به این پرونده',
-    noLinks: 'هیچ حسابی به این پرونده وصل نیست.', // W9
+    noLinks: 'هیچ حسابی به این پرونده وصل نیست.',
     signInWith: 'ورود با',
     self: 'خودش',
     status: {
@@ -902,21 +1159,26 @@ export const staffFa: StaffDict = {
       'رمز فعلی این حساب از کار می‌افتد و هر جا باز مانده باشد بسته می‌شود. پیامک یا ایمیلی فرستاده نمی‌شود؛ رمز را خودتان به بیمار می‌دهید.',
     issueTick: 'بررسی کردم که درخواست‌کننده خود بیمار یا ولی اوست.',
     issueDo: 'ساختن رمز یک‌بارمصرف',
-    issueError: 'پیش از ساختن رمز، بررسی کنید چه کسی درخواست کرده و تیک را بزنید.', // W9
+    issueError: 'پیش از ساختن رمز، بررسی کنید چه کسی درخواست کرده و تیک را بزنید.',
     unlink: 'جدا کردن',
     linkAnother: 'وصل کردن به حسابی دیگر',
-    linkLogin: 'شمارهٔ پرونده یا ایمیل آن حساب', // W9
-    linkLoginHint: 'همان که صاحب حساب با آن وارد می‌شود.', // W9
-    linkRel: 'نسبت صاحب حساب با بیمار', // W9
-    linkDo: 'وصل کردن', // W9
-    linkError: 'شمارهٔ پرونده یا ایمیل حساب را بنویسید.', // W9
+    linkLogin: {
+      heading: 'وصل کردن این پرونده به حسابی دیگر',
+      back: (name) => `مشخصات ${name}`,
+      lead: (name) =>
+        `این پرونده را به حساب کدام بیمار وصل می‌کنید؟ او با شماره و رمز خودش وارد می‌شود و پروندهٔ ${name} را هم می‌بیند.`,
+      rel: (name) => `نسبت او با ${name}`,
+      relError: (name) => `نسبت او با ${name} را انتخاب کنید.`,
+      choose: 'صاحب حساب را از فهرست انتخاب کنید.',
+    },
+    linkDo: 'وصل کردن',
     linkUnknown: 'هیچ حساب بیماری این شمارهٔ پرونده یا ایمیل را ندارد.',
     ownLogin: 'ساختن حساب برای خود بیمار',
-    ownLoginHint: 'شمارهٔ پرونده نام کاربری او می‌شود و رمز یک‌بارمصرف را به او می‌دهید.', // W9
+    ownLoginHint: 'شمارهٔ پرونده نام کاربری او می‌شود و رمز یک‌بارمصرف را به او می‌دهید.',
     problems: {
-      self_exists: 'این پرونده یا این حساب از پیش حساب خود بیمار را دارد.', // W9
-      already_linked: 'این حساب از پیش به این پرونده وصل است.', // W9
-      token_reused: 'این فرم یک بار فرستاده شده است. فهرست زیر را ببینید.', // W9
+      self_exists: 'این پرونده یا این حساب از پیش حساب خود بیمار را دارد.',
+      already_linked: 'این حساب از پیش به این پرونده وصل است.',
+      token_reused: 'این فرم یک بار فرستاده شده است. فهرست زیر را ببینید.',
     },
   },
   patients: {
@@ -924,8 +1186,9 @@ export const staffFa: StaffDict = {
     hint: 'ایمیل و کد ملی هم پیدا می‌شود.',
     withArchived: 'بایگانی‌شده‌ها هم',
     create: 'ساختن پروندهٔ تازه',
-    found: (n) => `${n} بیمار پیدا شد`,
+    found: (n, q) => `${n} بیمار برای «${q}»`,
     none: 'بیماری با این مشخصات پیدا نشد.',
+    limited: 'در زمان کوتاهی جست‌وجوهای زیادی انجام شده است؛ لطفاً کمی بعد دوباره جست‌وجو کنید.',
     number: 'شمارهٔ پرونده',
     born: (year) => `متولد ${year}`,
     verified: 'مشخصات بررسی شده',
@@ -941,9 +1204,9 @@ export const staffFa: StaffDict = {
       follow_up_done: 'پایان مسیر',
     },
     errors: {
-      required: 'نام، شمارهٔ تلفن یا شمارهٔ پرونده را بنویسید.', // W9
-      too_short: 'دست‌کم دو حرف یا رقم بنویسید.', // W9
-      too_long: 'این متن برای جست‌وجو بلند است.', // W9
+      required: 'نام، شمارهٔ تلفن یا شمارهٔ پرونده را بنویسید.',
+      too_short: 'دست‌کم دو حرف یا رقم بنویسید.',
+      too_long: 'این متن برای جست‌وجو بلند است.',
     },
   },
   find: {
@@ -962,10 +1225,12 @@ export const staffFa: StaffDict = {
     headingRequest: 'تبدیل درخواست به نوبت',
     when: 'روز و ساعت',
     whenTime: 'ساعت',
-    onlyFree: 'فقط ساعت‌های خالی در فهرست هستند.',
-    noFree: 'تا ۴۵ روز آینده ساعت خالی‌ای نمانده است.',
+    another: 'انتخاب روز یا ساعت دیگر',
+    month: 'ماه',
+    onlyFree: (n) => `فقط ساعت‌های خالی در فهرست هستند. تا ${n} ماه دیگر می‌توانید نوبت ثبت کنید.`,
+    noFree: 'ساعت خالی‌ای نمانده است. ماه دیگری را انتخاب کنید.',
     taken: 'این ساعت چند لحظه پیش گرفته شد. ساعت دیگری انتخاب کنید.',
-    name: 'نام و نام خانوادگی بیمار',
+    names: formsFa.person.patient,
     tel: 'شمارهٔ تماس',
     child: 'این نوبت برای کودک است؟',
     yes: 'بله',
@@ -980,12 +1245,7 @@ export const staffFa: StaffDict = {
     cancel: 'انصراف',
     errors: {
       slot: { required: 'یک ساعت خالی انتخاب کنید.', invalid: 'یک ساعت خالی انتخاب کنید.' },
-      name: {
-        required: 'نام بیمار را بنویسید.',
-        too_short: 'نام بیمار را کامل بنویسید.',
-        too_long: 'نام بیش از ۸۰ حرف است.',
-      },
-      tel: { required: 'شمارهٔ تماس را بنویسید.', invalid: 'شمارهٔ تماس را کامل بنویسید.' },
+      ...visitorFa,
       child: { required: 'بنویسید این نوبت برای کودک است یا نه.' },
       age: { required: 'سن کودک را به سال بنویسید.', invalid: 'سن کودک را به سال بنویسید.' },
       reason: { required: 'علت مراجعه را انتخاب کنید.', invalid: 'علت مراجعه را انتخاب کنید.' },
@@ -1026,12 +1286,7 @@ export const staffFa: StaffDict = {
     deleteRequest: 'پاک‌کردن این درخواست و مشخصات بیمار',
     telOptional: '(اگر بیمار ایمیل داده است، اختیاری)',
     errors: {
-      name: {
-        required: 'نام بیمار را بنویسید.',
-        too_short: 'نام بیمار را کامل بنویسید.',
-        too_long: 'نام بیش از ۸۰ حرف است.',
-      },
-      tel: { required: 'شمارهٔ تماس را بنویسید.', invalid: 'شمارهٔ تماس را کامل بنویسید.' },
+      ...visitorFa,
       child: { required: 'بنویسید این نوبت برای کودک است یا نه.' },
       age: { required: 'سن کودک را به سال بنویسید.', invalid: 'سن کودک را به سال بنویسید.' },
       note: { too_long: 'یادداشت بیش از ۳۰۰ حرف است.' },
@@ -1114,7 +1369,7 @@ export const staffFa: StaffDict = {
 
 /** (cr-8-T14a) The English staff pages. Words from mockups/staff.en.html, design-spec "(cr-8)
  *  The portal" and content/messages.md are used as written (marked M). Every other string is a
- *  plain rendering of the Persian one beside it, for marketing to confirm or replace: they are
+ *  plain rendering of the Persian one beside it, approved by marketing (cr-11-T58): they were
  *  listed in build/cr-8/cycle-4-frontend-developer.md, "Words missing from content/messages.md". */
 export const staffEn: StaffDict = {
   required: 'Fill in this field.',
@@ -1130,8 +1385,8 @@ export const staffEn: StaffDict = {
   hoursTabs: {
     label: 'Office hours', // M
     hours: 'Doctors’ hours',
-    closures: 'Close days and times',
-    week: 'Week count',
+    closures: 'Working days',
+    week: 'Weekly figures',
   },
   skip: 'Skip to the page content', // M
   office: (doctor) => `Office of ${doctor}`, // M
@@ -1143,18 +1398,17 @@ export const staffEn: StaffDict = {
     day: 'Visits', // M
     requests: 'Call requests',
     closures: 'Close days and times',
-    week: 'Week count',
+    week: 'Weekly figures',
   },
   newCount: (n) => `${n} new`,
   bookingsPaused:
     'Today’s limit of online bookings has been reached; the site takes no more bookings until the end of today.',
   requestsPaused:
     'Today’s limit of call requests has been reached; no more requests come from the site until the end of today.',
-  // W13: plain renderings of the design's Persian sentences, for marketing to confirm or replace.
   done: {
-    corrected: 'The correction is saved.', // for marketing (W13)
-    deleted: 'The booking and the patient’s details are deleted.', // for marketing (W13)
-    requestDeleted: 'The request and the patient’s details are deleted.', // for marketing (W13)
+    corrected: 'Your changes are saved.',
+    deleted: 'The booking and the patient’s details are deleted.',
+    requestDeleted: 'The request and the patient’s details are deleted.',
   },
   failed: 'Not saved.',
   failedRest: 'Try again. If it still does not work, open the page again.',
@@ -1167,14 +1421,15 @@ export const staffEn: StaffDict = {
     pass: 'Password',
     submit: 'Sign in',
     wrong:
-      'The username or password is not right. After five wrong tries, sign-in is closed for 15 minutes.',
+      'The username or password is not correct. After five wrong tries, sign-in is closed for 15 minutes.',
     locked: 'Sign-in to this account is closed for 15 minutes. Try again after that.',
     ended: 'Sign in again to continue.',
-    accounts: 'The site admin makes the accounts. If you have forgotten your password, tell them.',
+    accounts:
+      'The admin creates accounts. If you have forgotten your password, ask the admin for a new one.',
   },
   day: {
     counts: (booked, free) => `${booked}\u00a0booked, ${free}\u00a0open`,
-    unconfirmed: (n) => `${n}\u00a0new`,
+    unconfirmed: (n) => `${n}\u00a0not confirmed`,
     previous: 'Previous day', // M
     today: 'Today', // M
     next: 'Next day', // M
@@ -1184,7 +1439,7 @@ export const staffEn: StaffDict = {
     find: 'Find', // M
     free: 'Open', // M (MK-35: not "Free")
     confirmed: 'Confirmed',
-    newTag: 'New', // M
+    newTag: 'Not confirmed yet', // M
     confirm: 'Confirm', // M
     cancel: 'Cancel', // M
     edit: 'Correct', // M
@@ -1192,31 +1447,59 @@ export const staffEn: StaffDict = {
     closeTime: 'Close this time', // M
     closed: 'Closed',
     reopenTime: 'Open this time again',
-    reopenSpan: 'Open this span again',
+    reopenSpan: 'Reopen this period',
     cancelled: 'Cancelled', // M
     cancelledByPatient: 'Cancelled by the patient',
     footnote:
-      '“New” means no one at the office has confirmed this booking yet. “Confirm” is only the office’s mark that the booking was seen; no message is sent to the patient.',
+      '“Not confirmed yet” means no one at the office has confirmed this booking yet. “Confirm” is only the office’s mark that the booking was seen; no message is sent to the patient.',
     listLabel: (day) => `Times on ${day}`,
   },
   visit: {
     status: {
       booked: 'Booked',
-      arrived: (time) => `Arrived, since ${time}`,
+      arrived: 'In the office',
       in_exam: 'In examination',
       seen: 'Seen',
       no_show: 'Did not attend',
     },
-    notLinked: 'Not linked to a record',
+    arrivedAt: (time) => `arrived ${time}`,
+    notLinked: 'No record yet',
+    more: 'More',
+    menuFor: (name) => `More for ${name}`,
+    openVisitRecord: 'Open the record',
+    heads: { time: 'Time', patient: 'Patient', status: 'Status', with: 'With', phone: 'Phone' },
+    facts: {
+      typed: 'Patient number the patient typed',
+      reason: 'Reason',
+      payment: 'Payment',
+      reference: 'Reference',
+      source: 'Source',
+      referral: 'Referred by',
+      email: 'Email',
+      note: 'Patient’s note',
+    },
+    notRecorded: 'Not recorded',
+    arrivedSince: (time) => `Arrived, since ${time}`,
+    paymentNone: 'Payment: not recorded',
+    notChecked: '(not checked)',
+    freeTimes: (n, span, one) => (one ? `1 open time (${span})` : `${n} open times (${span})`),
+    // MK-35 refuses the design's word for them: "Open", as `day.free`; so the action is "show".
+    freeOpen: 'show',
+    span: (from, to) => `${from} to ${to}`,
+    heading: (day) => `Visits on ${day}`,
+    todayCount: (booked, here) => `Today · ${booked} booked, ${here} in the office`,
+    key: {
+      status: 'Each visit has one status tag:',
+      marks: 'and only when something is needed:',
+      notLinked: '(all three mean the visit is not linked to a record yet)',
+    },
     possibleSurgery: 'Possible operation',
     stage: 'Surgical pathway',
     number: 'Patient number',
     typedNumber: (n) => `Patient number the patient typed: ${n} (not checked)`,
     referral: 'Referred by:',
-    // (proposal)
     doctor: 'Doctor:',
     payment: { paid: 'Paid', part: 'Partly paid', unpaid: 'Not paid' },
-    paymentNone: 'Payment: not recorded',
     fee: {
       free: 'No charge',
       adjust: 'Fee adjusted',
@@ -1225,130 +1508,123 @@ export const staffEn: StaffDict = {
       amount: (n) => `${n} toman`,
     },
     checkIn: 'Check in',
-    toExam: 'Gone in for examination',
+    toExam: 'Start examination',
     seenDo: 'Seen',
     noShow: 'Did not attend',
     backToBooked: 'Back to “Booked”',
-    // (proposal)
-    move: 'Give to another doctor',
-    // (proposal)
+    move: 'Move to another doctor',
     moveTo: 'New doctor',
-    // (proposal)
     moveDo: 'Move',
-    another: 'Another date or doctor',
     goDate: 'Go to date',
-    // (proposal)
+    noSuchDate: 'This date does not exist. Check the day, month and year again.',
     year: 'Year',
-    // (proposal)
     month: 'Month',
-    // (proposal)
     day: 'Day',
     doctorField: 'Doctor',
-    allDoctors: 'All',
+    allDoctors: 'All doctors',
     show: 'Show',
+    timesOf: (day) => `Open times on ${day}`,
     problems: {
-      // (proposal)
       not_booked: 'This booking is cancelled. Nothing was changed.',
-      // (proposal)
       already: 'This patient has already been checked in. Nothing was changed.',
-      // (proposal) as the Persian (staff.fa.html#states8, S1)
+      // (contract 1.27.12)
+      moved:
+        'This visit was changed meanwhile. Nothing was saved; its time and doctor as they are now are below.',
       not_linked:
-        'This booking is not linked to a record. Press “Check in” first and choose the patient’s record.',
-      // (proposal)
+        'Nothing was changed: this visit’s link to a record is no longer as the page showed it. The visit as it is now is below. If it is not linked to a record, link it to the patient’s record first.',
+      seen: 'This visit is already “seen”. Its record can no longer be changed.',
       order: 'Press “Check in” first: the patient is not yet recorded as in the office.',
-      // (proposal)
       taken:
         'That doctor has another booking at this time, or does not work then. The booking was not moved.',
     },
-    // (proposal) as the Persian
-    footnote:
-      'Each booking’s status is a word: Booked, Arrived, In examination, Seen, Did not attend, Cancelled. A booking not linked to a record cannot be marked “Seen”: press “Check in” first. “New” and “Confirm” work as before.',
-    inOffice: (booked, here) => `${booked} bookings, ${here} in the office`,
-    // (proposal)
-    linkBack: 'Back to today’s visits',
-    // (proposal)
+    match: {
+      likely: 'Likely record',
+      possible: (n, one) => `${n} possible ${one ? 'record' : 'records'}`,
+      none: 'No record found',
+      possibleRecord: 'Possible record',
+      same: 'Matches:',
+      what: { number: 'patient number', phone: 'phone', name: 'name' },
+      conflict: 'The name and phone on this record differ from the visit.',
+      link: 'Link to this record',
+      other: 'Find another or create one',
+    },
+    wrong: {
+      another: 'Link to another record',
+      remove: 'Remove the link',
+      question: 'Remove the link between this visit and the record of {name}, {number}?',
+      stays: 'The visit is not cancelled, but it no longer shows on this patient’s page.',
+      again:
+        'This visit goes back to “Booked”. After linking it to the right record, check the patient in again.',
+      cancel: 'Cancel',
+      visit: 'Visit',
+      changed: 'This visit is now linked to the record of {name}, {number}.',
+      sameEmail:
+        'The record of {name}, {number}, has the same email as this visit. It may be another patient’s email: check it.',
+      checkEmail: 'Check the email on the record',
+      now: 'Linked to this record now',
+    },
+    mustChange: 'Time must change: phone the patient',
+    time: {
+      title: 'Change the time of the visit',
+      patient: 'Patient',
+      now: 'Current time',
+      reference: 'Reference',
+      legend: 'New day and time',
+      before:
+        'The reference stays the same. Nothing is sent to the patient; phone them with the new time.',
+      save: 'Save the new time',
+      cancel: 'Cancel',
+      none: 'Choose a time.',
+      taken: 'This time was taken a moment ago. The visit was not moved; choose another time.',
+      done: 'The visit of {name} is moved to {date}, {time}, with {doctor}. The reference is the same. Nothing is sent to the patient; phone them.',
+    },
+    linkBack: 'Today’s visits',
     linkHeading: 'Which patient’s record does this booking belong to?',
-    // (proposal)
     likely: 'Similar records',
-    // (proposal)
     likelyNone: 'No patient with these details was found.',
-    // (proposal)
     matched: 'Similar in:',
-    // (proposal)
     thisOne: 'It is this patient: check in',
-    // (proposal)
     thisOneLink: 'It is this patient: link',
-    // (proposal)
     openRecord: 'Open the record',
-    // (proposal)
     searchAgain: 'Search again',
-    searchLabel: 'Search by name, phone or patient number',
-    find: 'Find',
-    // (proposal)
     results: 'Search results',
-    // (proposal)
-    resultsNone: 'No patient was found with this search.',
-    // (proposal)
     noneOfThese: 'None of these?',
-    // (proposal)
     noneLead:
-      'Create a new record for this patient. The name and phone are taken from the booking.',
+      'Create a new record for this patient. The name, phone and email are taken from the booking, and you can change any of them.',
     create: 'Create a new record',
     linkProblems: {
-      // (proposal)
       already_linked: 'This booking is already linked to a record.',
-      // (proposal)
       not_booked: 'This booking is cancelled and cannot be checked in.',
+      seen: 'This visit is already “seen”. Its record can no longer be changed.',
     },
-    // (proposal)
     hoursHeading: 'Doctors’ hours',
     colDoctor: 'Doctor',
     colDays: 'Days',
     colHours: 'Hours',
     colSlot: 'Each visit',
     colActs: 'Actions',
-    // (proposal)
     noHours: 'No hours recorded: patients are not shown times with them.',
-    // (proposal)
     fixed: 'The office’s configured hours; not changed from this page.',
-    // (proposal)
     setHours: 'Record working hours',
     editHours: 'Correct',
-    // (proposal)
     opens: 'From',
-    // (proposal)
     closes: 'To',
-    // (proposal)
     slot: 'Length of each visit (minutes)',
     minutes: (n) => `${n} minutes`,
     hoursTo: (a, b) => `${a} to ${b}`,
-    // (proposal)
     save: 'Save the hours',
-    // (proposal)
     inactive: 'Inactive',
-    // (proposal) as the Persian
-    hoursNote:
-      'The reason “glasses, contact lenses or a routine eye test” shows only the optometrist’s times. Until hours are recorded for them, the patient sees the office number. A booking can be given to another doctor at the same time, if that doctor has no booking then.',
     hoursErrors: {
-      // (proposal)
-      hours: 'Write the time as 16:00, with both “From” and “To”.',
-      // (proposal)
+      hours: 'Enter the time as 16:00, with both “From” and “To”.',
       slot_minutes: 'Each visit is 10 to 120 minutes, and divides 60 or is a multiple of it.',
-      // (proposal)
-      opens: (day) => `${day}, “From”: write the time as 16:00.`,
-      // (proposal)
-      closes: (day) => `${day}, “To”: write the time as 16:00, later than “From”.`,
-      // (proposal)
-      required: (day) => `${day}: write both “From” and “To”, or leave both empty.`,
-      // (proposal)
+      opens: (day) => `${day}, “From”: enter the time as 16:00.`,
+      closes: (day) => `${day}, “To”: enter the time as 16:00, later than “From”.`,
+      required: (day) => `${day}: enter both “From” and “To”, or leave both empty.`,
       of: (name) => `Hours of ${name}`,
     },
-    // (proposal)
     routine:
       'A routine visit for glasses, contact lenses or an eye test is not booked with Dr Ferdousi. Choose another doctor.',
-    // (proposal)
     linked: 'This booking is linked to a record and cannot be deleted. You can cancel it.',
-    // (proposal)
     patient: 'Patient:',
   },
   row: {
@@ -1366,16 +1642,20 @@ export const staffEn: StaffDict = {
     other: 'Something else',
     routine: 'Glasses, contact lenses or a routine eye check',
     postOp: 'Check-up after an operation with Dr Ferdousi',
+    nameCheck: 'Check the name',
+    whom: { doctor: formsEn.whom.doctor.name, optometrist: formsEn.whom.optometrist.name },
   },
   requests: {
     heading: 'Call requests',
     days: 'Better days:',
     via: 'Way to reach them:',
     callBy: 'Call by:',
+    newTag: 'New', // M
     called: 'Called',
     markCalled: 'Called',
     toBooking: 'Turn into a booking',
     close: 'Close the request',
+    edit: 'Correct the request',
     closedTag: 'Closed',
     noneFree: 'No time was open',
     paused: 'Online booking was closed',
@@ -1387,10 +1667,14 @@ export const staffEn: StaffDict = {
   },
   record: {
     heading: 'Create a new record', // M
-    back: 'Back',
-    lead: 'Only the first name, last name and a mobile number or email are needed. Fill in the rest whenever the patient tells you.',
+    lead: 'Only the first name, last name and a mobile number or email are needed. You can add the rest later.',
     first: 'First name',
     last: 'Last name',
+    english: {
+      open: 'Add the name in English (optional)',
+      labels: ['First name in English', 'Last name in English'],
+      hint: 'As in the passport, if there is one. Otherwise leave it empty.',
+    },
     tel: 'Mobile number',
     email: 'Email',
     oneOf: 'At least one of these two.',
@@ -1434,6 +1718,8 @@ export const staffEn: StaffDict = {
     postal: 'Postal code',
     postalHint: '10 digits',
     emName: 'Emergency contact: name',
+    emFirst: 'Emergency contact: first name',
+    emLast: 'Emergency contact: last name',
     emRel: 'Relationship',
     emTel: 'Emergency contact: number',
     insurance: 'Insurance and referral',
@@ -1460,36 +1746,57 @@ export const staffEn: StaffDict = {
       child: 'Child',
       other: 'Other',
     },
-    consent: 'The patient agrees to the office keeping these details in their record.',
+    kept: [
+      "These details are kept in the patient's record at the office. If the patient asks, the full notice is at",
+      '',
+    ],
     submit: 'Create the record',
     cancel: 'Cancel',
     tokenReused: 'This form was already sent. Find the record with the search.',
     errors: {
-      first: { required: 'Write the first name.', too_long: 'The first name is over 60 letters.' },
-      last: { required: 'Write the last name.', too_long: 'The last name is over 60 letters.' },
-      tel: {
-        required: 'Write a mobile number or an email; one is enough.',
-        invalid: 'Write the whole mobile number, like 0912 000 1234.',
-      },
+      ...namesEn,
+      ...spellingEn,
+      em_first: { ...namesEn.first, required: 'Enter the emergency contact’s first name.' },
+      em_last: { ...namesEn.last, required: 'Enter the emergency contact’s last name.' },
+      ...phoneRefusals(
+        formsEn,
+        'tel',
+        {
+          required: 'Enter a mobile number or an email; one is enough.',
+          invalid: 'Enter the full mobile number, for example 0912 000 1234.',
+        },
+        unknownEn,
+      ),
       email: {
-        required: 'Write a mobile number or an email; one is enough.',
-        invalid: 'Write the whole email address.',
+        required: 'Enter a mobile number or an email; one is enough.',
+        invalid: 'Enter the full email address.',
       },
       nid: {
-        invalid: 'This national code is not right. Check the 10 digits again.',
-        checksum: 'This national code is not right. Check the 10 digits again.',
+        invalid: 'This national code is not valid. Check the 10 digits again.',
+        checksum: 'This national code is not valid. Check the 10 digits again.',
       },
       passport: { invalid: 'A passport number has only Latin letters and digits.' },
-      birth: { invalid: 'This date does not exist. Check the day, month and year again.' },
-      landline: { invalid: 'Write the landline with its area code.' },
+      birth: {
+        invalid: 'This date does not exist or is in the future. Check the day, month and year.',
+      },
+      ...phoneRefusals(
+        formsEn,
+        'landline',
+        { invalid: 'Enter the landline with its area code.' },
+        unknownEn,
+      ),
       postal: { invalid: 'A postal code has 10 digits.' },
-      em_tel: { invalid: 'Write the whole emergency contact number.' },
+      ...phoneRefusals(
+        formsEn,
+        'em_tel',
+        { invalid: 'Enter the full emergency contact number.' },
+        unknownEn,
+      ),
       guardian: {
-        required: 'Write the patient number or email of the guardian’s account.',
+        required: 'Enter the patient number or email of the guardian’s account.',
         invalid:
           'Guardian’s account: no patient account has this patient number or email. Check it, or create a new account for the patient instead.',
       },
-      consent: { required: 'To create the record, tick the patient’s agreement.' },
     },
     similarHeading: 'A patient with similar details already exists', // M
     similarWarning:
@@ -1506,6 +1813,15 @@ export const staffEn: StaffDict = {
       number_hint: 'patient number',
     },
     open: 'It is this patient: open the record', // M
+    noEmail: 'Email: not recorded',
+    openAndAdd: 'Open the record and add the email',
+    checkInAndAdd: 'It is this patient: check in and add the email',
+    linkAndAdd: 'It is this patient: link and add the email',
+    fromBooking: {
+      line: "This form is filled in from the patient's booking. You can change any of it; the booking itself does not change.",
+      age: (n) => `Age given when the visit was booked: ${n}`,
+      number: 'The new record gets its own number.',
+    },
     anyway: 'It is someone else: create a new record', // M
     backToForm: 'Back to the form',
   },
@@ -1520,21 +1836,38 @@ export const staffEn: StaffDict = {
       talk: 'Shared with the patient',
       visits: 'Visits and payment',
       path: 'Surgical pathway',
-      links: 'Accounts', // W9
+      links: 'Accounts',
     },
     number: 'Patient number',
     age: (n) => `${n} years old`,
-    merged: 'Earlier number:', // W9
+    merged: 'Earlier number:',
     allergy: 'Allergy:',
-    allergyText: 'recorded in the care team notes.', // W9
+    allergyText: 'recorded in the care team notes.',
     notSet: 'Not recorded',
     emergency: 'Emergency contact',
+    name: 'First and last name',
+    nameEn: 'Name in English',
+    recordEmail: 'Record email',
+    accountEmail: 'Account email',
+    emails: {
+      both: 'Use this for both',
+      differ:
+        'Two different emails are recorded. Ask the patient which one they use, then choose it. Until then, they sign in with the account email or their patient number.',
+      problems: {
+        email_changed:
+          'This email has changed since you opened the page. Refresh the page and check it again.',
+        email_in_use:
+          'Another account already uses this email, so it cannot be used for this account.',
+        has_email: 'This record already has this email.',
+      },
+    },
+    agreement: 'Patient’s agreement',
     referral: 'Referred by',
-    edit: 'Correct the details',
-    save: 'Save the correction',
+    edit: 'Edit details',
+    save: 'Save changes',
     verify: 'Details checked',
     linksHeading: 'Accounts linked to this record',
-    noLinks: 'No account is linked to this record.', // W9
+    noLinks: 'No account is linked to this record.',
     signInWith: 'Signs in with',
     self: 'Self',
     status: {
@@ -1547,31 +1880,37 @@ export const staffEn: StaffDict = {
       'The account’s current password stops working, and it is signed out wherever it is open. No text or email is sent: you give the password to the patient yourself.',
     issueTick: 'I have checked that the person asking is the patient or their guardian.',
     issueDo: 'Make a one-time password',
-    issueError: 'Before making a password, check who is asking and tick the box.', // W9
+    issueError: 'Before making a password, check who is asking and tick the box.',
     unlink: 'Unlink',
     linkAnother: 'Link to another account',
-    linkLogin: 'That account’s patient number or email', // W9
-    linkLoginHint: 'The one its holder signs in with.', // W9
-    linkRel: 'How the account holder is related to the patient', // W9
-    linkDo: 'Link', // W9
-    linkError: 'Write the account’s patient number or email.', // W9
+    linkLogin: {
+      heading: 'Link this record to another account',
+      back: (name) => `Details of ${name}`,
+      lead: (name) =>
+        `Which patient's account should this record be linked to? They sign in with their own number and password, and will also see ${name}'s record.`,
+      rel: (name) => `How they are related to ${name}`,
+      relError: (name) => `Choose how they are related to ${name}.`,
+      choose: 'Choose the account holder from the list.',
+    },
+    linkDo: 'Link',
     linkUnknown: 'No patient account has this number or email.',
     ownLogin: 'Make an account for the patient',
     ownLoginHint:
-      'The patient number becomes the sign-in, and you give the patient the one-time password.', // W9
+      'The patient number becomes the sign-in, and you give the patient the one-time password.',
     problems: {
-      self_exists: 'This record or that account already has the patient’s own account.', // W9
-      already_linked: 'That account is already linked to this record.', // W9
-      token_reused: 'This form was already sent. See the list below.', // W9
+      self_exists: 'This record or that account already has the patient’s own account.',
+      already_linked: 'That account is already linked to this record.',
+      token_reused: 'This form was already sent. See the list below.',
     },
   },
   patients: {
     heading: 'Patients', // M
-    hint: 'Email and national code are found too.',
-    withArchived: 'Archived records too',
+    hint: 'You can also search by email or national code.',
+    withArchived: 'Include archived records',
     create: 'Create a new record', // M
-    found: (n) => (n === '1' ? '1 patient found' : `${n} patients found`),
+    found: (n, q, one) => (one ? `1 patient for “${q}”` : `${n} patients for “${q}”`),
     none: 'No patient matches.', // M
+    limited: 'There have been many searches in a short time; please search again a little later.',
     number: 'Patient number', // M
     born: (year) => `Born ${year}`,
     verified: 'Details checked', // M
@@ -1587,8 +1926,8 @@ export const staffEn: StaffDict = {
       follow_up_done: 'Pathway closed', // M
     },
     errors: {
-      required: 'Write a name, phone number or patient number.',
-      too_short: 'Write at least two letters or digits.',
+      required: 'Enter a name, phone number or patient number.',
+      too_short: 'Enter at least two letters or digits.',
       too_long: 'This is too long to search for.',
     },
   },
@@ -1598,9 +1937,9 @@ export const staffEn: StaffDict = {
     bookings: 'Bookings',
     requests: 'Requests', // M
     errors: {
-      required: 'Write the reference or the mobile number.',
-      invalid: 'The reference has eight digits; write the whole mobile number.',
-      too_long: 'The reference has eight digits; write the whole mobile number.',
+      required: 'Enter the reference or the mobile number.',
+      invalid: 'The reference has eight digits; enter the full mobile number.',
+      too_long: 'The reference has eight digits; enter the full mobile number.',
     },
   },
   bookingForm: {
@@ -1608,10 +1947,13 @@ export const staffEn: StaffDict = {
     headingRequest: 'Turn the request into a booking',
     when: 'Day and time',
     whenTime: 'Time',
-    onlyFree: 'Only open times are in the list.',
-    noFree: 'No open time is left in the next 45 days.',
+    another: 'Choose another day or time',
+    month: 'Month',
+    onlyFree: (n) =>
+      `Only open times are in the list. You can enter a visit up to ${n} months ahead.`,
+    noFree: 'No open time is left. Choose another month.',
     taken: 'This time was taken a moment ago. Choose another time.',
-    name: 'Patient’s full name',
+    names: formsEn.person.patient,
     tel: 'Phone number',
     child: 'Is this booking for a child?',
     yes: 'Yes', // M
@@ -1626,16 +1968,11 @@ export const staffEn: StaffDict = {
     cancel: 'Back',
     errors: {
       slot: { required: 'Choose an open time.', invalid: 'Choose an open time.' },
-      name: {
-        required: 'Write the patient’s name.',
-        too_short: 'Write the patient’s whole name.',
-        too_long: 'The name is longer than 80 characters.',
-      },
-      tel: { required: 'Write the phone number.', invalid: 'Write the whole phone number.' },
-      child: { required: 'Say whether this booking is for a child.' },
+      ...visitorEn,
+      child: { required: 'Choose whether this booking is for a child.' },
       age: {
-        required: 'Write the child’s age in years.',
-        invalid: 'Write the child’s age in years.',
+        required: 'Enter the child’s age in years.',
+        invalid: 'Enter the child’s age in years.',
       },
       reason: {
         required: 'Choose the reason for the visit.',
@@ -1643,7 +1980,7 @@ export const staffEn: StaffDict = {
       },
       note: { too_long: 'The note is longer than 300 characters.' },
     },
-    summary: (n) => `Complete ${n} ${n === '1' ? 'item' : 'items'}`,
+    summary: (n) => `${n} ${n === '1' ? 'field needs' : 'fields need'} your attention`,
   },
   confirm: {
     cancelHeading: (name) => `Cancel the booking of ${name}`,
@@ -1668,7 +2005,7 @@ export const staffEn: StaffDict = {
     request: 'Correct the request’s details',
     fixed: 'The time and the reference do not change here.',
     requestLine: (when, ref) => `Request of ${when}, ref. ${ref}.`,
-    submit: 'Save the correction',
+    submit: 'Save changes',
     cancel: 'Back',
     deleteHeading: 'Delete the patient’s details',
     deleteLead:
@@ -1679,16 +2016,11 @@ export const staffEn: StaffDict = {
     deleteRequest: 'Delete this request and the patient’s details',
     telOptional: '(optional if the patient gave an email)',
     errors: {
-      name: {
-        required: 'Write the patient’s name.',
-        too_short: 'Write the patient’s whole name.',
-        too_long: 'The name is longer than 80 characters.',
-      },
-      tel: { required: 'Write the phone number.', invalid: 'Write the whole phone number.' },
-      child: { required: 'Say whether this booking is for a child.' },
+      ...visitorEn,
+      child: { required: 'Choose whether this booking is for a child.' },
       age: {
-        required: 'Write the child’s age in years.',
-        invalid: 'Write the child’s age in years.',
+        required: 'Enter the child’s age in years.',
+        invalid: 'Enter the child’s age in years.',
       },
       note: { too_long: 'The note is longer than 300 characters.' },
     },
@@ -1703,17 +2035,17 @@ export const staffEn: StaffDict = {
     to: 'To',
     note: 'Note',
     noteOptional: '(optional; only staff see it)',
-    submit: 'Close this span',
-    list: 'Closed spans',
+    submit: 'Close this period',
+    list: 'Closed periods',
     wholeDay: 'The whole day',
     range: (from, to) => `${from} to ${to}`,
     reopen: 'Open again',
-    held: (n) => `There are ${n} bookings in this span.`,
+    held: (n) => `There are ${n} bookings in this period.`,
     heldRest: 'Closing does not cancel them. Cancel each one on its own and phone the patient.',
     empty: 'No day or time is closed.',
     errors: {
       date: { required: 'Choose the day.', invalid: 'Choose a day from today on.' },
-      span: { required: 'Say whether the whole day or some hours are closed.' },
+      span: { required: 'Choose whether the whole day or some hours are closed.' },
       from: {
         required: 'Choose the start time.',
         invalid: 'Choose a time within the office hours.',
@@ -1726,7 +2058,7 @@ export const staffEn: StaffDict = {
     },
   },
   week: {
-    heading: (range) => `Week count, ${range}`,
+    heading: (range) => `Weekly figures, ${range}`,
     range: (from, to) => `${from} to ${to}`,
     percent: (n) => `${n}%`,
     previous: 'Previous week',

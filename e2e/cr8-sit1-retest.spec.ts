@@ -13,6 +13,9 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { fillName } from './names.js'
+import { openTimes, openVisitMenu, visitRow } from './portal-page.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa', viewport: { width: 360, height: 740 } })
 test.beforeEach(async ({ page }) => {
@@ -28,8 +31,8 @@ async function enlarge(page: Page) {
 
 async function staffDay(page: Page, date: string) {
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD)
-  await expect(page).toHaveURL(/\/staff\/day\/$/)
-  await page.goto(`/staff/day/${date}/`)
+  await expect(page).toHaveURL(/\/staff\/$/)
+  await gotoInSiteFont(page, `/staff/day/${date}/`)
 }
 
 test('cr-8-sit1-accessibility-1: the staff cancel dialog opens with focus on its first choice', async ({
@@ -37,10 +40,7 @@ test('cr-8-sit1-accessibility-1: the staff cancel dialog opens with focus on its
 }) => {
   const b = await guestBooking()
   await staffDay(page, b.date)
-  const opener = page
-    .getByRole('listitem')
-    .filter({ hasText: b.name })
-    .getByRole('link', { name: 'لغو' })
+  const opener = (await openVisitMenu(visitRow(page, b.name))).getByRole('link', { name: 'لغو' })
   await opener.focus()
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('alertdialog')
@@ -53,9 +53,11 @@ test('cr-8-sit1-accessibility-2: a refused staff form opens with focus on its er
 }) => {
   const b = await guestBooking()
   await staffDay(page, b.date)
+  await openTimes(page)
   await page.getByRole('link', { name: 'ثبت نوبت تلفنی' }).first().click()
-  await page.getByLabel('نام و نام خانوادگی بیمار').fill(`Sample ${word()}`)
-  await page.getByLabel('شمارهٔ تماس').fill('12')
+  await fillName(page, `Sample ${word()}`)
+  await page.locator('#n-tel').fill('12')
+  await page.locator('#n-reason').selectOption({ index: 1 })
   await page.getByRole('group', { name: 'این نوبت برای کودک است؟' }).getByLabel('خیر').check()
   await page.getByRole('button', { name: /ثبت نوبت/ }).click()
   await expect(page.getByRole('alert')).toBeFocused()
@@ -69,7 +71,7 @@ for (const width of [320, 360]) {
     const b = await guestBooking()
     await staffDay(page, b.date)
     await enlarge(page)
-    await expect(page.getByRole('listitem').filter({ hasText: b.name })).toBeVisible()
+    await expect(visitRow(page, b.name)).toBeVisible()
     expect(await sideways(page)).toBe(0)
   })
 
@@ -91,17 +93,27 @@ for (const width of [320, 360]) {
 test('cr-8-sit1-accessibility-6: the booking confirmation opens with focus on its heading', async ({
   page,
 }) => {
-  await page.goto('/booking/')
-  const form = page.locator('[data-form-region="booking"]')
-  await page.locator('label.slot:visible').last().click()
-  const next = page.locator('[data-continue]')
-  if (await next.isVisible()) await next.click()
-  await form.locator('input[name="name"]').fill(`Sample ${word()}`)
-  await form.locator('input[name="tel"]').fill(mobile())
-  await form.locator('input[name="child"][value="no"]').check()
-  await form.locator('input[name="reason"][value="orbit"]').check()
-  await form.locator('input[name="consent"]').check()
-  await form.locator('button[type="submit"]').click()
+  // Another spec may take the same time first: then choose again from a fresh page.
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await page.goto('/booking/')
+    const form = page.locator('[data-form-region="booking"]')
+    // Other specs' bookings can fill the first week (seen in a full run): page on to a free time.
+    const free = page.locator('label.slot:visible:has(input:enabled)')
+    while ((await free.count()) === 0) await page.locator('[data-pager="next"]:visible').click()
+    await free.nth(Math.floor(Math.random() * (await free.count()))).click()
+    const next = page.locator('[data-continue]')
+    if (await next.isVisible()) await next.click()
+    await fillName(form, `Sample ${word()}`)
+    await form.locator('input[name="tel"]').fill(mobile())
+    await form.locator('input[name="child"][value="no"]').check()
+    await form.locator('input[name="reason"][value="orbit"]').check()
+    await form.locator('input[name="consent"]').check()
+    const sent = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/booking/',
+    )
+    await form.locator('button[type="submit"]').click()
+    if ((await sent).status() !== 409) break
+  }
   await expect(page).toHaveURL(/\/booking\/done\//)
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
 })

@@ -5,16 +5,19 @@
 import type { ChangeRowVM } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import type { AdminRequestRow, PatientRow } from '../db/index.js'
+import { recordOpen } from '../db/live.js'
+import { loginKept } from '../db/staff.js'
 import { all, first } from '../db/run.js'
 
 /** Rows a list shows at most (P15). */
 export const REQUESTS_LIMIT = 50
 
 const COLUMNS = `id, kind, status, raised_by, acting_admin, patient_id, other_patient_id, reason,
-  proposed, reply, created_at`
+  proposed, reply, created_at, erase`
 
 export interface RequestFilter {
-  /** '' or a kind. */
+  /** '' or a kind; `erase`: the requests to delete a patient's information (R103), which
+   *  `delete` then leaves out. */
   kind: string
   /** '' or open, done, declined. */
   status: string
@@ -22,8 +25,11 @@ export interface RequestFilter {
   raisedBy: string
 }
 
-const KINDS = new Set(['general', 'archive', 'delete', 'merge', 'detail_change'])
+const KINDS = new Set(['general', 'archive', 'delete', 'erase', 'merge', 'detail_change'])
 const STATUSES = new Set(['open', 'done', 'declined'])
+
+/** (R103) A request to erase the record's information. Only the erasure itself marks it done. */
+export const isEraseRequest = (r: AdminRequestRow): boolean => r.kind === 'delete' && r.erase === 1
 
 /** The filter as sent, with anything unknown read as "any" (the list is never refused). */
 export function filterOf(body: Readonly<Record<string, unknown>>): RequestFilter {
@@ -73,7 +79,10 @@ export function requestsFor(
     return `?${String(values.length)}`
   }
   const f = scope.filter
-  if (f.kind !== '') where.push(`kind = ${bind(f.kind)}`)
+  // (bug cr-11-sit6-functional-2-01) Both are stored as `delete`; the mark tells them apart.
+  if (f.kind === 'erase' || f.kind === 'delete') {
+    where.push(`kind = 'delete' AND erase = ${f.kind === 'erase' ? '1' : '0'}`)
+  } else if (f.kind !== '') where.push(`kind = ${bind(f.kind)}`)
   if (f.status !== '') where.push(`status = ${bind(f.status)}`)
   if (f.raisedBy === 'patient') {
     where.push("raised_by IN (SELECT id FROM login WHERE role = 'patient')")
@@ -105,6 +114,10 @@ export function raiseStatements(
     patient: number | null
     otherPatient: number | null
     reason: string
+    /** (cr-11-T45, R103) With kind `delete`: the patient asked for their information to be
+     *  deleted. `onlyOne`: not stored while such a request on the record is open. */
+    erase?: boolean
+    onlyOne?: boolean
   },
   w: RequestWriter,
 ): D1PreparedStatement[] {
@@ -112,9 +125,23 @@ export function raiseStatements(
     db
       .prepare(
         `INSERT INTO admin_request (kind, raised_by, acting_admin, patient_id, other_patient_id,
-           reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+           reason, created_at, erase)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+         WHERE (?9 = 0 OR NOT EXISTS (SELECT 1 FROM admin_request
+             WHERE patient_id = ?4 AND status = 'open' AND kind = 'delete' AND erase = 1))
+           AND ${recordOpen('?4')} AND ${recordOpen('?5')} AND ${loginKept('?2')}`,
       )
-      .bind(r.kind, w.author, w.actingAdmin, r.patient, r.otherPatient, r.reason, w.at),
+      .bind(
+        r.kind,
+        w.author,
+        w.actingAdmin,
+        r.patient,
+        r.otherPatient,
+        r.reason,
+        w.at,
+        r.erase === true ? 1 : 0,
+        r.onlyOne === true ? 1 : 0,
+      ),
     db
       .prepare(
         `INSERT INTO admin_request_event (request_id, action, author, acting_admin, at)
@@ -150,8 +177,9 @@ const NULLABLE = new Set<string>([
 export interface Apply {
   patient: number
   changes: { column: keyof PatientRow; old: string; new: string }[]
-  /** The record's new name key when the first or last name changes, else null. */
-  nameKey: string | null
+  /** (cr-11) Columns that follow from the changes (name keys, codes, the split): set in the
+   *  same statement, not compared and not listed. */
+  derived: { column: keyof PatientRow; value: string | number | null }[]
 }
 
 /** True when every old value of the change still matches the record (else 409 stale). */
@@ -198,7 +226,8 @@ export function decideStatements(
     db
       .prepare(
         `UPDATE admin_request SET status = ?2, reply = ?3, decided_at = ?4, decided_by = ?5
-         WHERE id = ?1 AND status = 'open' ${matches}`,
+         WHERE id = ?1 AND status = 'open' AND ${recordOpen('patient_id')}
+           AND ${recordOpen('other_patient_id')} ${matches}`,
       )
       .bind(id, d.decision, d.reply, w.at, w.author, ...guardValues),
     db
@@ -211,7 +240,7 @@ export function decideStatements(
   // (bug cr-8-sit8-pen-01) Nothing to apply: the request is only marked done, never with an
   // `UPDATE patient SET` of no columns.
   if (apply === null || d.decision !== 'done') return { head, apply: null }
-  if (apply.changes.length === 0 && apply.nameKey === null) return { head, apply: null }
+  if (apply.changes.length === 0) return { head, apply: null }
   {
     const values: D1Value[] = [apply.patient, id, w.at, w.author]
     const sets = apply.changes.map((c) => {
@@ -219,9 +248,9 @@ export function decideStatements(
       const at = `?${String(values.length)}`
       return `${c.column} = ${NULLABLE.has(c.column) ? `nullif(${at}, '')` : at}`
     })
-    if (apply.nameKey !== null) {
-      values.push(apply.nameKey)
-      sets.push(`name_key = ?${String(values.length)}`)
+    for (const d of apply.derived) {
+      values.push(d.value)
+      sets.push(`${d.column} = ?${String(values.length)}`)
     }
     const write = db
       .prepare(

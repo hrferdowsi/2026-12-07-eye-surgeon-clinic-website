@@ -1,6 +1,6 @@
 import { testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
-import { clock, digits, formatPhone, hoursLine, mapLink } from '../src/format.js'
+import { clock, digits, formatPhone, hoursLine, joinList, mapLink } from '../src/format.js'
 
 const config = testConfig('sample')
 
@@ -32,6 +32,21 @@ describe('display formatting', () => {
     expect(hoursLine(config, 'en')).toBe(
       `Saturday, Monday and Wednesday, ${opens} to ${closes}, Tehran time`,
     )
+  })
+
+  it('MK-81: Arabic joins every day with its "and"; Tajik days are small, with a capital only after a full stop', () => {
+    const { opens, closes } = config.hours
+    const ar = `السبت والاثن\u064aن والأربعاء، من ${opens} إلى ${closes} بتوق\u064aت طهران`
+    const tg = `шанбе, душанбе ва чоршанбе, аз ${opens} то ${closes} бо вақти Теҳрон`
+    expect(hoursLine(config, 'ar')).toBe(ar)
+    expect(hoursLine(config, 'ar', 'full stop')).toBe(ar)
+    expect(hoursLine(config, 'tg')).toBe(tg)
+    expect(hoursLine(config, 'tg', 'full stop')).toBe(`Ш${tg.slice(1)}`)
+    for (const lang of ['fa', 'en'] as const)
+      expect(hoursLine(config, lang, 'full stop')).toBe(hoursLine(config, lang))
+    expect(joinList(['أ', 'ب'], 'ar')).toBe('أ وب')
+    expect(joinList(['أ'], 'ar')).toBe('أ')
+    expect(joinList(['a', 'b', 'c'], 'en')).toBe('a, b and c')
   })
 
   it('R14: map links carry the configured coordinates', () => {

@@ -6,20 +6,14 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
-import type {
-  BuildManifest,
-  Lang,
-  PortalRenderer,
-  Renderer,
-  RequestDoneVM,
-} from '@clinic/shared/core'
+import type { BuildManifest, Lang, RequestDoneVM, SiteConfig } from '@clinic/shared/core'
 import { FIXED_NOW, testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import { afterAll, beforeAll } from 'vitest'
 import { createWorker, type Worker } from '../../src/app.js'
 import type { D1Database, Env, Fetcher } from '../../src/bindings.js'
 import type { Clock } from '../../src/clock.js'
 import type { Notify } from '../../src/http/notify.js'
-import type { RouteTable } from '../../src/http/routes.js'
+import type { PageRenderer, PortalPagesRenderer, RouteTable } from '../../src/http/routes.js'
 import { localD1, type LocalD1 } from './d1.js'
 
 /** Written by backend/test/fixtures/make-out.mjs in the global setup. */
@@ -32,7 +26,7 @@ export interface Rendered {
   lang: Lang
 }
 
-export function stubRenderer(calls: Rendered[]): Renderer {
+export function stubRenderer(calls: Rendered[]): PageRenderer {
   const record =
     (name: string) =>
     (vm: unknown, given?: Lang): string => {
@@ -65,6 +59,12 @@ export function stubRenderer(calls: Rendered[]): Renderer {
       confirm: record('staff.confirm'),
       edit: record('staff.edit'),
       closures: record('staff.closures'),
+      days: record('staff.days'),
+      closeDay: record('staff.closeDay'),
+      openDay: record('staff.openDay'),
+      unlink: record('staff.unlink'),
+      move: record('staff.move'),
+      hours: record('staff.hours'),
       week: record('staff.week'),
     },
   }
@@ -72,7 +72,7 @@ export function stubRenderer(calls: Rendered[]): Renderer {
 
 /** (cr-8) The portal pages (web's PortalRenderer, cr-8-T6, T7), each recorded as `<group>.<name>`
  *  (`account.signIn`, `admin.home`, ...) with the page language. */
-export function stubPortal(calls: Rendered[]): PortalRenderer {
+export function stubPortal(calls: Rendered[]): PortalPagesRenderer {
   const record =
     (name: string) =>
     (vm: { lang?: Lang; chrome?: { lang: Lang } | null }): string => {
@@ -86,7 +86,7 @@ export function stubPortal(calls: Rendered[]): PortalRenderer {
       ReturnType<typeof record>
     >
   return {
-    account: group('account', ['signIn', 'signUp', 'oneTimePassword', 'password']),
+    account: group('account', ['signIn', 'signUp', 'oneTimePassword', 'password', 'profile']),
     portal: group('portal', [
       'home',
       'visits',
@@ -99,6 +99,12 @@ export function stubPortal(calls: Rendered[]): PortalRenderer {
       'bookDone',
     ]),
     staffPortal: group('staffPortal', [
+      'home',
+      'suggest',
+      'linkLogin',
+      'newMessage',
+      'switches',
+      'switchConfirm',
       'link',
       'newPatient',
       'similar',
@@ -112,7 +118,19 @@ export function stubPortal(calls: Rendered[]): PortalRenderer {
       'adminRequests',
       'changeRequests',
     ]),
-    admin: group('admin', ['home', 'users', 'newUser', 'act', 'merge', 'audit', 'figures']),
+    admin: group('admin', [
+      'home',
+      'users',
+      'newUser',
+      'act',
+      'merge',
+      'audit',
+      'figures',
+      'profile',
+      'erase',
+      'sealed',
+      'sealedRecord',
+    ]),
   }
 }
 
@@ -131,22 +149,31 @@ const TYPES: Record<string, string> = {
 
 /** A stand-in for Workers static assets over `root` (html_handling "auto-trailing-slash",
  *  not_found_handling "none"): GET and HEAD, an ETag and 304, `/x/` serves `/x/index.html`,
- *  `/x/index.html` redirects to `/x/`, anything else 404 with no body. Precompressed copies are
+ *  `/x/index.html` and `/x.html` (with `/x/index.html`) redirect to `/x/`. A file `x.html` is served at `/x`; `/x.html`, `/x/` and
+ *  `/x/index/` redirect to the address without that ending (as `wrangler dev` 4.176.1 answers).
+ *  Anything else 404 with no body. Precompressed copies are
  *  not served: on Cloudflare they are left out of the upload (.assetsignore). */
 export function fixtureAssets(root: string = FIXTURE_PUBLIC): Fetcher {
   return {
     fetch: (request: Request) => {
       const path = decodeURIComponent(new URL(request.url).pathname)
       const none = () => Promise.resolve(new Response(null, { status: 404 }))
-      if (path.endsWith('/index.html')) {
-        return Promise.resolve(
-          new Response(null, { status: 307, headers: { location: path.slice(0, -10) } }),
-        )
-      }
-      const file = join(root, path.endsWith('/') ? `${path}index.html` : path)
+      const to = (location: string) =>
+        Promise.resolve(new Response(null, { status: 307, headers: { location } }))
+      const isFile = (file: string) => existsSync(file) && statSync(file).isFile()
+      if (path.endsWith('/index.html')) return to(path.slice(0, -10))
+      let file = join(root, path.endsWith('/') ? `${path}index.html` : path)
       const inside = relative(root, file)
       if (inside.startsWith(`..${sep}`) || inside === '..' || /\.(br|gz)$/.test(file)) return none()
-      if (!existsSync(file) || !statSync(file).isFile()) return none()
+      if (path.endsWith('.html') && isFile(file)) return to(path.slice(0, -5))
+      const dirPage = join(root, path.slice(0, -5), 'index.html')
+      if (path.endsWith('.html') && !isFile(file) && isFile(dirPage))
+        return to(`${path.slice(0, -5)}/`)
+      const bare = path.slice(0, -1)
+      const slashedFile = path.endsWith('/index/') || !isFile(file)
+      if (path.endsWith('/') && slashedFile && isFile(join(root, `${bare}.html`))) return to(bare)
+      if (!path.endsWith('/') && !isFile(file)) file = `${file}.html`
+      if (!isFile(file)) return none()
       const bytes = readFileSync(file)
       const etag = `"${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}"`
       const headers = {
@@ -204,6 +231,9 @@ export function appOf(worker: Worker, env: Env, origin: string): App {
       response.headers.forEach((value, key) => {
         headers[key] = value
       })
+      // Every Set-Cookie, one a line: a Record would keep only the last of them.
+      const cookies = response.headers.getSetCookie()
+      if (cookies.length > 0) headers['set-cookie'] = cookies.join('\n')
       const bytes = new Uint8Array(await response.arrayBuffer())
       const body = new TextDecoder().decode(bytes)
       return {
@@ -254,8 +284,12 @@ export interface TestWorkerOptions {
   keepDb?: boolean
   extend?: (routes: RouteTable) => void
   env?: Partial<Env>
+  /** (cr-11-T104) Another build manifest than the fixture's. */
+  manifest?: BuildManifest
   /** (cr-8) false: no portal renderer (a portal page is then a fault, 500). */
   portal?: false
+  /** (cr-11-T45) The configuration with a change, for a switch the fixtures leave off. */
+  configure?: (config: SiteConfig) => SiteConfig
 }
 
 /** Registers one local D1 for the test file; testWorker() empties it for each Worker it makes. */
@@ -280,13 +314,14 @@ export async function testWorker(
   if (options.keepDb !== true) await d1.reset()
   const calls: Rendered[] = []
   const logs: string[] = []
-  const config = testConfig(options.variant ?? 'sample')
+  const parsed = testConfig(options.variant ?? 'sample')
+  const config = options.configure?.(parsed) ?? parsed
   const clock = testClock(Date.parse(FIXED_NOW))
   const worker = createWorker({
     renderer: stubRenderer(calls),
     ...(options.portal === false ? {} : { portal: stubPortal(calls) }),
     config,
-    manifest: fixtureManifest(),
+    manifest: options.manifest ?? fixtureManifest(),
     clock,
     ...(options.notify === undefined ? {} : { notify: options.notify }),
     sink: (line) => logs.push(line),

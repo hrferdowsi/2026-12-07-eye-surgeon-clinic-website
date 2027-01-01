@@ -15,6 +15,7 @@ import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { admin2Dict } from '../src/i18n/admin-2.js'
 import { portalDict } from '../src/i18n/portal.js'
+import { staffDict } from '../src/i18n/staff.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
 
@@ -28,6 +29,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -57,10 +59,38 @@ const text = (html: string) =>
     .replace(/&quot;/g, '"')
     .replace(/\s+/g, ' ')
 
+describe('cr-11: the names in English letters and of the emergency contact', () => {
+  it('the merge page shows both values of a differing English name, and the contact written in two names', () => {
+    for (const lang of LANGS) {
+      const html = text(main(lang, 'admin-merge-compare-names'))
+      const words = admin2Dict(lang).change.fields
+      expect(html).toContain(`${words.first_en ?? '?'} Sample Sampel`)
+      expect(html).toContain(`${words.last_en ?? '?'} Parent Parrent`)
+      expect(html).toContain(lang === 'fa' ? 'زهرا نمونه' : 'Zahra Sample')
+    }
+  })
+
+  it('a change of any of the four names is a named row, with what it was and what is asked', () => {
+    for (const lang of LANGS) {
+      const d = admin2Dict(lang).change
+      const html = text(main(lang, 'change-requests'))
+      expect(html).toContain(`${d.fields.last_en ?? '?'} Parrent Parent`)
+      for (const f of ['first_en', 'last_en', 'em_first', 'em_last']) {
+        expect(html).toContain(d.fields[f] ?? '?')
+        expect(html).not.toContain(f)
+      }
+    }
+  })
+
+  it('the patient sees that a change to their English name is waiting', () => {
+    expect(text(main('fa', 'portal-patient-details'))).toMatch(/نام به انگلیسی ثبت نشده \S/)
+  })
+})
+
 describe('no page of cr-8-T40 part 2 is the placeholder any more', () => {
   it('each renders its own heading, not "This section is not built yet"', () => {
     for (const lang of LANGS) {
-      const placeholder = portalDict(lang).placeholder
+      const placeholder = lang === 'fa' ? 'هنوز ساخته نشده' : 'not built yet'
       for (const id of [
         'admin-requests',
         'own-requests',
@@ -71,7 +101,7 @@ describe('no page of cr-8-T40 part 2 is the placeholder any more', () => {
       ]) {
         const m = main(lang, id)
         expect(m, id).toMatch(/<h1[^>]*>/)
-        if (typeof placeholder === 'string') expect(text(m), id).not.toContain(placeholder)
+        expect(text(m), id).not.toContain(placeholder)
       }
     }
   })
@@ -96,7 +126,7 @@ describe('DS-79: the requests to the admin', () => {
       expect(m).toContain(w.requests.done)
       expect(m).toContain(w.requests.declined)
       expect(main(lang, 'admin-requests')).toContain(
-        `action="${portalPaths.staff.decide(lang, 31)}"`,
+        `action="${portalPaths.staff.decide(lang, 31)}#done"`,
       )
       expect(main(lang, 'admin-requests')).toContain(`href="${portalPaths.admin.merge(lang)}"`)
     }
@@ -162,7 +192,64 @@ describe("DS-78: patients' changes of details", () => {
 })
 
 describe('BA-55: the merge', () => {
-  it('choose two records by number, then the compare screen', () => {
+  it('cr-11-T92, DS-145: two look-ups with their own label, list and status; no id twice; the page works as a form', () => {
+    for (const lang of LANGS) {
+      const w = admin2Dict(lang).merge
+      const c = portalDict(lang).combo
+      for (const id of ['admin-merge', 'admin-merge-pick', 'admin-merge-pick-unchosen']) {
+        const m = main(lang, id)
+        expect(text(m)).toContain(w.lead)
+        const ids = [...m.matchAll(/ id="([^"]+)"/g)].map((x) => x[1])
+        expect(ids).toEqual([...new Set(ids)])
+        for (const [k, name] of [
+          ['keep', w.keep],
+          ['other', w.other],
+        ] as const) {
+          expect(m).toContain(`<label class="label" for="mg-${k}">${name}</label>`)
+          expect(m).toMatch(new RegExp(`<input[^>]*name="${k}_q"|<input[^>]*id="mg-${k}"`))
+          expect(m).toContain(`id="mg-${k}-list"`)
+          expect(m).toMatch(new RegExp(`<button(?=[^>]*name="find")(?=[^>]*value="${k}")`))
+        }
+        expect(m.match(/data-place="merge"/g)).toHaveLength(2)
+        expect(m.match(/role="status" data-live=""/g)).toHaveLength(2)
+        // Enter in a field compares: the first submit button is the form's own
+        expect(/<button[^>]*type="submit"[^>]*>/.exec(m)?.[0]).toContain('class="vh"')
+        expect(m).toContain(`${w.compare}</button>`)
+      }
+      // the record chosen in the first field, by its number, is not among the second's
+      const pick = main(lang, 'admin-merge-pick')
+      expect(pick).toMatch(/<input type="hidden" name="keep" value="2000011"\/>/)
+      const second = pick.slice(pick.indexOf('for="mg-other"'))
+      expect(second.match(/<input(?=[^>]*type="radio")(?=[^>]*name="other")/g) ?? []).toHaveLength(
+        1,
+      )
+      expect(second).not.toContain('value="2000011"')
+      expect(text(main(lang, 'admin-merge-pick-none'))).toContain(
+        c.none.patients(lang === 'fa' ? 'رضایی' : 'rezaei'),
+      )
+      const slow = main(lang, 'admin-merge-pick-limited')
+      expect(text(slow)).toContain(staffDict(lang).patients.limited)
+      expect(slow).toContain('data-focus')
+    }
+  })
+  it('cr-11-T92, Q16: each field without a person chosen says so, in the summary and under it', () => {
+    for (const lang of LANGS) {
+      const m = main(lang, 'admin-merge-pick-unchosen')
+      expect(m).toContain('data-focus="summary"')
+      for (const k of ['keep', 'other']) {
+        expect(m).toContain(`href="#mg-${k}"`)
+        expect(m).toContain(`id="mg-${k}-e"`)
+        expect(m).toMatch(new RegExp(`<input(?=[^>]*id="mg-${k}")(?=[^>]*aria-invalid="true")`))
+      }
+      const { choose } = portalDict(lang).combo
+      expect(m.split(`</svg>${choose}</p>`)).toHaveLength(3)
+      // the summary says which field each sentence is about
+      const w = admin2Dict(lang).merge
+      expect(m).toContain(`>${w.keep}: ${choose}</a>`)
+      expect(m).toContain(`>${w.other}: ${choose}</a>`)
+    }
+  })
+  it('choose two records, then the compare screen', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'admin-merge')
       expect(m).toContain(`action="${portalPaths.admin.mergeCompare(lang)}"`)
@@ -175,7 +262,7 @@ describe('BA-55: the merge', () => {
     for (const lang of LANGS) {
       const w = admin2Dict(lang).merge
       const m = main(lang, 'admin-merge-compare')
-      expect(m).toContain(`action="${portalPaths.admin.mergeConfirm(lang)}"`)
+      expect(m).toContain(`action="${portalPaths.admin.mergeConfirm(lang)}#done"`)
       expect(m.match(/name="pick_/g)?.length).toBe(4)
       expect(text(m)).toContain(w.undo)
       expect(text(m)).toContain(lang === 'fa' ? '۲ پیام' : '2 messages')
@@ -194,8 +281,8 @@ describe('BA-55: the merge', () => {
         return m.slice(at, m.indexOf('</tr>', at))
       }
       const tel = row('tel')
-      expect(text(tel)).toContain(lang === 'fa' ? '۹۱۲ ۰۰۰ ۰۰۱۱' : '912 000 0011')
-      expect(text(tel)).toContain(lang === 'fa' ? '۹۱۲ ۰۰۰ ۰۰۷۷' : '912 000 0077')
+      expect(text(tel)).toContain('+98 912 000 0011')
+      expect(text(tel)).toContain('+98 912 000 0077')
       expect(text(tel)).not.toContain(notSet)
       expect(tel.match(/<bdi dir="ltr"/g)?.length).toBe(2)
       const email = row('email')
@@ -226,8 +313,8 @@ describe("R64, BA-56 (1.16.0): the admin's archive and delete on the record deta
     for (const lang of LANGS) {
       const w = admin2Dict(lang).record
       const m = main(lang, 'record-details-admin')
-      expect(m).toContain(`action="${portalPaths.admin.patient(lang, 11, 'archive')}"`)
-      expect(m).toContain(`action="${portalPaths.admin.patient(lang, 11, 'delete')}"`)
+      expect(m).toContain(`action="${portalPaths.admin.patient(lang, 11, 'archive')}#done"`)
+      expect(m).toContain(`action="${portalPaths.admin.patient(lang, 11, 'delete')}#done"`)
       expect(m.match(/<input[^>]*name="sure"/g)?.length).toBe(2)
       expect(text(m)).toContain(w.undo)
       expect(main(lang, 'record-details')).not.toContain('/staff/admin/patients/')
@@ -261,6 +348,29 @@ describe('R88: the history', () => {
       expect(m).not.toContain('act_start<')
       expect(text(m)).toContain(lang === 'fa' ? 'دلیل:' : 'Reason:')
     }
+  })
+  it('Q20: a change of the online services is a sentence, with every language of the row at once', () => {
+    const cells = (lang: 'fa' | 'en') =>
+      [...main(lang, 'admin-audit-calendar').matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) =>
+        text(m[1]?.split('<td>')[3] ?? '').trim(),
+      )
+    expect(cells('en').slice(-3)).toEqual([
+      'Turned off online booking on the public site in Arabic and Tajik',
+      'Turned on call requests on the public site in all languages',
+      'Online booking on the patient page: English off; Persian on',
+    ])
+    expect(cells('fa').slice(-3)).toEqual([
+      'نوبت‌گیری آنلاین در سایت به عربی و تاجیکی را خاموش کرد',
+      'درخواست تماس در سایت در همهٔ زبان‌ها را روشن کرد',
+      'نوبت‌گیری آنلاین در صفحهٔ بیمار: انگلیسی خاموش؛ فارسی روشن',
+    ])
+  })
+  it('1.27.7: a calendar line names the doctor the page names, not a number', () => {
+    expect(text(main('en', 'admin-audit-calendar'))).toContain('Sample Optometrist')
+    expect(text(main('en', 'admin-audit-calendar'))).not.toContain(
+      admin2Dict('en').audit.doctorNo('2'),
+    )
+    expect(text(main('fa', 'admin-audit-calendar'))).toContain('بینایی‌سنج نمونه')
   })
   it('a refused filter refills and names the errors (AdminAuditVM.errors); empty in words', () => {
     for (const lang of LANGS) {

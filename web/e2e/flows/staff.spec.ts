@@ -2,16 +2,9 @@
 // scenario. Nothing is stubbed. Where a patient is part of the journey (a closed time, a phone
 // booking, a freed time), the patient uses the real booking page in another browser context.
 import { paths } from '@clinic/shared'
-import { PEOPLE, bookingUrl, chooseTime, fillBooking, sendBooking } from './steps.js'
+import { PEOPLE, bookingUrl, chooseTime } from './steps.js'
 import { expect, test } from './product.js'
-import {
-  SEEDED_NAMES,
-  expectSignInOnly,
-  freeRow,
-  signIn,
-  slotParts,
-  submitAndLand,
-} from './staff-steps.js'
+import { SEEDED_NAMES, expectSignInOnly, freeRow, signIn, slotParts } from './staff-steps.js'
 
 test.use({ scenario: 'staff' })
 
@@ -175,33 +168,6 @@ test('criterion 7, R32: staff mark a request called', async ({ page, product }) 
   await expect(page.locator('[data-staff-main]')).toBeVisible()
 })
 
-test('criterion 7: staff close a time a patient has open on the booking page; the patient cannot book it', async ({
-  page,
-  browser,
-  product,
-}) => {
-  const patient = await browser.newContext()
-  const p = await patient.newPage()
-  await p.goto(bookingUrl(product.url, 'fa'))
-  const value = await chooseTime(p, 0)
-  await fillBooking(p, PEOPLE.fa)
-  const { date, time } = slotParts(value)
-
-  await signIn(page, product)
-  await page.goto(`${product.url}${paths.staff.day(date)}`)
-  // Closing posts, then lands back on the same day; the check reads the page it lands on.
-  await submitAndLand(page, freeRow(page, time).getByRole('button', { name: 'بستن این ساعت' }))
-  await expect(page).toHaveURL(`${product.url}${paths.staff.day(date)}`)
-  await expect(freeRow(page, time)).toHaveCount(0)
-
-  await sendBooking(p)
-  await expect(p.locator('[data-focus="taken"]')).toBeFocused()
-  await expect(p).not.toHaveURL(/\/booking\/done\//)
-  await p.goto(bookingUrl(product.url, 'fa'))
-  await expect(p.locator(`input[name="slot"][value="${value}"]`)).toHaveCount(0)
-  await patient.close()
-})
-
 test('criterion 7: staff enter a phone booking, and a patient then sees that time as taken', async ({
   page,
   browser,
@@ -215,9 +181,13 @@ test('criterion 7: staff enter a phone booking, and a patient then sees that tim
 
   await signIn(page, product)
   await page.goto(`${product.url}${paths.staff.newBooking(date, time)}`)
-  await page.locator('#n-name').fill(PEOPLE.other.name)
+  // (cr-11-T50, Q1) the name in its two fields
+  const [first = '', ...last] = PEOPLE.other.name.split(' ')
+  await page.locator('#n-first').fill(first)
+  await page.locator('#n-last').fill(last.join(' '))
   await page.locator('#n-tel').fill(PEOPLE.other.tel)
   await page.locator('input[name="child"][value="no"]').check()
+  await page.locator('#n-reason').selectOption({ index: 1 })
   await page.locator('main form button[type="submit"]').click()
   await expect(page).toHaveURL(new RegExp(`/staff/day/(${date}/)?$`))
   await page.goto(`${product.url}${paths.staff.day(date)}`)

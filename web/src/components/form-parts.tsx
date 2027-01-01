@@ -13,14 +13,17 @@ import { digits } from '../format.js'
 import { dict } from '../i18n/index.js'
 import type { FormName } from '../i18n/forms-types.js'
 import { Icon } from './icons.js'
+import { Notice } from './notice.js'
 
 export interface FormCtx {
   lang: Lang
   form: FormName
-  /** Id prefix, unique per form on a page ("b", "r", "a", "c"). */
+  /** Id prefix, unique per form on a page ("b", "r", "a", "c", "u"). */
   prefix: string
   values: FormValues
   errors: readonly FieldError[]
+  /** (cr-11-T17) The office's number, on a form whose refusals may name it. */
+  phone?: { text: string; href: string }
 }
 
 export const fieldId = (f: FormCtx, field: FieldName) => `${f.prefix}-${field}`
@@ -39,6 +42,28 @@ export function values(f: FormCtx, field: FieldName): string[] {
 export function errorText(f: FormCtx, error: FieldError): string {
   const t = dict(f.lang).forms
   return t.errors[f.form][error.field]?.[error.code] ?? t.fieldFallback
+}
+
+/** The same sentence with the office's number in it whole, left to right; a link where `link`. */
+export function ErrorWords({
+  f,
+  e,
+  link = false,
+}: {
+  f: FormCtx
+  e: FieldError
+  link?: boolean
+}): ReactNode {
+  const [before = '', after] = errorText(f, e).split('{phone}')
+  if (after === undefined || f.phone === undefined) return before
+  const number = <bdi dir="ltr">{f.phone.text}</bdi>
+  return (
+    <>
+      {before}
+      {link ? <a href={f.phone.href}>{number}</a> : number}
+      {after}
+    </>
+  )
 }
 
 export function errorOf(f: FormCtx, field: FieldName): FieldError | undefined {
@@ -60,17 +85,22 @@ export function Trap(): ReactElement {
   )
 }
 
-/** State 06: the summary first, each item a link to its field. Focus moves here after a send. */
+/** State 06: the summary first, each item a link to its field. Focus moves here after a send, without
+ *  the script too (bug cr-11-sit7-accessibility-2): when a page has several, the first one takes it,
+ *  as in the scripts. */
 export function ErrorSummary({ f }: { f: FormCtx }): ReactElement | null {
   if (f.errors.length === 0) return null
   const t = dict(f.lang).forms
   return (
-    <div className="errsum enter" role="alert" tabIndex={-1} data-focus="summary">
+    // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+    <div className="errsum enter" role="alert" tabIndex={-1} data-focus="summary" autoFocus>
       <h2>{t.notice.summary(digits(String(f.errors.length), f.lang))}</h2>
       <ul>
         {f.errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${fieldId(f, e.field)}`}>{errorText(f, e)}</a>
+            <a href={`#${fieldId(f, e.field)}`}>
+              <ErrorWords f={f} e={e} />
+            </a>
           </li>
         ))}
       </ul>
@@ -81,7 +111,7 @@ export function ErrorSummary({ f }: { f: FormCtx }): ReactElement | null {
 export function ErrorLine({ id, children }: { id: string; children: ReactNode }): ReactElement {
   return (
     <p className="error" id={id}>
-      <Icon name="alert" />
+      <Icon name="stop" />
       {children}
     </p>
   )
@@ -125,6 +155,8 @@ interface TextFieldProps {
   field: FieldName
   label: string
   hint?: string
+  /** A link that ends the hint. */
+  hintLink?: { href: string; words: string }
   optional?: boolean
   kind?: 'text' | 'tel' | 'email' | 'numeric'
   autoComplete?: string
@@ -134,6 +166,10 @@ interface TextFieldProps {
   notRequired?: boolean
   /** data-* attributes for the field's wrapper, read by forms.js. */
   data?: Record<`data-${string}`, string>
+  /** Id of a hint that stands under more than this field. */
+  describe?: string
+  /** The language of what is typed, when it is not the page's. */
+  inputLang?: Lang
 }
 
 export function TextField(p: TextFieldProps): ReactElement {
@@ -142,6 +178,9 @@ export function TextField(p: TextFieldProps): ReactElement {
   const t = dict(f.lang).forms.booking
   const invalid = errorOf(f, field) !== undefined
   const kind = p.kind ?? 'text'
+  const described = [p.describe, describedBy(f, field, p.hint !== undefined)]
+    .filter((x) => x !== undefined)
+    .join(' ')
   return (
     <div className="field" {...p.data}>
       <label className="label" htmlFor={id}>
@@ -156,6 +195,12 @@ export function TextField(p: TextFieldProps): ReactElement {
       {p.hint === undefined ? null : (
         <p className="hint" id={`${id}-h`}>
           {ltrNumbers(p.hint)}
+          {p.hintLink === undefined ? null : (
+            <>
+              {' '}
+              <a href={p.hintLink.href}>{p.hintLink.words}</a>
+            </>
+          )}
         </p>
       )}
       <input
@@ -167,12 +212,33 @@ export function TextField(p: TextFieldProps): ReactElement {
         autoComplete={p.autoComplete}
         maxLength={p.maxLength}
         required={p.optional !== true && p.notRequired !== true}
+        lang={p.inputLang}
+        autoCapitalize={kind === 'email' ? 'none' : p.inputLang === undefined ? undefined : 'words'}
+        spellCheck={kind === 'email' ? false : undefined}
         defaultValue={value(f, field)}
         aria-invalid={invalid ? true : undefined}
-        aria-describedby={describedBy(f, field, p.hint !== undefined)}
+        aria-describedby={described === '' ? undefined : described}
       />
       <FieldError f={f} field={field} />
     </div>
+  )
+}
+
+/** (cr-11-T18, R20c, MK-53) The optional email address of the booking and the call request. */
+export function EmailField({ f }: { f: FormCtx }): ReactElement {
+  const t = dict(f.lang).forms.booking
+  return (
+    <TextField
+      f={f}
+      field="email"
+      label={t.email}
+      hint={t.emailHint}
+      optional
+      kind="email"
+      autoComplete="email"
+      maxLength={254}
+      className="input input--tel"
+    />
   )
 }
 
@@ -239,6 +305,8 @@ export function ChoiceGroup({
   multiple = false,
   row = false,
   optional = false,
+  mark,
+  className,
 }: {
   f: FormCtx
   field: FieldName
@@ -247,23 +315,26 @@ export function ChoiceGroup({
   multiple?: boolean
   row?: boolean
   optional?: boolean
+  /** Small words after the legend, in place of "(optional)". */
+  mark?: string
+  className?: string
 }): ReactElement {
   const chosen = values(f, field)
   const id = fieldId(f, field)
   const invalid = errorOf(f, field) !== undefined
   return (
     <fieldset
-      className="field"
+      className={className === undefined ? 'field' : `field ${className}`}
       id={id}
       aria-describedby={invalid ? `${id}-e` : undefined}
       tabIndex={invalid ? -1 : undefined}
     >
       <legend className="label">
         {legend}
-        {optional ? (
+        {optional || mark !== undefined ? (
           <>
             {' '}
-            <span className="optional">{dict(f.lang).forms.booking.optional}</span>
+            <span className="optional">{mark ?? dict(f.lang).forms.booking.optional}</span>
           </>
         ) : null}
       </legend>
@@ -327,25 +398,29 @@ export function Consent({
   )
 }
 
-/** A dark notice with the alert icon (states 04, 05, 07, 08). */
+/** A send the server refused or that did not arrive (states 04, 05, 07, 08): said at once, and
+ *  the page's focus goes to it. */
 export function DangerNotice({
+  lang,
   children,
-  role = 'alert',
   focus,
 }: {
+  lang: Lang
   children: ReactNode
-  role?: 'alert' | 'status'
   focus?: string
 }): ReactElement {
   return (
-    <div
-      className="notice notice--danger enter"
-      role={role}
-      tabIndex={focus === undefined ? undefined : -1}
-      data-focus={focus}
+    <Notice
+      lang={lang}
+      kind="error"
+      role="alert"
+      focus={focus}
+      // (cr-11-sit7-accessibility-2) without the script too; a "notice" waits in a template for it
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+      autoFocus={focus !== undefined && focus !== 'notice'}
+      className="enter"
     >
-      <Icon name="alert" />
-      <div className="stack-s">{children}</div>
-    </div>
+      {children}
+    </Notice>
   )
 }

@@ -15,15 +15,12 @@ import {
   VIEWS,
   admin,
   assistant,
-  clientAddress,
   csrfIn,
   doctor,
-  mobile,
   newPatient,
   newStaff,
   newStaffOtp,
   officeBooking,
-  patientByLast,
   patientWithLogin,
   q,
   sideways,
@@ -31,20 +28,16 @@ import {
   uiSignIn,
   visitor,
   word,
+  settled,
 } from './cr8-support.js'
+import { bubble, conversation, conversationRows, openVisit, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 async function sound(page: Page, where: string) {
-  // The entry animation fades text in; measured midway, its contrast is not the page's.
-  await page.evaluate(async () => {
-    await document.fonts.ready
-    await Promise.all(
-      document.getAnimations().map((a) => a.finished.catch((): undefined => undefined)),
-    )
-  })
+  await settled(page)
   const found = await new AxeBuilder({ page }).withTags(WCAG).analyze()
   expect(
     found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join()}`),
@@ -170,40 +163,43 @@ for (const view of VIEWS) {
     browser,
   }) => {
     const from = await newStaff('assistant')
-    const to = await newStaff('doctor')
+    // An admin: "To" lists the first 100 active logins, admins first, and late in a full run the
+    // suite's own accounts push a newer doctor or assistant past that.
+    const to = await newStaff('admin')
     const a = await signedIn(browser, from.email, from.password, view.viewport)
     await a.page.goto('/en/staff/messages/')
-    await a.page.locator('summary', { hasText: 'New message to a colleague' }).click()
+    await a.page.getByRole('link', { name: 'New message to a colleague' }).click()
     await a.page.getByRole('button', { name: /^Send/ }).click()
-    await expect(a.page.getByRole('alert')).toBeVisible()
+    await expect(a.page.getByLabel('To', { exact: true })).toBeFocused()
     const text = `Please look ${word()}`
-    await a.page.getByLabel('To', { exact: true }).selectOption({ label: to.name })
-    await a.page.getByRole('main').getByRole('textbox').fill(text)
+    await a.page.getByLabel('To', { exact: true }).selectOption({ label: `${to.name}, Admin` })
+    await a.page.getByLabel('Message to a colleague').fill(text)
     await a.page.getByRole('button', { name: /^Send/ }).click()
     await expect(a.page.getByRole('main')).toContainText(text)
 
     const d = await signedIn(browser, to.email, to.password, view.viewport)
-    await d.page.goto('/en/staff/messages/')
-    const colleagues = d.page.getByRole('region', { name: /Messages from colleagues/ })
-    const mine = colleagues.getByRole('listitem').filter({ hasText: text })
+    // The colleagues' list: in "All", every patient's conversation of the same moment sorts first
+    // for this admin, and late in a full run they would fill its first page.
+    await d.page.goto('/en/staff/messages/colleagues/')
+    const mine = conversationRows(d.page, text)
     await expect(mine).toContainText(from.name)
-    const unread = await colleagues.locator('.tag--new').count()
-    expect(unread).toBeGreaterThan(0)
-    await expect(colleagues.getByRole('heading')).toContainText(String(unread))
+    await expect(mine).toContainText('Unread')
     await sound(d.page, 'messages')
 
-    await mine.getByRole('link', { name: /Reply/ }).click()
-    await expect(d.page.getByRole('heading', { level: 1 })).toHaveText('Messages with colleagues')
-    await expect(d.page.getByRole('main')).toContainText('The patient does not')
+    await mine.click()
+    const open = conversation(d.page, from.name)
+    await expect(open.getByRole('heading', { level: 2, name: from.name })).toBeVisible()
+    await expect(open).toContainText('The patient does not')
     const reply = `Done ${word()}`
-    await d.page.getByRole('main').getByRole('textbox').last().fill(reply)
-    await d.page.getByRole('button', { name: 'Send reply' }).click()
-    await expect(d.page.getByRole('main')).toContainText(reply)
+    await open.getByRole('textbox').last().fill(reply)
+    await open.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(bubble(open, reply)).toBeVisible()
     await sound(d.page, 'thread')
 
-    await d.page.goto('/en/staff/messages/')
-    await expect(mine.first()).toBeVisible()
-    await expect(mine.locator('.tag--new')).toHaveCount(0)
+    await d.page.goto('/en/staff/messages/colleagues/')
+    const answered = conversationRows(d.page, from.name)
+    await expect(answered.first()).toBeVisible()
+    await expect(answered.first()).not.toContainText('Unread')
     await Promise.all([a.context.close(), d.context.close(), from.actor.close(), to.actor.close()])
   })
 }
@@ -346,15 +342,20 @@ for (const view of VIEWS) {
   }) => {
     const { context, page } = await signedIn(browser, SEEDED.admin, SEED_PASSWORD, view.viewport)
     await page.goto('/en/staff/admin/')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Admin')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home')
     await sound(page, 'admin home')
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^Users/ })
+      .click()
     await page.getByRole('link', { name: 'New staff account' }).click()
     await page.getByRole('button', { name: /Create the account/ }).click()
-    await expect(page.getByRole('alert')).toContainText('Write the email.')
-    const name = `Sample ${word()}`
+    await expect(page.getByRole('alert')).toContainText('Enter the email.')
     const email = `${word()}@example.com`
-    await page.getByLabel('Name in Persian').fill(name)
-    await page.getByLabel('Name in English').fill(name)
+    await page.getByLabel('First name in Persian').fill('نمونه')
+    await page.getByLabel('Last name in Persian').fill('آزمایشی')
+    await page.getByLabel('First name in English').fill('Sample')
+    await page.getByLabel('Last name in English').fill(word())
     await page.getByRole('radio', { name: 'Assistant' }).check()
     await page.getByLabel('Email', { exact: true }).fill(email)
     await sound(page, 'new user')
@@ -466,8 +467,9 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: after a state button on today�
       view.viewport,
     )
     await page.goto('/en/staff/day/')
-    const mine = page.getByRole('listitem').filter({ hasText: p.last })
-    for (const label of ['Check in', 'Gone in for examination', 'Seen']) {
+    const mine = visitRow(page, p.last)
+    for (const label of ['Check in', 'Start examination', 'Seen']) {
+      await openVisit(mine)
       await mine.getByRole('button', { name: label, exact: true }).click()
       await expect(page.getByRole('status').filter({ hasText: 'Saved' }), label).toBeVisible()
       await expect(mine, label).toBeInViewport()
@@ -528,65 +530,4 @@ test('bug cr-8-sit8-pen-01: approving a change request with nothing to apply is 
   })
   expect([303, 409, 422]).toContain(answer.status())
   await Promise.all([desk.close(), p.actor.close()])
-})
-
-async function routineRefusal(browser: Browser, javaScriptEnabled: boolean) {
-  const context = await browser.newContext({
-    ...visitor(),
-    extraHTTPHeaders: { 'X-Forwarded-For': clientAddress() },
-    viewport: VIEWS[0]?.viewport ?? null,
-    javaScriptEnabled,
-  })
-  const page = await context.newPage()
-  await page.goto('/en/booking/')
-  if (javaScriptEnabled) await page.locator('a[data-choose]').first().click()
-  else await page.locator('input[name="slot"]').first().check({ force: true })
-  const name = `Sample ${word()}`
-  const tel = mobile()
-  await page.locator('input[name="name"]').first().fill(name)
-  await page.locator('input[name="tel"]').first().fill(tel)
-  await page.locator('input[name="reason"][value="routine"]').first().check({ force: true })
-  return { context, page, name, tel }
-}
-
-test('bug cr-8-sit8-accessibility-1: without script a refused routine booking says so at the top, with a link to the notice', async ({
-  browser,
-}) => {
-  const { context, page, name } = await routineRefusal(browser, false)
-  const form = page.locator('form[data-form-region="booking"]')
-  await form.locator('input[name="child"][value="no"]').check({ force: true })
-  await form.locator('input[name="consent"]').check()
-  await form.locator('button[type="submit"]').click()
-  const alert = page.getByRole('alert')
-  await expect(alert).toBeVisible()
-  await expect(alert.getByRole('link')).toHaveAttribute('href', /^#/)
-  expect(patientByLast(name)).toEqual([])
-  expect(sql(`SELECT id FROM booking WHERE name = ${q(name)}`)).toEqual([])
-  await context.close()
-})
-
-test('bugs cr-8-sit8-mobile-1, -mobile-2, -mobile-3: what was typed goes to the optometrist’s times, step 2 has no sign-in box, and Back keeps the notice', async ({
-  browser,
-}) => {
-  const { context, page, name, tel } = await routineRefusal(browser, true)
-  await expect(page.locator('.known, .next-free').filter({ visible: true })).toHaveCount(0)
-  const link = page.locator('a[data-carry]').filter({ visible: true })
-  await expect(link).toBeVisible()
-  await link.click()
-  await expect(page).toHaveURL(/\/en\/booking\/routine\//)
-  await page.locator('a[data-choose]').first().click()
-  const booking = page.locator('form[data-form-region="booking"]')
-  await expect(booking.locator('input[name="name"]')).toHaveValue(name)
-  await expect(booking.locator('input[name="tel"]')).toHaveValue(tel)
-  // Back to the booking page: the browser puts the routine answer back, and the notice with it.
-  await expect(async () => {
-    await page.goBack()
-    expect(new URL(page.url()).pathname).toBe('/en/booking/')
-  }).toPass()
-  const choose = page.locator('a[data-choose]').filter({ visible: true })
-  if ((await choose.count()) > 0) await choose.first().click()
-  await expect(page.locator('input[name="reason"][value="routine"]').first()).toBeChecked()
-  await expect(page.locator('.routine').filter({ visible: true })).toBeVisible()
-  await expect(page.locator('form[data-form-region="booking"] button[type="submit"]')).toBeHidden()
-  await context.close()
 })

@@ -22,13 +22,23 @@ import {
   type FieldError,
   type FormBody,
   type FormValues,
+  type LinkedRecordVM,
   type LoginStatus,
   type Role,
   type UserRowVM,
 } from '@clinic/shared/core'
 import { PAUSE_SECONDS } from '../auth/sign-in.js'
 import type { D1Database } from '../bindings.js'
-import { all, displayName, first, LOCK_PREFIX, selfNameSql } from '../db/index.js'
+import { removedLogin } from '../db/staff.js'
+import {
+  all,
+  displayName,
+  first,
+  LOCK_PREFIX,
+  selfNameFor,
+  selfNameSql,
+  selfSpellingSql,
+} from '../db/index.js'
 import { dateRange, type DateRange } from './filter.js'
 
 export const USERS_PER_PAGE = 50
@@ -107,6 +117,8 @@ interface UserRow {
   title: DoctorTitle | null
   linked: string | null
   self_name: string
+  self_first_en: string
+  self_last_en: string
 }
 
 /** The ids of the logins whose all-clients pause is live now: their lock rows, read by a range on
@@ -134,7 +146,8 @@ function whereOf(
     values.push(v)
     return `?${String(values.length)}`
   }
-  const parts: string[] = []
+  // A removed login is in no list, count or export (Q11 (e)).
+  const parts: string[] = [`NOT ${removedLogin('login')}`]
   if (f.role !== null) parts.push(`role = ${bind(f.role)}`)
   if (f.q !== '') {
     // (cr-8-sit4-functional-1) instr has no pattern limit (D1 refuses a LIKE pattern over 50
@@ -160,7 +173,7 @@ function whereOf(
   if (f.created.from !== null) parts.push(`created_at >= ${bind(f.created.from)}`)
   if (f.created.to !== null) parts.push(`created_at < ${bind(f.created.to)}`)
   if (f.login !== undefined) parts.push(`id = ${bind(f.login)}`)
-  return { sql: parts.length === 0 ? '' : `WHERE ${parts.join(' AND ')}`, values }
+  return { sql: `WHERE ${parts.join(' AND ')}`, values }
 }
 
 /** One page of the filtered logins (every row, `page` null, for the export) and the total. */
@@ -183,7 +196,7 @@ export async function usersPage(
            last_sign_in_at
          FROM login ${where.sql} ORDER BY role = 'patient', id ${limit}
        )
-       SELECT c.*, d.title, ${selfNameSql('c.id')} AS self_name,
+       SELECT c.*, d.title, ${selfNameSql('c.id')} AS self_name, ${selfSpellingSql('c.id')},
          (SELECT group_concat(n.number, ' ') FROM login_patient lp
             JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = c.id) AS linked
        FROM chosen c LEFT JOIN doctor d ON d.login_id = c.id
@@ -203,10 +216,20 @@ function statusOf(r: UserRow, locked: ReadonlySet<number>): LoginStatus {
   return r.must_change === 1 ? 'must_change' : 'active'
 }
 
-export function userRowVM(r: UserRow, lang: CoreLang, locked: ReadonlySet<number>): UserRowVM {
+export function userRowVM(
+  r: UserRow,
+  lang: CoreLang,
+  locked: ReadonlySet<number>,
+  /** (1.27.9) The linked records by name, for the table; the export holds numbers only. */
+  records?: LinkedRecordVM[],
+): UserRowVM {
   return {
+    ...(records === undefined ? {} : { linkedRecords: records }),
     id: r.id,
     name: displayName(r, lang),
+    // (Q25) The name as typed, when `name` is the English spelling of the self record.
+    typed:
+      lang === 'en' && r.name_en === '' && selfNameFor(lang, r) !== r.self_name ? r.self_name : '',
     role: r.role,
     title: r.title,
     signIn: r.sign_in,
@@ -272,7 +295,8 @@ export function usersCsvRows(rows: readonly UserRowVM[], lang: CoreLang): string
   return [
     [...w.head],
     ...rows.map((r) => [
-      r.name,
+      // (Q25) An export keeps the name as typed.
+      r.typed === undefined || r.typed === '' ? r.name : r.typed,
       w.role[r.role],
       r.title === null ? '' : w.title[r.title],
       r.signIn,

@@ -31,6 +31,7 @@ import { NEVER_STORED, minifyScript, serviceWorker } from '../../web/dist/build/
 import {
   INDEX,
   MOVED,
+  ROOT_STUB,
   NEXT,
   NOTE,
   REDIRECTS,
@@ -75,7 +76,8 @@ function previewPage(html, where, css) {
     const next = `${pre}${rule[1](form)}`
     return (
       open.replace(' method="post"', ` method="dialog" data-preview-next="${next}"`) +
-      form.slice(open.length)
+      // A button with an address of its own (the month buttons, cr-11-T130) leads where its form does.
+      form.slice(open.length).replace(/\sformaction="[^"]*"/gi, '')
     )
   })
 
@@ -279,6 +281,8 @@ export async function buildPreview({ productRoot, configPath, previewDir }) {
         if (files.has(fileOf(pre + to)) && !files.has(fileOf(pre + from)))
           files.set(fileOf(pre + from), movedPage(pre + to, lang))
       }
+
+    files.set(fileOf(ROOT_STUB[0]), movedPage(ROOT_STUB[1], 'fa'))
 
     files.set(SCRIPT, minifyScript(here('client.js')))
     const worker = files.get('/sw.js')

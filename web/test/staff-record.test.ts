@@ -28,6 +28,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -69,7 +70,7 @@ describe('cr-8-T15b, DS-63: the same head on every section', () => {
   it('name, not checked, the pathway stage, the number, the age, the phone, the earlier number and the allergy alert', () => {
     for (const lang of LANGS) {
       const t = dict(lang)
-      const n = lang === 'fa' ? '۲۰۰ ۰۰۱۱' : '200 0011'
+      const n = lang === 'fa' ? '۲۰۰۰۰۱۱' : '2000011'
       for (const id of SECTIONS) {
         const head = main(page(lang, id)).split('<nav')[0] ?? ''
         expect(head).toMatch(/<h1>[\s\S]*مریم[\s\S]*<\/h1>/)
@@ -78,7 +79,7 @@ describe('cr-8-T15b, DS-63: the same head on every section', () => {
         expect(words).toContain(`${t.patients.stage}: ${t.patients.stages.surgery_booked}`)
         expect(words).toContain(`${t.rec.number} ${n}`)
         expect(words).toContain(t.rec.age(lang === 'fa' ? '۳۸' : '38'))
-        expect(words).toContain(lang === 'fa' ? '۰۹۱۲ ۰۰۰ ۰۰۱۱' : '+98 912 000 0011')
+        expect(words).toContain('+98 912 000 0011')
         expect(words).toContain(t.rec.merged)
         expect(head).toContain('notice notice--danger')
         expect(words).toContain(t.rec.allergy)
@@ -130,7 +131,7 @@ describe('cr-8-T15b, S48: the details', () => {
       const html = page(lang, 'record-details')
       expect(posts(html)).toEqual(
         expect.arrayContaining([
-          portalPaths.staff.section(lang, PID, 'details'),
+          `${portalPaths.staff.section(lang, PID, 'details')}#done`,
           portalPaths.staff.verify(lang, PID),
         ]),
       )
@@ -186,7 +187,9 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
         ]),
       )
       expect(main(html)).toContain('name="op" value="remove"')
-      expect(main(html)).toContain('name="op" value="add"')
+      // (cr-11-T90, DS-145) Another account is chosen on a page of its own; no number is typed here.
+      expect(main(html)).toContain(`href="${portalPaths.staff.linkLogin(lang, PID)}"`)
+      expect(main(html)).not.toContain('name="op" value="add"')
       // R66: a record with a self account is not offered another.
       expect(words).not.toContain(t.ownLogin)
     }
@@ -226,14 +229,11 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
       expect(text(m).split(dict(lang).rec.issueError)).toHaveLength(3)
     }
   })
-  it('an account already linked: the problem as an alert; the link form open with what was typed', () => {
+  it('a form of the section sent twice: the problem as an alert', () => {
     for (const lang of LANGS) {
       const m = main(page(lang, 'record-links-problem'))
       expect(m).toContain('role="alert"')
-      expect(text(m)).toContain(dict(lang).rec.problems.already_linked)
-      const typed = [...m.matchAll(/<input\b[^>]*>/g)].find((x) => x[0].includes('id="l-login"'))
-      expect(typed?.[0]).toContain('value="parent.sample@example.com"')
-      expect(m).toMatch(/<details class="more" open="">\s*<summary[^>]*>/)
+      expect(text(m)).toContain(dict(lang).rec.problems.token_reused)
     }
   })
   it('R66: with no account, "Make an account for the patient"', () => {
@@ -243,6 +243,62 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
       expect(text(m)).toContain(t.noLinks)
       expect(text(m)).toContain(t.ownLogin)
       expect(m).toContain('name="op" value="own_login"')
+    }
+  })
+})
+
+describe('cr-11-T49 (cr-11-25, R104, BA-93, DS-127): details that read right', () => {
+  /** What stands under a term of the list; null without the term. */
+  const fact = (html: string, term: string) => {
+    const at = html.indexOf(`<dt>${term}</dt>`)
+    return at === -1
+      ? null
+      : text(html.slice(at + term.length + 9, html.indexOf('</dd>', at))).trim()
+  }
+  it('the email of the record or of its own account; "not recorded" only without both', () => {
+    for (const lang of LANGS) {
+      const { rec, record } = dict(lang)
+      const own = main(page(lang, 'record-details-account-email'))
+      // (cr-11-T68, DS-129) With one of the two, both rows stand.
+      expect(fact(own, rec.recordEmail)).toBe(rec.notSet)
+      expect(fact(own, rec.accountEmail)).toContain('maryam.account@example.com')
+      const two = main(page(lang, 'record-details-two-emails'))
+      expect(fact(two, rec.recordEmail)).toBe('maryam.record@example.com')
+      expect(fact(two, rec.accountEmail)).toBe('maryam.account@example.com')
+      expect(fact(two, record.email)).toBeNull()
+      // Only a parent's account: theirs stands among the linked accounts.
+      const none = main(page(lang, 'record-details-postal'))
+      expect(fact(none, record.email)).toBe(rec.notSet)
+      expect(none).not.toContain('parent.sample@example.com')
+      expect(main(page(lang, 'record-links'))).toContain('parent.sample@example.com')
+    }
+  })
+  it('a postal code has its own term, and the address says it is not recorded', () => {
+    for (const lang of LANGS) {
+      const { rec, record } = dict(lang)
+      const m = main(page(lang, 'record-details-postal'))
+      expect(fact(m, record.address)).toBe(rec.notSet)
+      expect(fact(m, record.postal)).toBe(lang === 'fa' ? '۱۲۳۴۵۶۷۸۹۰' : '1234567890')
+    }
+  })
+  it('the agreement and "check the name" are shown; the English spelling too', () => {
+    for (const lang of LANGS) {
+      const { rec, row } = dict(lang)
+      const m = main(page(lang, 'record-details'))
+      expect(fact(m, rec.agreement)).toContain(lang === 'fa' ? '۱۴۰۵' : '2026')
+      expect(fact(m, rec.nameEn)).toBe('Maryam Nemounehzadeh')
+      expect(text(m)).not.toContain(row.nameCheck)
+      const check = main(page(lang, 'record-details-account-email'))
+      expect(fact(check, rec.agreement)).toBe(rec.notSet)
+      expect(fact(check, rec.name)).toContain(row.nameCheck)
+    }
+  })
+  it('BA-107: every action on a linked account is drawn as a button', () => {
+    for (const lang of LANGS) {
+      const m = main(page(lang, 'record-links'))
+      const acts = [...m.matchAll(/<div class="entry__act">[\s\S]*?<\/li>/g)].map((x) => x[0])
+      expect(acts).toHaveLength(2)
+      for (const a of acts) expect(a).toMatch(/<summary class="btn btn--quiet btn--s">/)
     }
   })
 })

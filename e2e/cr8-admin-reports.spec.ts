@@ -190,8 +190,7 @@ test('BA-76, BA-79: only the admin opens the users table, its export and the aud
   const staff = await newStaff('assistant')
   expect(
     (
-      await acting.post('/staff/admin/act/', {
-        login: String(loginId(staff.email)),
+      await acting.post(`/staff/admin/act/${String(loginId(staff.email))}/`, {
         reason: 'Checking the reports',
       })
     ).status(),

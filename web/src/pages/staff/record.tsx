@@ -10,8 +10,11 @@
 // Every control is a POST form that works without script; a refused form comes back open, with
 // its summary or its error beside the field.
 import {
+  nameFor,
   jalaliOf,
   portalPaths,
+  tehranDate,
+  type EmailProblem,
   type FormValues,
   type LinkVM,
   type Phone,
@@ -20,21 +23,21 @@ import {
   type StaffRecordVM,
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
+import { Typed } from '../../components/combo.js'
 import { Icon } from '../../components/icons.js'
+import { StopNotice } from '../../components/notice.js'
 import { Count, PatientNo, SignInName } from '../../components/portal-chrome.js'
 import {
   ActionForm,
   Csrf,
-  FieldErr,
   Notice,
   StaffFrame,
   Summary,
   Tel,
-  fid,
-  invalid,
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
+import { portalDict } from '../../i18n/portal.js'
 import { RecordAdminForms, RecordArchived, RecordRaiseForms } from '../admin/admin-2.js'
 import { RecordFields } from './record-fields.js'
 import { CareSection, MessagesSection, PrivateSection, TalkSection } from './record-notes.js'
@@ -46,8 +49,6 @@ type Details = Extract<RecordSection, { section: 'details' }>
 type Links = Extract<RecordSection, { section: 'links' }>
 type Patient = StaffRecordVM['patient']
 
-const RELS = ['mother', 'father', 'guardian', 'spouse', 'child', 'other'] as const
-
 /** DS-63: the head on every section. */
 function RecordHead({ p }: { p: Patient }): ReactElement {
   const s = useStaff()
@@ -56,9 +57,7 @@ function RecordHead({ p }: { p: Patient }): ReactElement {
   return (
     <div className="rechead">
       <h1>
-        <bdi className="name-wrap">
-          {p.first} {p.last}
-        </bdi>
+        <bdi className="name-wrap">{nameFor(lang, p)}</bdi>
         {p.verified ? (
           <span className="tag tag--held">
             <Icon name="check" />
@@ -76,6 +75,7 @@ function RecordHead({ p }: { p: Patient }): ReactElement {
         )}
       </h1>
       <p className="rechead__meta">
+        <Typed person={p} lang={lang} />
         <span>
           {w.number} <PatientNo value={p.number} lang={lang} />
         </span>
@@ -94,12 +94,11 @@ function RecordHead({ p }: { p: Patient }): ReactElement {
         )}
       </p>
       {p.allergy ? (
-        <p className="notice notice--danger">
-          <Icon name="alert" />
-          <span>
+        <StopNotice lang={lang} kind="allergy">
+          <p>
             <b>{w.allergy}</b> {w.allergyText}
-          </span>
-        </p>
+          </p>
+        </StopNotice>
       ) : null}
     </div>
   )
@@ -128,7 +127,7 @@ function Sections({ vm }: { vm: StaffRecordVM }): ReactElement {
 
 /** The form's values from the stored details: the date in the page's calendar (P16). */
 function valuesOf(s: StaffView, d: RecordDetailsVM): FormValues {
-  const phone = (x: Phone | null) => (x === null ? '' : s.phone(x))
+  const phone = (x: Phone | null) => x ?? ''
   const date =
     d.birth === null
       ? null
@@ -142,6 +141,8 @@ function valuesOf(s: StaffView, d: RecordDetailsVM): FormValues {
   return {
     first: d.first,
     last: d.last,
+    first_en: d.firstEn ?? '',
+    last_en: d.lastEn ?? '',
     tel: phone(d.tel),
     email: d.email,
     father: d.father,
@@ -158,7 +159,8 @@ function valuesOf(s: StaffView, d: RecordDetailsVM): FormValues {
     city: d.city,
     address: d.address,
     postal: d.postal,
-    em_name: d.emName,
+    em_first: d.emFirst ?? '',
+    em_last: d.emLast ?? '',
     em_rel: d.emRel,
     em_tel: phone(d.emTel),
     insurer: d.insurer,
@@ -183,15 +185,107 @@ function Fact({ term, children }: { term: string; children: ReactNode }): ReactE
 }
 
 /** Parts joined by " · ", empty ones left out. */
-function joined(s: StaffView, parts: ReactNode[]): ReactNode {
+function joined(parts: ReactNode[]): ReactNode {
   const kept = parts.filter((x) => x !== null && x !== '' && x !== false)
   if (kept.length === 0) return null
   return kept.map((x, i) => (
     <span key={i}>
-      {i === 0 ? '' : s.t.sep}
+      {i === 0 ? '' : ' · '}
       {x}
     </span>
   ))
+}
+
+/** (cr-11-T68; R104, Q13, DS-129) The record's email and its own account's. The same in both, in
+ *  neither, or a record without an account of its own: one row. Otherwise a row each, and for the
+ *  roles that settle it "use this for both" beside every address but one that another account
+ *  has, which says why. A refused press says so at the address it was about. */
+function Emails({ vm, body }: { vm: StaffRecordVM; body: Details }): ReactElement {
+  const { t, lang } = useStaff()
+  const w = t.rec.emails
+  const record = body.emails?.record ?? body.details.email
+  const account = body.emails?.account ?? null
+  const settles = body.emails?.canSettle === true
+  const { op, email: tried } = body.form.values
+  const bad = typeof op === 'string' ? body.form.errors.find((e) => e.field === 'email') : undefined
+  const refused =
+    body.form.problem !== null && body.form.problem in w.problems
+      ? w.problems[body.form.problem as EmailProblem]
+      : bad === undefined
+        ? null
+        : (t.record.errors.email?.[bad.code] ?? t.required)
+  const two = account !== null && account !== record
+  const refusal =
+    refused === null ? null : (
+      // (bug cr-11-sit7-accessibility-2) without the script too
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+      <p className="error kv__note" role="alert" tabIndex={-1} data-focus="" autoFocus>
+        <Icon name="stop" />
+        {refused}
+      </p>
+    )
+  const address = (x: string, id: string) =>
+    x === '' ? (
+      <span className="soft unset">{t.rec.notSet}</span>
+    ) : (
+      <bdi dir="ltr" id={id}>
+        {x}
+      </bdi>
+    )
+  if (!two)
+    return (
+      <>
+        <dt>{t.record.email}</dt>
+        <dd>
+          {address(record, 'rd-mail')}
+          {refusal}
+        </dd>
+      </>
+    )
+  const row = (term: string, x: string, id: string, reason: string | null, note: string | null) => (
+    <>
+      <dt>{term}</dt>
+      <dd className="kv__two">
+        {address(x, id)}
+        {!settles || x === '' || reason !== null ? null : (
+          <form
+            className="act"
+            method="post"
+            action={`${portalPaths.staff.recordEmail(lang, vm.patient.id)}#done`}
+          >
+            <Csrf value={vm.chrome.csrf} />
+            <input type="hidden" name="op" value="both" />
+            <input type="hidden" name="email" value={x} />
+            <button
+              className="btn btn--quiet btn--s"
+              type="submit"
+              aria-describedby={id}
+              data-sending={t.sending}
+            >
+              {w.both}
+            </button>
+          </form>
+        )}
+        {/* The refusal stands at the address that was pressed; at the record's when neither is it. */}
+        {(tried === account) === (id === 'rd-mail-a') ? refusal : null}
+        {reason === null || reason === refused ? null : <span className="kv__note">{reason}</span>}
+        {note === null ? null : <span className="kv__note">{note}</span>}
+      </dd>
+    </>
+  )
+  const inUse = body.emails?.recordInUse === true && record !== ''
+  return (
+    <>
+      {row(t.rec.recordEmail, record, 'rd-mail-r', inUse ? w.problems.email_in_use : null, null)}
+      {row(
+        t.rec.accountEmail,
+        account,
+        'rd-mail-a',
+        null,
+        settles && record !== '' && account !== '' ? w.differ : null,
+      )}
+    </>
+  )
 }
 
 function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): ReactElement {
@@ -220,10 +314,24 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
   }
   const refused = f.errors.length > 0
   const pid = vm.patient.id
+  const english = `${d.firstEn ?? ''} ${d.lastEn ?? ''}`.trim()
+  const emergency = `${d.emFirst ?? ''} ${d.emLast ?? ''}`.trim() || d.emName
   return (
-    <section className="stack" aria-labelledby="rd-h">
+    <section className="stack rec" aria-labelledby="rd-h">
       <h2 id="rd-h">{t.rec.sections.details}</h2>
       <dl className="kv">
+        {/* (BA-93) A name the migration split at its last space. */}
+        {d.nameCheck === true ? (
+          <Fact term={t.rec.name}>
+            {/* As typed, on the English page too: this is the name to check. */}
+            <bdi>{nameFor('fa', d)}</bdi> <span className="tag tag--off">{t.row.nameCheck}</span>
+          </Fact>
+        ) : null}
+        {english === '' ? null : (
+          <Fact term={t.rec.nameEn}>
+            <bdi lang="en">{english}</bdi>
+          </Fact>
+        )}
         <Fact term={r.father}>{d.father}</Fact>
         <Fact term={r.nid}>{d.nid === '' ? null : <bdi dir="ltr">{s.digits(d.nid)}</bdi>}</Fact>
         {d.passport === '' ? null : (
@@ -240,27 +348,29 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
             <Tel phone={d.landline} />
           </Fact>
         )}
-        <Fact term={r.email}>{d.email === '' ? null : <bdi dir="ltr">{d.email}</bdi>}</Fact>
+        <Emails vm={vm} body={body} />
         <Fact term={r.address}>
-          {joined(s, [
-            [province, d.city, d.address].filter((x) => x !== '').join(t.sep),
-            d.postal === '' ? null : <bdi dir="ltr">{s.digits(d.postal)}</bdi>,
-          ])}
+          {[province, d.city, d.address].filter((x) => x !== '').join(t.sep)}
         </Fact>
+        {d.postal === '' ? null : (
+          <Fact term={r.postal}>
+            <bdi dir="ltr">{s.digits(d.postal)}</bdi>
+          </Fact>
+        )}
         <Fact term={t.rec.emergency}>
-          {joined(s, [
-            [d.emName, d.emRel].filter((x) => x !== '').join(t.sep),
+          {joined([
+            [emergency, d.emRel].filter((x) => x !== '').join(t.sep),
             d.emTel === null ? null : <Tel phone={d.emTel} />,
           ])}
         </Fact>
         <Fact term={r.insurer}>
-          {joined(s, [
+          {joined([
             d.insurer === '' ? '' : listLabel(d.insurer, config.portal.insurers.basic),
             d.insuranceNo === '' ? null : <bdi dir="ltr">{s.digits(d.insuranceNo)}</bdi>,
           ])}
         </Fact>
         <Fact term={r.supp}>
-          {joined(s, [
+          {joined([
             d.supp === '' ? '' : listLabel(d.supp, config.portal.insurers.supplementary),
             d.suppNo === '' ? null : <bdi dir="ltr">{s.digits(d.suppNo)}</bdi>,
           ])}
@@ -279,6 +389,12 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
           )}
         </Fact>
         <Fact term={r.lang}>{d.lang === '' ? null : r.langs[d.lang]}</Fact>
+        {/* (Q8, BA-110) Given by the patient, never by the staff. */}
+        {d.agreement === undefined ? null : (
+          <Fact term={t.rec.agreement}>
+            {d.agreement === null ? null : s.date(tehranDate(d.agreement.at))}
+          </Fact>
+        )}
       </dl>
       {body.canEdit ? (
         <div className="btn-row">
@@ -288,7 +404,7 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
               className="form staff-form"
               noValidate
               method="post"
-              action={portalPaths.staff.section(lang, pid, 'details')}
+              action={`${portalPaths.staff.section(lang, pid, 'details')}#done`}
             >
               <Csrf value={vm.chrome.csrf} />
               <Summary f={f} />
@@ -343,7 +459,7 @@ function IssueForm({
   }
   return (
     <details className="more issue" open={refused}>
-      <summary>{w.issue}</summary>
+      <summary className="btn btn--quiet btn--s">{w.issue}</summary>
       <form
         className="form issue__form"
         method="post"
@@ -371,7 +487,7 @@ function IssueForm({
           </label>
           {refused ? (
             <p className="error" id={`${id}-checked-e`}>
-              <Icon name="alert" />
+              <Icon name="stop" />
               {w.issueError}
             </p>
           ) : null}
@@ -411,20 +527,12 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
   const sentFor = (body.form.values as Record<string, unknown>).login
   const refusedFor = (id: number) =>
     tickRefused && (typeof sentFor !== 'string' || sentFor === '' || sentFor === String(id))
-  const f: StaffForm = {
-    prefix: 'l',
-    values: body.form.values,
-    errors: errors.filter((e) => e.field === 'login'),
-    // (1.15.0, bug cr-8-sit7-accessibility-4) `invalid`: no patient login has what was typed.
-    messages: { login: { required: w.linkError, invalid: w.linkUnknown } },
-  }
-  const addRefused = f.errors.length > 0 || body.form.problem === 'already_linked'
   const problem = body.form.problem
   return (
-    <section className="stack" aria-labelledby="rl-h">
+    <section className="stack rec" aria-labelledby="rl-h">
       <h2 id="rl-h">{w.linksHeading}</h2>
       {problem === null ? null : (
-        <Notice danger role="alert">
+        <Notice kind="error" role="alert" focus>
           <p>{w.problems[problem]}</p>
         </Notice>
       )}
@@ -439,6 +547,11 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
                 <span>
                   {w.signInWith} <SignInName value={l.login.signIn} lang={lang} />
                 </span>
+                {l.login.email === '' || l.login.email === l.login.signIn ? null : (
+                  <span>
+                    {t.row.email} <bdi dir="ltr">{l.login.email}</bdi>
+                  </span>
+                )}
                 {l.login.status === 'active' ? null : (
                   <span className={l.login.status === 'must_change' ? 'tag' : 'tag tag--bad'}>
                     {w.status[l.login.status]}
@@ -473,61 +586,15 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
       )}
       {body.canEdit ? (
         <div className="stack">
-          <details className="more" open={addRefused}>
-            <summary className="btn btn--line btn--s">{w.linkAnother}</summary>
-            <form className="form" method="post" action={action} noValidate>
-              <Csrf value={csrf} />
-              <input type="hidden" name="form_token" value={body.form.token} />
-              <input type="hidden" name="op" value="add" />
-              <Summary f={f} />
-              <div className="field">
-                <label className="label" htmlFor={fid(f, 'login')}>
-                  {w.linkLogin}
-                </label>
-                <input
-                  className="input input--tel"
-                  id={fid(f, 'login')}
-                  name="login"
-                  autoComplete="off"
-                  maxLength={254}
-                  dir="ltr"
-                  required
-                  defaultValue={
-                    // Only this form's own refusal refills it; a refused password form's
-                    // `login` is a login id (issue-password-which-login), not what was typed.
-                    addRefused && typeof body.form.values.login === 'string'
-                      ? body.form.values.login
-                      : ''
-                  }
-                  aria-invalid={invalid(f, 'login')['aria-invalid']}
-                  aria-describedby={['l-login-h', invalid(f, 'login')['aria-describedby']]
-                    .filter(Boolean)
-                    .join(' ')}
-                />
-                <p className="hint" id="l-login-h">
-                  {w.linkLoginHint}
-                </p>
-                <FieldErr f={f} field="login" />
-              </div>
-              <div className="field">
-                <label className="label" htmlFor="l-rel">
-                  {w.linkRel}
-                </label>
-                <select className="input" id="l-rel" name="rel" defaultValue="mother">
-                  {RELS.map((k) => (
-                    <option key={k} value={k}>
-                      {t.record.rels[k]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="btn-row">
-                <button className="btn btn--line btn--s" type="submit" data-sending={t.sending}>
-                  {w.linkDo}
-                </button>
-              </div>
-            </form>
-          </details>
+          {/* (cr-11-T90) The account is chosen on a page of its own, with the look-up. */}
+          <div className="btn-row">
+            <a
+              className="btn btn--line btn--s"
+              href={portalPaths.staff.linkLogin(lang, vm.patient.id)}
+            >
+              {w.linkAnother}
+            </a>
+          </div>
           {body.canGiveOwnLogin ? (
             <div className="stack-s">
               <ActionForm
@@ -558,9 +625,18 @@ export function StaffRecordPage({
   /** The areas, for a visit's reason (bug cr-8-sit10-mobile-7). */
   ctx?: StaffCtx
 }): ReactElement {
+  const { lang } = useStaff()
   const body = vm.body
+  // (bug cr-11-sit5-accessibility-1) The restore button is gone from the answer, so the notice that
+  // the frame would show takes the focus.
+  const restored = 'notice' in vm.chrome && vm.chrome.notice === 'restored'
   return (
-    <StaffFrame chrome={vm.chrome} tab="patients">
+    <StaffFrame chrome={vm.chrome} tab="patients" ownNotice={restored}>
+      {restored ? (
+        <Notice line kind="success" role="status" id="done" focus>
+          {portalDict(lang).notices.restored}
+        </Notice>
+      ) : null}
       <RecordHead p={vm.patient} />
       {/* (cr-9-T4, DS-64) an archived record says so in its head, with restore for the admin */}
       <RecordArchived

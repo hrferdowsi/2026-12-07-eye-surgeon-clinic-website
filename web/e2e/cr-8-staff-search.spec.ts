@@ -1,8 +1,6 @@
 // (cr-8-T14b) The patient search in a browser, from the gallery (R62, DS-61): with script on and
-// off, the search under the sections and the search page's own form send the term by POST, and
-// neither the request's address nor the page's address afterwards holds it (criterion 2); the
-// search is reached by Tab after the sections, its label visible and its focus ring shown; the
-// number reads 3+4 left to right in the page's digits (criterion 1).
+// off, the Patients page's form (the only one, cr-11-43) sends the term by POST, and neither the
+// request's address nor the page's address afterwards holds it (criterion 2); the number is one run, left to right in the page's digits (criterion 1).
 import { expect, test, type Browser } from '@playwright/test'
 import { baseUrl } from './support/env.js'
 
@@ -40,10 +38,7 @@ const hasTerm = (s: string) => {
 }
 
 for (const js of [true, false])
-  for (const [where, id, field] of [
-    ['the search under the sections', 'portal-staff-day', '#ps-q'],
-    ['the search page', 'portal-staff-patients', '#f-q'],
-  ] as const)
+  for (const [where, id, field] of [['the search page', 'portal-staff-patients', '#f-q']] as const)
     test(`cr-8-T14b criterion 2: ${where} never puts the term in the address (script ${js ? 'on' : 'off'})`, async ({
       browser,
     }) => {
@@ -60,31 +55,12 @@ for (const js of [true, false])
       }
     })
 
-test('cr-8-T14b, DS-61: the search follows the sections by Tab, with a visible label and focus ring', async ({
-  page,
-}) => {
-  await page.goto(gallery('en', 'portal-staff-day'))
-  const search = page.getByRole('search', { name: 'Search by name, phone or patient number' })
-  await expect(search).toBeVisible()
-  await expect(search.getByText('Search by name, phone or patient number')).toBeVisible()
-  const sections = page.getByRole('navigation', { name: 'Staff page sections' }).getByRole('link')
-  await sections.last().focus()
-  await page.keyboard.press('Tab')
-  const box = search.getByRole('searchbox')
-  await expect(box).toBeFocused()
-  const ring = await box.evaluate((el) => {
-    const s = getComputedStyle(el)
-    return s.outlineStyle !== 'none' || s.boxShadow !== 'none'
-  })
-  expect(ring).toBe(true)
-})
-
-test('cr-8-T14b criterion 1: the patient number reads 3+4 left to right in the page digits', async ({
+test('cr-8-T14b criterion 1: the patient number is one run, left to right in the page digits', async ({
   page,
 }) => {
   for (const [lang, shown] of [
-    ['fa', '۲۰۰ ۰۰۱۱'],
-    ['en', '200 0011'],
+    ['fa', '۲۰۰۰۰۱۱'],
+    ['en', '2000011'],
   ] as const) {
     await page.goto(gallery(lang, 'portal-staff-patients'))
     const n = page.locator('.rows bdi[dir="ltr"]', { hasText: shown }).first()

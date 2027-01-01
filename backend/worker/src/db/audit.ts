@@ -8,8 +8,9 @@ export interface AuditRow {
   actor: number | null
   actingAdmin: number | null
   action: string
-  /** A record id, or (cr-8-T10) the number of a record made earlier in the same batch. */
-  patient: number | { number: string } | null
+  /** A record id, (cr-8-T10) the number of a record made earlier in the same batch, or (bug
+   *  cr-11-sit5-pen-01) a visit, whose record is read as the line is written. */
+  patient: number | { number: string } | { booking: number } | null
   /** A login id, or (cr-8-T11) the sign-in of a login made earlier in the same batch. */
   targetLogin: number | { signIn: string } | null
   /** Names of the fields changed, comma-separated; never values. */
@@ -30,12 +31,16 @@ function guardOf(row: AuditRow): string {
   return row.afterChange === true ? ' WHERE changes() = 1' : ''
 }
 
+function patientOf(patient: AuditRow['patient']): { sql: string; bind: number | string | null } {
+  if (patient === null || typeof patient !== 'object') return { sql: '?5', bind: patient }
+  return 'booking' in patient
+    ? { sql: '(SELECT patient_id FROM booking WHERE id = ?5)', bind: patient.booking }
+    : { sql: '(SELECT patient_id FROM issued_number WHERE number = ?5)', bind: patient.number }
+}
+
 /** The insert, bound, for the caller's batch(). */
 export function auditStatement(db: D1Database, row: AuditRow): D1PreparedStatement {
-  const patient =
-    row.patient !== null && typeof row.patient === 'object'
-      ? '(SELECT patient_id FROM issued_number WHERE number = ?5)'
-      : '?5'
+  const patient = patientOf(row.patient)
   const login =
     row.targetLogin !== null && typeof row.targetLogin === 'object'
       ? '(SELECT id FROM login WHERE sign_in = ?6)'
@@ -43,14 +48,14 @@ export function auditStatement(db: D1Database, row: AuditRow): D1PreparedStateme
   return db
     .prepare(
       `INSERT INTO audit (at, actor, acting_admin, action, patient_id, target_login, fields)
-       SELECT ?1, ?2, ?3, ?4, ${patient}, ${login}, ?7${guardOf(row)}`,
+       SELECT ?1, ?2, ?3, ?4, ${patient.sql}, ${login}, ?7${guardOf(row)}`,
     )
     .bind(
       row.at,
       row.actor,
       row.actingAdmin,
       row.action,
-      row.patient !== null && typeof row.patient === 'object' ? row.patient.number : row.patient,
+      patient.bind,
       row.targetLogin !== null && typeof row.targetLogin === 'object'
         ? row.targetLogin.signIn
         : row.targetLogin,
@@ -66,4 +71,22 @@ export function actReasonStatement(db: D1Database, reason: string): D1PreparedSt
       'INSERT INTO act_reason (audit_id, reason) SELECT last_insert_rowid(), ?1 WHERE changes() = 1',
     )
     .bind(reason)
+}
+
+/** (cr-11, Q17) The line that says a login reached the search limit: at most one a minute, and
+ *  nothing that was typed. */
+export function searchLimitStatement(
+  db: D1Database,
+  at: number,
+  actor: number,
+  actingAdmin: number | null,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO audit (at, actor, acting_admin, action, patient_id, target_login, fields)
+       SELECT ?1, ?2, ?3, 'search_limit', NULL, NULL, ''
+       WHERE NOT EXISTS (SELECT 1 FROM audit WHERE action = 'search_limit' AND at > ?1 - 60
+         AND actor = ?2)`,
+    )
+    .bind(at, actor, actingAdmin)
 }

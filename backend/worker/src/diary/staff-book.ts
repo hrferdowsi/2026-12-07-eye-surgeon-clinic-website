@@ -7,10 +7,14 @@ import { addDays, instantAt, seconds, windowAt } from '@clinic/backend/pure'
 import {
   fromSlotValue,
   instantOf,
+  monthsAhead,
   tehranDate,
   toSlotValue,
+  type CoreLang,
   type DayVM,
   type HeardFrom,
+  type MonthVM,
+  type NameVM,
   type SiteConfig,
   type SurgeryHint,
   type SlotVM,
@@ -26,45 +30,108 @@ import {
   requestById,
   type BookingRow,
   type NewBooking,
+  type RequestRow,
 } from '../db/index.js'
 import { isBookable } from './book.js'
 import { daysOf } from './calendar.js'
-import { gridFor, mainCal, slotSecondsOf, type Cal } from './hours.js'
+import { monthChoices, monthOf } from './closures.js'
+import { gridOn, mainCal, slotSecondsOf, type Cal } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
 
-/** The staff window: the web's, without the hours-before limit (openapi.yaml /staff/bookings/). */
-function staffWindow(config: SiteConfig, now: number) {
-  return { ...windowAt(config, now), earliest: now }
+/** The staff window (openapi.yaml /staff/bookings/; Q24): no hours-before limit, and up to
+ *  `booking.staff_months_ahead` months. */
+export function staffWindow(config: SiteConfig, now: number) {
+  const w = windowAt(config, now)
+  const lastDate = monthsAhead(w.today, config.booking.staff_months_ahead)
+  return { ...w, earliest: now, lastDate, to: seconds(instantOf(addDays(lastDate, 1))) }
 }
 
-/** Free grid times for the staff, by day: every day of the window, or only `date`; of doctor 1
- *  unless another calendar is given (cr-8, R68). */
+/** The office days of the staff window from `from` to `to` with their free grid times; a day
+ *  without one is `none_free` or `closed` and has none. */
+async function freeBetween(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+  from: TehranDate,
+  to: TehranDate,
+  cal: Cal,
+): Promise<DayVM[]> {
+  const w = staffWindow(config, now)
+  const start = from > w.today ? from : w.today
+  const end = to < w.lastDate ? to : w.lastDate
+  if (start > end) return []
+  const days = await daysOf(
+    db,
+    config,
+    {
+      ...w,
+      today: start,
+      lastDate: end,
+      from: seconds(instantOf(start)),
+      to: seconds(instantOf(addDays(end, 1))),
+    },
+    cal,
+  )
+  return days.map((d) => ({ ...d, slots: d.slots.filter((s) => s.state === 'free') }))
+}
+
+const hasTime = (d: DayVM): boolean => d.slots.length > 0
+
+/** The free times of one day (the choices after a time was taken); of doctor 1 unless another
+ *  calendar is given (cr-8, R68). */
 export async function staffChoices(
   db: D1Database,
   config: SiteConfig,
   now: number,
-  date: TehranDate | null = null,
+  date: TehranDate,
   cal: Cal = mainCal(config),
 ): Promise<DayVM[]> {
+  return (await freeBetween(db, config, now, date, date, cal)).filter(hasTime)
+}
+
+/** (cr-11-T115, Q24) The month buttons of the form: the months the staff may reach, the one that
+ *  holds `shown` marked. Months are those of the page's calendar. */
+export function staffMonths(
+  config: SiteConfig,
+  now: number,
+  lang: CoreLang,
+  shown: TehranDate,
+): MonthVM[] {
   const w = staffWindow(config, now)
-  const days =
-    date === null
-      ? await daysOf(db, config, w, cal)
-      : await daysOf(
-          db,
-          config,
-          {
-            ...w,
-            today: date,
-            lastDate: date,
-            from: seconds(instantOf(date)),
-            to: seconds(instantOf(addDays(date, 1))),
-          },
-          cal,
-        )
-  return days
-    .map((d) => ({ ...d, slots: d.slots.filter((s) => s.state === 'free') }))
-    .filter((d) => d.slots.length > 0)
+  return monthChoices(lang, w.today, shown).filter((m) => m.first <= w.lastDate)
+}
+
+/** (Q24) Whether the form may show the month that holds `date`: not a past one, none beyond. */
+export function staffMonthOpen(
+  config: SiteConfig,
+  now: number,
+  lang: CoreLang,
+  date: TehranDate,
+): boolean {
+  const w = staffWindow(config, now)
+  const month = monthOf(lang, date)
+  return month.last >= w.today && month.first <= w.lastDate
+}
+
+/** (Q24, BA-150) The office days of one month, the full and closed ones included: the month of
+ *  `asked`. Without it, this month, or the next one when this one has no free time left. `shown` is
+ *  a day of the month given. */
+export async function staffMonth(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+  lang: CoreLang,
+  asked: TehranDate | null,
+  cal: Cal,
+): Promise<{ shown: TehranDate; choices: DayVM[] }> {
+  const { today } = staffWindow(config, now)
+  const shown = asked ?? today
+  const month = monthOf(lang, shown)
+  const choices = await freeBetween(db, config, now, month.first, month.last, cal)
+  if (asked !== null || choices.some(hasTime)) return { shown, choices }
+  const next = monthOf(lang, addDays(month.last, 1))
+  const later = await freeBetween(db, config, now, next.first, next.last, cal)
+  return later.some(hasTime) ? { shown: next.first, choices: later } : { shown, choices }
 }
 
 /** (1.17.0, change request follow-up-book-link) The first free grid time of `cal` on or after
@@ -117,13 +184,26 @@ export async function fixedSlot(
   if (asked === null) return { kind: 'none' }
   const start = seconds(asked)
   const w = staffWindow(config, now)
-  if (start < now || date > w.lastDate || !gridFor(cal.hours, date).includes(start)) {
+  if (start < now || date > w.lastDate || !(await gridOn(db, cal, date)).includes(start)) {
     return { kind: 'none' }
   }
-  if (!(await isBookable(db, config, now, start, now, cal))) return { kind: 'taken', date }
+  if (!(await isBookable(db, config, now, start, now, cal, w.lastDate))) {
+    return { kind: 'taken', date }
+  }
   const startsAt = instantAt(start)
   return { kind: 'free', slot: { value: toSlotValue(startsAt), startsAt, state: 'free' } }
 }
+
+/** The request's split name, when the one name a page from before cr-11 sent is still it. */
+const splitOf = (r: RequestRow | null, sent: string): NameVM | null =>
+  r === null || r.first_name === '' || `${r.first_name} ${r.last_name}`.trim() !== sent
+    ? null
+    : {
+        first: r.first_name,
+        last: r.last_name,
+        firstEn: r.first_name_en,
+        lastEn: r.last_name_en,
+      }
 
 export type StaffBookResult =
   { kind: 'booked'; id: number; date: TehranDate } | { kind: 'taken' } | { kind: 'no_request' }
@@ -154,7 +234,8 @@ export async function staffBook(
   const start = asked === null ? null : seconds(asked)
   const request = data.requestId === null ? null : await requestById(db, data.requestId)
   if (data.requestId !== null && request === null) return { kind: 'no_request' }
-  if (start === null || !(await isBookable(db, config, now, start, now, cal))) {
+  const { lastDate } = staffWindow(config, now)
+  if (start === null || !(await isBookable(db, config, now, start, now, cal, lastDate))) {
     return { kind: 'taken' }
   }
 
@@ -166,7 +247,11 @@ export async function staffBook(
       starts_at: start,
       ends_at: start + slotSecondsOf(cal.hours),
       name: data.name,
+      // (cr-11) From a request, a page from before cr-11 that left the name as it was still
+      // carries its split; the form has no email field, so the request's goes with the visit.
+      person: data.person ?? splitOf(request, data.name),
       phone: data.phone.e164,
+      email: request?.email ?? null,
       is_child: data.child ? 1 : 0,
       age: data.child ? data.age : null,
       reason: data.reason,

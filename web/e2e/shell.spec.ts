@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { minifyScript, readScript, seenScript } from '../dist/build/scripts.js'
+import { classesIn, pruneStylesheet } from '../dist/styles/prune.js'
 import { buildStylesheet } from '../dist/styles/stylesheet.js'
 import { baseUrl, outDir, readManifest } from './support/env.js'
 import { axe, checkPage, type Problems } from './support/page-check.js'
@@ -15,7 +17,7 @@ const PAGES = [
 test('D1: the bytes of <style> are the built stylesheet and the policy hash is theirs', () => {
   const dir = outDir('sample')
   const manifest = readManifest(dir)
-  const css = buildStylesheet('public', (name) => {
+  const whole = buildStylesheet('public', (name) => {
     const served = manifest.assets[name]
     if (served === undefined) throw new Error(`no asset ${name}`)
     return served
@@ -23,9 +25,12 @@ test('D1: the bytes of <style> are the built stylesheet and the policy hash is t
   for (const { path } of PAGES) {
     const html = readFileSync(join(dir, manifest.publicDir, path, 'index.html'), 'utf8')
     const inlined = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'))
-    expect(inlined).toBe(css)
+    // (cr-11) the group's part of it: nothing that the whole does not hold, in the same order
+    const used = classesIn([html], [seenScript(), minifyScript(readScript('site.js'))])
+    const has = (name: string) => used.has(name)
+    expect(pruneStylesheet(inlined, has)).toBe(pruneStylesheet(whole, has))
     const hash = createHash('sha256').update(inlined).digest('base64')
-    expect(manifest.styleHashes[0]).toBe(hash)
+    expect(manifest.styleHashes).toContain(hash)
   }
 })
 

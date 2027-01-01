@@ -1,7 +1,7 @@
 // cr-8-T41 part 1: staff messages and the patient conversation (cr-8-T31; R75 to R77; BA-69,
-// BA-70), by direct request. The staff pages for them are cr-8-T35's and are not drawn yet, so what
-// was stored and who may open it are read from the status answers and the database. Every test
-// makes the logins and records it changes.
+// BA-70), moved by cr-11-T60 to the Messages page (R102): what a person can do there is done
+// there, and what was stored and who is refused is read from the database and the status answers.
+// Every test makes the logins and records it changes.
 import { expect, test } from '@playwright/test'
 import {
   Actor,
@@ -20,8 +20,18 @@ import {
   word,
 } from './cr8-support.js'
 import { must } from './cr2-support.js'
+import { bubble, conversation, conversationRows } from './portal-page.js'
 
 test.use({ baseURL: BASE })
+
+/** Records whose conversation a test dated after now: put a day back when it ends, so that they
+ *  push nobody else's off the list's first page. */
+const dated: number[] = []
+test.afterEach(() => {
+  const back = String(Date.parse('2026-12-11T08:00:00+03:30') / 1000)
+  for (const id of dated.splice(0))
+    sql(`UPDATE patient SET last_message_at = ${back} WHERE id = ${String(id)}`)
+})
 
 const messageId = (text: string) =>
   Number(sql(`SELECT id FROM staff_message WHERE text = ${q(text)}`)[0]?.id)
@@ -67,7 +77,12 @@ test('BA-69, R76: a message on a record is for its sender, addressee and the adm
     await expect(link, view.name).toHaveText(/^Messages\s*[1-9]\d* new$/)
   }
   expect(readBy(id, oneId)).toBe(0)
-  expect((await one.actor.get(thread)).status()).toBe(200)
+  await page.goto('/en/staff/messages/colleagues/')
+  const row = conversationRows(page, text)
+  await expect(row).toContainText('Unread')
+  await row.click()
+  const open = conversation(page, /./)
+  await expect(bubble(open, text)).toBeVisible()
   expect(readBy(id, oneId)).toBe(1)
 
   expect((await desk.get(thread)).status()).toBe(200)
@@ -81,9 +96,9 @@ test('BA-69, R76: a message on a record is for its sender, addressee and the adm
   expect(await (await patient.actor.get('/en/portal/record/')).text()).not.toContain(text)
 
   const reply = `Sample reply ${word()}`
-  expect(
-    (await one.actor.post('/en/staff/messages/', { thread: String(id), text: reply })).status(),
-  ).toBe(303)
+  await open.getByRole('textbox').last().fill(reply)
+  await open.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(bubble(open, reply)).toBeVisible()
   expect(sql(`SELECT thread_id, patient_id FROM staff_message WHERE text = ${q(reply)}`)).toEqual([
     { thread_id: id, patient_id: patient.id },
   ])
@@ -112,7 +127,9 @@ test('BA-69, R76: a message on a record is for its sender, addressee and the adm
   await Promise.all([desk, boss, one.actor, two.actor, patient.actor].map((a) => a.close()))
 })
 
-test('BA-69, R75: only the sender or the admin changes a message; the earlier words are kept and a withdrawn one stays', async () => {
+test('BA-69, R75: only the sender or the admin changes a message; the earlier words are kept and a withdrawn one stays', async ({
+  page,
+}) => {
   const [desk, boss, doc] = await Promise.all([assistant(), admin(), newStaff('doctor')])
   const text = `Sample first ${word()}`
   expect(
@@ -136,6 +153,15 @@ test('BA-69, R75: only the sender or the admin changes a message; the earlier wo
       `SELECT text FROM entry_version WHERE entry_type = 'staff_message' AND entry_id = ${String(id)} ORDER BY version`,
     )[0],
   ).toEqual({ text })
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
+  await uiSignIn(page, doc.email, doc.password, '/en')
+  await expect(page).toHaveURL(/\/en\/staff\//)
+  await page.goto(`/en/staff/messages/${String(id)}/`)
+  // The addressee reads the withdrawn words struck through, and has no way to change them.
+  const said = bubble(conversation(page, /./), changed)
+  await expect(said).toContainText('Withdrawn')
+  await expect(said.getByText(changed)).toHaveCSS('text-decoration-line', 'line-through')
+  await expect(said.getByLabel('Actions for this message')).toHaveCount(0)
   await Promise.all([desk.close(), boss.close(), doc.actor.close()])
 })
 
@@ -170,7 +196,7 @@ test('BA-70, R77: a question is counted on the patient’s home until the reply;
   const answer = `Sample answer ${word()}`
   expect((await patient.actor.post(reply, { text: answer })).status()).toBe(303)
   await page.goto('/en/portal/')
-  await expect(page.getByRole('main')).toContainText('No question is waiting for your answer.')
+  await expect(page.getByRole('main')).toContainText('Nothing new')
   await expect(page.getByRole('main')).not.toContainText(question)
   await expect(tab).toHaveAccessibleName('Messages and medical record')
 
@@ -178,7 +204,24 @@ test('BA-70, R77: a question is counted on the patient’s home until the reply;
     sql(`SELECT staff_read_at FROM patient_message WHERE id = ${String(talkId(answer))}`)[0]
       ?.staff_read_at
   expect(unread()).toBeNull()
-  expect((await desk.get(talk)).status()).toBe(200)
+  await page.context().clearCookies()
+  await uiSignIn(page, doc.email, doc.password, '/en')
+  await expect(page).toHaveURL(/\/en\/staff\//)
+  await page.goto('/en/staff/messages/patients/')
+  // The reply's time is the server's fixed now, as every other test's is: it is put a little
+  // later, so that the row is on the list's first page however many conversations there are.
+  const later = String(Date.parse('2026-12-12T08:00:00+03:30') / 1000 + 5)
+  sql(`UPDATE patient SET last_message_at = ${later} WHERE id = ${String(patient.id)}`)
+  dated.push(patient.id)
+  await page.reload()
+  const row = conversationRows(page, answer)
+  await expect(row).toContainText('Patient')
+  await expect(row).toContainText('Unread')
+  await row.click()
+  const open = conversation(page, new RegExp(patient.last))
+  await expect(bubble(open, question)).toBeVisible()
+  await expect(bubble(open, answer)).toBeVisible()
+  await expect(open).toContainText('Who sees this')
   expect(unread()).not.toBeNull()
   expect(
     sql(`SELECT count(*) AS n FROM patient_message WHERE patient_id = ${String(patient.id)}`),

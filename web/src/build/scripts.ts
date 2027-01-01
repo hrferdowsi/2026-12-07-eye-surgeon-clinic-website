@@ -4,7 +4,16 @@ import { readFileSync } from 'node:fs'
 const dir = new URL('../../src/scripts/', import.meta.url)
 
 export function readScript(
-  name: 'seen.js' | 'site.js' | 'forms.js' | 'sw.js' | 'session.js' | 'account.js',
+  name:
+    | 'seen.js'
+    | 'site.js'
+    | 'forms.js'
+    | 'fields.js'
+    | 'sw.js'
+    | 'session.js'
+    | 'account.js'
+    | 'combo.js'
+    | 'sees.js',
 ): string {
   return readFileSync(new URL(name, dir), 'utf8')
 }
@@ -24,20 +33,9 @@ function fill(js: string, marker: RegExp, value: string, name: string): string {
   return js.replace(marker, () => value)
 }
 
-/** (cr-4-T7) The inlined `seen` script of the home pages, exactly as shipped, with the
- *  configured first-language flag (first_language.persian_if_listed, MK-23) written in, and
- *  (cr-4-performance-p1-1, D28) the served path of the Persian font the root preloads when the
- *  visitor stays on it; '' adds no preload. */
-export function seenScript(persianIfListed: boolean, rootFont = ''): string {
-  const flagged = fill(
-    readScript('seen.js'),
-    /\/\*persian_if_listed\*\/ (true|false)/,
-    `/*persian_if_listed*/ ${String(persianIfListed)}`,
-    'seen.js',
-  )
-  return minifyScript(
-    fill(flagged, /\/\*root_font\*\/ ''/, `/*root_font*/ ${JSON.stringify(rootFont)}`, 'seen.js'),
-  )
+/** (cr-4-T7, cr-11-T118) The inlined `seen` script of the home pages, exactly as shipped. */
+export function seenScript(): string {
+  return minifyScript(readScript('seen.js'))
 }
 
 export interface WorkerSettings {
@@ -45,6 +43,9 @@ export interface WorkerSettings {
   buildId: string
   /** The public built pages, by served path, the worker may store (an allow-list). */
   pages: readonly string[]
+  /** (cr-11-T118, D56) What is asked for from the network first: `/`, which is no built page and
+   *  whose language follows the visitor's country and choice, and the four homes. */
+  fresh?: readonly string[]
   /** The fingerprinted files' path prefix ("/assets/"). */
   assets: string
   /** SW_KILL=1: the worker deletes its caches and unregisters itself. */
@@ -65,6 +66,7 @@ export function serviceWorker(s: WorkerSettings): string {
     kill: s.kill,
     assets: s.assets,
     pages: s.kill ? [] : [...s.pages].sort(),
+    fresh: s.kill ? [] : (s.fresh ?? []),
   })
   return minifyScript(
     fill(readScript('sw.js'), /\/\*settings\*\/ \{[^\n]*\}/, `/*settings*/ ${settings}`, 'sw.js'),

@@ -4,8 +4,16 @@
 // (cr-8-T14a) In the page's language.
 import { paths, tehranDate, type StaffConfirmVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
-import { Icon } from '../../components/icons.js'
-import { Csrf, FieldErr, StaffFrame, Tel, type StaffCtx, type StaffForm } from './parts.js'
+import {
+  rowName,
+  Csrf,
+  FieldErr,
+  Notice,
+  StaffFrame,
+  Tel,
+  type StaffCtx,
+  type StaffForm,
+} from './parts.js'
 import { useStaff, type WithChrome } from './view.js'
 
 export function StaffConfirmPage({
@@ -18,7 +26,7 @@ export function StaffConfirmPage({
   const { t } = s
   const target = vm.target
   const booking = target.kind === 'booking' ? target.booking : null
-  const name = target.kind === 'booking' ? target.booking.name : target.request.name
+  const name = rowName(s.lang, target.kind === 'booking' ? target.booking : target.request)
   const back = s.path(
     booking === null ? paths.staff.requests() : paths.staff.day(tehranDate(booking.startsAt)),
   )
@@ -43,10 +51,9 @@ export function StaffConfirmPage({
         <section className="dialog" data-dialog="" aria-labelledby="dg-h">
           {vm.action === 'cancel' && booking !== null ? (
             <>
-              <h1 id="dg-h">{t.confirm.cancelHeading(booking.name)}</h1>
+              <h1 id="dg-h">{t.confirm.cancelHeading(name)}</h1>
               <p>{s.when(booking.startsAt)}</p>
-              <div className="notice notice--danger">
-                <Icon name="alert" />
+              <Notice kind="warning">
                 <p>
                   <b>{t.confirm.noMessage}</b>
                   {/* (bug cr-8-sit5-functional-2) no phone sentence when no phone is recorded */}
@@ -58,7 +65,7 @@ export function StaffConfirmPage({
                     </>
                   )}
                 </p>
-              </div>
+              </Notice>
               <form className="stack" method="post" action={action} data-staff-action="">
                 <Csrf value={vm.chrome.csrf} />
                 <fieldset
@@ -94,7 +101,7 @@ export function StaffConfirmPage({
                   <FieldErr f={f} field="free" />
                 </fieldset>
                 <div className="btn-row">
-                  <button className="btn btn--danger" type="submit" data-sending={t.sending}>
+                  <button className="btn" type="submit" data-sending={t.sending}>
                     {t.confirm.cancelYes}
                   </button>
                   <a className="btn btn--line" href={back} data-dialog-close="">
@@ -108,10 +115,9 @@ export function StaffConfirmPage({
               <h1 id="dg-h">{t.confirm.deleteHeading(name)}</h1>
               {/* (cr-8-T19; openapi 1.9.0) A booking linked to a record is not deleted (409). */}
               {vm.form.problem === 'linked' ? (
-                <div className="notice notice--danger" role="alert">
-                  <Icon name="alert" />
+                <Notice kind="error" role="alert" focus>
                   <p>{t.visit.linked}</p>
-                </div>
+                </Notice>
               ) : null}
               <p>
                 {booking === null

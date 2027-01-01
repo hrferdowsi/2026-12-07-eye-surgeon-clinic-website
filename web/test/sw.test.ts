@@ -33,13 +33,16 @@ interface Worker {
   stores: Map<string, Cache>
   fetched: string[]
   unregistered: boolean
+  /** The timers it set: their length, and what they do. */
+  timers: { ms: number; fire: () => void }[]
   /** Dispatches a fetch; returns the response it answered with, or null if it let it through. */
   get: (url: string, init?: RequestInit) => Promise<Response | null>
 }
 
 function worker(
   opts: { id?: string; kill?: boolean; pages?: string[] } = {},
-  network: (url: string) => Response = () => new Response('page', { status: 200 }),
+  network: (url: string) => Response | Promise<Response> = () =>
+    new Response('page', { status: 200 }),
 ): Worker {
   const on = new Map<string, Handler>()
   const stores = new Map<string, Cache>()
@@ -49,6 +52,7 @@ function worker(
     stores,
     fetched,
     unregistered: false,
+    timers: [],
     get: async (url, init) => {
       const box: { answer?: Promise<Response> } = {}
       const waits: Promise<unknown>[] = []
@@ -58,7 +62,7 @@ function worker(
         waitUntil: (p: Promise<unknown>) => waits.push(p),
       })
       const res = box.answer === undefined ? null : await box.answer
-      await Promise.all(waits)
+      if (w.timers.length === 0) await Promise.all(waits)
       return res
     },
   }
@@ -84,7 +88,8 @@ function worker(
   }
   const js = serviceWorker({
     buildId: opts.id ?? 'b1',
-    pages: opts.pages ?? ['/', '/en/', '/strabismus/children/'],
+    pages: opts.pages ?? ['/', '/en/', '/about/', '/strabismus/children/'],
+    fresh: ['/', '/en/'],
     assets: '/assets/',
     kill: opts.kill ?? false,
   })
@@ -95,9 +100,9 @@ function worker(
     fetch: (input: string | Request) => {
       const url = typeof input === 'string' ? input : input.url
       fetched.push(url)
-      const res = network(url)
-      return Promise.resolve(res.type === 'default' ? typed(res) : res)
+      return Promise.resolve(network(url)).then((r) => (r.type === 'default' ? typed(r) : r))
     },
+    setTimeout: (fire: () => void, ms: number) => w.timers.push({ ms, fire }),
     URL,
     Set,
     Promise,
@@ -151,11 +156,46 @@ describe('sw.js (node:vm)', () => {
   it('pages: from the network the first time and kept; then the kept copy at once, refreshed for next time', async () => {
     let body = 'v1'
     const w = worker({}, () => new Response(body, { status: 200 }))
-    expect(await (await w.get(`${ORIGIN}/en/`))?.text()).toBe('v1')
+    expect(await (await w.get(`${ORIGIN}/about/`))?.text()).toBe('v1')
     body = 'v2'
-    expect(await (await w.get(`${ORIGIN}/en/`))?.text()).toBe('v1')
-    expect(await (await w.get(`${ORIGIN}/en/`))?.text()).toBe('v2')
-    expect(pathsIn(w.stores.get('pages-b1'))).toEqual(['/en/'])
+    expect(await (await w.get(`${ORIGIN}/about/`))?.text()).toBe('v1')
+    expect(await (await w.get(`${ORIGIN}/about/`))?.text()).toBe('v2')
+    expect(pathsIn(w.stores.get('pages-b1'))).toEqual(['/about/'])
+  })
+
+  for (const path of ['/', '/en/'])
+    it(`cr-11-T118, D56: ${path} is asked for from the network first; the kept copy answers when that fails or has taken 4 s`, async () => {
+      let network: () => Response | Promise<Response> = () => new Response('v1', { status: 200 })
+      const w = worker({}, () => network())
+      const text = async () => (await w.get(`${ORIGIN}${path}`))?.text()
+      expect(await text()).toBe('v1')
+      // another country, or a new release: the new page at once
+      network = () => new Response('v2', { status: 200 })
+      expect(await text()).toBe('v2')
+      // no connection
+      network = () => Promise.reject(new TypeError('offline'))
+      expect(await text()).toBe('v2')
+      // a slow one: nothing until 4 s, then the kept copy; the late answer is kept for next time
+      let arrive: (r: Response) => void = () => undefined
+      network = () => new Promise((resolve) => (arrive = resolve))
+      w.timers.length = 0
+      let shown = ''
+      const slow = text().then((t) => (shown = t ?? ''))
+      await expect.poll(() => w.timers.length).toBe(1)
+      expect(w.timers[0]?.ms).toBe(4000)
+      expect(shown).toBe('')
+      w.timers[0]?.fire()
+      await slow
+      expect(shown).toBe('v2')
+      arrive(new Response('v3', { status: 200 }))
+      const kept = () => w.stores.get('pages-b1')?.match(`${ORIGIN}${path}`)
+      await expect.poll(async () => (await kept())?.text()).toBe('v3')
+    })
+
+  it('with no kept copy, `/` waits for the network however long it takes', async () => {
+    const w = worker()
+    await w.get(`${ORIGIN}/`)
+    expect(w.timers).toHaveLength(0)
   })
 
   it('assets: from the cache first, never fetched twice', async () => {

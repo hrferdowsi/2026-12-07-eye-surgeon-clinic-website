@@ -13,6 +13,7 @@ import { digits, formatPhone, hoursLine, mapLink, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
+import { serviceOn } from './service.js'
 import { footerLinks, type PageContext } from './context.js'
 import { Icon } from './icons.js'
 
@@ -117,8 +118,10 @@ export function ProfileLine({
   )
 }
 
-/** What the footer says about where the office is (DS-1, DS-2). */
-export type FooterPlace = 'address' | 'link' | 'none'
+/** What the footer says about where the office is (DS-1, DS-2). `error`: the address, and no line for
+ *  visitors outside Iran. An error page is one file for every state of the online services, and that
+ *  line's words follow the abroad form's (BA-161), so there it could be untrue. */
+export type FooterPlace = 'address' | 'link' | 'none' | 'error'
 
 export function Footer({
   ctx,
@@ -139,7 +142,7 @@ export function Footer({
           <div className="stack">
             <p className="foot__name">{config.doctor.name[lang]}</p>
             <ul className="foot__facts">
-              {place === 'address' ? (
+              {place === 'address' || place === 'error' ? (
                 <li className="foot__addr">
                   <Icon name="pin" />
                   <span>
@@ -172,13 +175,18 @@ export function Footer({
                   <LanguagesLine ctx={ctx} />
                 </span>
               </li>
-              <li className="foot__out">
-                <Icon name="plane" />
-                <span>
-                  {`${t.footer.outside.question} `}
-                  <a href={paths.abroad(lang)}>{t.footer.outside.link}</a>
-                </span>
-              </li>
+              {place === 'error' ? null : (
+                <li className="foot__out">
+                  <Icon name="plane" />
+                  <span>
+                    {`${t.footer.outside.question} `}
+                    {/* (MK-101) names the form only while it is there; else the page */}
+                    <a href={paths.abroad(lang)}>
+                      {serviceOn(ctx, 'abroad') ? t.footer.outside.link : t.home.abroadButton}
+                    </a>
+                  </span>
+                </li>
+              )}
             </ul>
             <ProfileLine ctx={ctx} className="social small soft" />
           </div>

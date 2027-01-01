@@ -58,7 +58,8 @@ function pagesOf(lang: Lang): PageSpec[] {
   ]
   pages.push({
     path: paths.about(lang),
-    places: [MENU, FOOT, { what: 'about rows', within: 'main a.area, main .areas' }],
+    // (cr-11-T87) the page lists his operations in his own words, not the areas' names
+    places: [MENU, FOOT],
     script: true,
   })
   if (core)
@@ -98,7 +99,10 @@ async function look(
     const res = await page.goto(url)
     expect(res?.status(), url).toBe(200)
     await page.evaluate(() => document.fonts.ready)
-    await page.locator('.top .menu summary').click()
+    await page.locator('.top .menu > summary').click()
+    // (cr-11-T86) below 64rem the areas are a closed group under the site's own pages
+    const group = page.locator('.mareas > summary')
+    if (await group.isVisible()) await group.click()
     return await page.evaluate(
       ({ name, places }) => {
         const vw = document.documentElement.clientWidth

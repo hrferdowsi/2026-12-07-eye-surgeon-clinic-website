@@ -14,7 +14,9 @@ test('contract rules 8 and 9: security headers and caching on pages, files, form
   request,
 }) => {
   const cases: [string, number, RegExp][] = [
-    ['/', 200, /^no-cache$/],
+    // (cr-11, Q18) `/` differs by visitor: only that visitor's browser may keep it.
+    ['/', 200, /^private, no-cache$/],
+    ['/fa/', 200, /^no-cache$/],
     ['/en/about/', 200, /^no-cache$/],
     ['/sitemap.xml', 200, /^no-cache$/],
     ['/robots.txt', 200, /^no-cache$/],

@@ -93,7 +93,7 @@ test('DS-38, Motion 6: the photograph still sinks and dims as the page scrolls; 
   const page = await context.newPage()
   try {
     await page.setViewportSize({ width: 360, height: 640 })
-    await page.goto(`${baseUrl('sample')}/`)
+    await page.goto(`${baseUrl('sample')}/fa/`)
     await settle(page)
     const at = (top: number) =>
       page.evaluate(async (t) => {

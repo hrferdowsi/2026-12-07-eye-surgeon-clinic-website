@@ -7,13 +7,13 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { portalPaths, type CoreLang } from '@clinic/shared'
-import { PATIENT_NUMBERS, PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
+import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
 import { portalStaffStates, PATIENT_ROWS } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
-import { staffEn, staffFa } from '../src/i18n/staff.js'
 import { portalDict } from '../src/i18n/portal.js'
+import { staffEn, staffFa } from '../src/i18n/staff.js'
 import { createRenderer } from '../src/renderer.js'
 import type { WebRenderer } from '../src/renderer-core.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -30,6 +30,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -47,8 +48,6 @@ const page = (lang: CoreLang, id: string) => {
 const body = (html: string) =>
   html.slice(html.indexOf('<body')).replace(/<template\b[\s\S]*?<\/template>/g, '')
 const forms = (html: string) => [...body(html).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)]
-/** The search form under the sections: the one with class psearch. */
-const psearch = (html: string) => forms(html).find((m) => (m[1] ?? '').includes('class="psearch'))
 const text = (html: string) =>
   html
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')
@@ -60,62 +59,23 @@ const rows = (html: string) => {
   return [...(sec?.[1] ?? '').matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1] ?? '')
 }
 
-/** Pages that carry the search under the sections (the mockup leaves it off the search page). */
-const WITH_SEARCH = [
-  'day',
-  'day-empty',
-  'requests',
-  'closures',
-  'week',
-  'booking-new',
-  'edit-booking',
-  'cancel',
-]
-
-describe('cr-8-T14b, DS-61: the patient search under the sections on every staff page', () => {
-  it('a labelled search field, sent by POST to the find path of the page language', () => {
-    for (const lang of LANGS)
-      for (const who of ['portal-staff', 'portal-doctor'])
-        for (const id of WITH_SEARCH) {
-          const key = `${lang}/${who}-${id}`
-          if (!pages.has(key)) continue
-          const html = page(lang, `${who}-${id}`)
-          const form = psearch(html)
-          expect(form, key).toBeDefined()
-          const attrs = form?.[1] ?? ''
-          const inner = form?.[2] ?? ''
-          expect(attrs, key).toContain('role="search"')
-          expect(attrs, key).toContain('method="post"')
-          expect(attrs, key).toContain(`action="${portalPaths.staff.find(lang)}"`)
-          expect(inner, key).toContain('name="csrf"')
-          const input = /<input\b[^>]*name="q"[^>]*>/.exec(inner)?.[0] ?? ''
-          expect(input, key).toContain('type="search"')
-          const idAttr = /\sid="([^"]+)"/.exec(input)?.[1] ?? ''
-          expect(inner, key).toContain(`<label class="label small" for="${idAttr}"`)
-          expect(text(inner), key).toContain(portalDict(lang).search.label)
-        }
+describe('cr-11-T37, cr-11-43, MK-71: the search is on the Patients page and nowhere else', () => {
+  it('no staff or patient page has a search field or a search button outside its main region', () => {
+    for (const [key, html] of pages) {
+      if (!html.includes('class="ptop')) continue
+      const whole = body(html)
+      const chrome = whole.slice(0, whole.indexOf('<main'))
+      expect(chrome, key).not.toMatch(/type="search"|role="search"|name="q"/)
+      expect(html, key).not.toContain('psearch')
+    }
   })
 
-  it('the search sits between the sections and main, once', () => {
-    const html = body(page('en', 'portal-staff-day'))
-    const nav = html.indexOf('class="tabs"')
-    const search = html.indexOf('class="psearch')
-    const main = html.indexOf('<main')
-    expect(nav).toBeGreaterThan(0)
-    expect(search).toBeGreaterThan(nav)
-    expect(main).toBeGreaterThan(search)
-    expect(html.match(/class="psearch/g)?.length).toBe(1)
-  })
-})
-
-describe('cr-8-T14b, staff.fa.html#day: one search on the day page', () => {
-  it('in the portal chrome the day has no find form of its own; the cr-7 day keeps it', () => {
-    for (const lang of LANGS)
-      for (const id of ['portal-staff-day', 'portal-doctor-day', 'portal-staff-day-empty']) {
-        const html = page(lang, id)
-        expect(html.match(/role="search"/g)?.length, `${lang}/${id}`).toBe(1)
-        expect(html, id).not.toContain(dict(lang).day.findLabel)
-      }
+  it('the day page has no find form of its own in the portal; the Patients page has one', () => {
+    for (const lang of LANGS) {
+      for (const id of ['portal-staff-day', 'portal-doctor-day', 'portal-staff-day-empty'])
+        expect(page(lang, id), `${lang}/${id}`).not.toContain('role="search"')
+      expect(page(lang, 'portal-staff-patients').match(/role="search"/g)?.length).toBe(1)
+    }
   })
 })
 
@@ -138,33 +98,34 @@ describe('cr-8-T14b criterion 2: searching never puts the term in the address', 
 })
 
 describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
-  it('each row: the name as a link to the record, the number 3+4 left to right in page digits', () => {
-    const grouped = { fa: '۲۰۰ ۰۰۱۱', en: '200 0011' }
+  it('each row: the name as a link to the record, the number in one run, left to right, in page digits', () => {
+    const shown = { fa: '۲۰۰۰۰۱۱', en: '2000011' }
     for (const lang of LANGS) {
       const list = rows(page(lang, 'portal-staff-patients'))
       expect(list.length, lang).toBe(PATIENT_ROWS.filter((p) => !p.archived).length)
       const first = list[0] ?? ''
       expect(first).toContain(`href="${portalPaths.staff.patient(lang, 11)}"`)
-      expect(first).toContain(`<bdi dir="ltr">${grouped[lang]}</bdi>`)
+      expect(first).toContain(`<bdi class="code" dir="ltr">${shown[lang]}</bdi>`)
       expect(text(first)).toContain(dict(lang).patients.number)
-      // No other digits than the page's (the Latin name aside).
+      // No other digits than the page's.
       if (lang === 'fa') expect(text(first)).not.toMatch(/[0-9]/)
       else expect(text(first)).not.toMatch(/[۰-۹]/)
-      expect(first).not.toContain(PATIENT_NUMBERS.mother)
     }
   })
-  it('birth year and phone where known; the marks in words', () => {
+  it('cr-11-T48, DS-116, Q17: birth year and the last four digits where known, never the whole phone; the marks in words', () => {
     for (const lang of LANGS) {
       const t = dict(lang)
       const [a = '', b = '', c = ''] = rows(page(lang, 'portal-staff-patients'))
       expect(text(a)).toContain(t.patients.born(lang === 'fa' ? '۱۳۶۷' : '1988'))
-      expect(a).toContain('href="tel:+989120000011"')
+      const end = `${portalDict(lang).combo.tel} ${lang === 'fa' ? '۰۰۱۱' : '0011'}`
+      expect(text(a)).toContain(end)
+      expect(page(lang, 'portal-staff-patients')).not.toMatch(/tel:\+98|912[ \d]*0011/)
       expect(text(a)).toContain(t.patients.verified)
       expect(text(a)).toContain(`${t.patients.stage}: ${t.patients.stages.surgery_booked}`)
       expect(text(b)).toContain(t.patients.unverified)
       expect(text(b)).toContain(t.patients.duplicate)
       expect(text(b)).not.toContain(t.patients.stage)
-      expect(c).not.toContain('href="tel:')
+      expect(text(c)).not.toContain(portalDict(lang).combo.tel)
       expect(text(c)).not.toContain(t.patients.born(''))
     }
   })
@@ -173,7 +134,7 @@ describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
       const t = dict(lang)
       expect(page(lang, 'portal-staff-patients')).toMatch(
         new RegExp(
-          `<h2 id="find-p"[^>]*role="status"[^>]*>${t.patients.found(lang === 'fa' ? '۳' : '3')}`,
+          `<h2 id="find-p"[^>]*role="status"[^>]*>${t.patients.found(lang === 'fa' ? '۳' : '3', 'نمونه', false)}`,
         ),
       )
       const none = page(lang, 'portal-staff-patients-none')
@@ -181,9 +142,11 @@ describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
       expect(none).toContain(`href="${portalPaths.staff.newPatient(lang)}"`)
       // A doctor creates no record.
       if (pages.has(`${lang}/portal-doctor-patients-none`))
-        expect(page(lang, 'portal-doctor-patients-none')).not.toContain(
-          portalPaths.staff.newPatient(lang),
-        )
+        // (cr-11-T48) The look-up's own `hidden` button aside: combo.js presses it only for the
+        // line "create" of the suggestions, which the server never sends to a doctor.
+        expect(
+          page(lang, 'portal-doctor-patients-none').replace(/<button hidden=""[^>]*>/g, ''),
+        ).not.toContain(portalPaths.staff.newPatient(lang))
     }
   })
   it('"include archived" is a labelled tick, kept when sent; archived rows are marked', () => {
@@ -209,6 +172,51 @@ describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
       const html = page(lang, 'portal-staff-patients-short')
       expect(text(html)).toContain(dict(lang).patients.errors.too_short ?? '')
       expect(html).toMatch(/name="q"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*name="q"/)
+    }
+  })
+  it('cr-11-T48, DS-116, DS-135: the look-up of the design system, the button to create level with the heading, combo.js on this page only', () => {
+    for (const lang of LANGS) {
+      const w = portalDict(lang).combo
+      const html = page(lang, 'portal-staff-patients')
+      expect(html).toContain(`data-combo="${portalPaths.staff.suggest(lang, 'patients')}"`)
+      expect(html).toContain('data-place="find"')
+      expect(html).toContain(
+        `data-open="${portalPaths.staff.patient(lang, 0).replace('/0/', '/*/')}"`,
+      )
+      expect(html).toContain(`<label class="label" for="f-q">${w.patients.label}</label>`)
+      expect(html).toContain(`<p class="hint" id="f-q-h">${w.patients.hint}</p>`)
+      expect(html).toMatch(/<script[^>]*combo\.[0-9a-f]+\.js/)
+      expect(page(lang, 'record-new')).not.toMatch(/<script[^>]*combo\./)
+      const bar = /<div class="vbar">([\s\S]*?)<form/.exec(html)?.[1] ?? ''
+      expect(bar).toContain(`href="${portalPaths.staff.newPatient(lang)}"`)
+      if (pages.has(`${lang}/portal-doctor-patients-none`))
+        expect(page(lang, 'portal-doctor-patients-none')).not.toContain(dict(lang).patients.create)
+    }
+  })
+  it('cr-11-T48, BA-126: nothing found sends the typed name to the new record by POST', () => {
+    for (const lang of LANGS) {
+      const form = forms(page(lang, 'portal-staff-patients-none')).find((m) =>
+        (m[2] ?? '').includes('name="start"'),
+      )
+      const made = forms(page(lang, 'portal-staff-patients-none')).filter((m) =>
+        (m[1] ?? '').includes(`action="${portalPaths.staff.newPatient(lang)}"`),
+      )
+      expect(form).toBeDefined()
+      expect(made).toHaveLength(1)
+      expect(made[0]?.[1]).toContain('method="post"')
+      expect(made[0]?.[2]).toContain('name="start" value="on"')
+      expect(made[0]?.[2]).toContain('name="q" value="ناشناس"')
+    }
+  })
+  it('cr-11-T48, Q17: too many searches: said once, taking focus; no rows, not "nobody", the text kept', () => {
+    for (const lang of LANGS) {
+      const t = dict(lang).patients
+      const html = page(lang, 'portal-staff-patients-limited')
+      expect(html).toMatch(/class="notice notice--danger" role="alert" tabindex="-1"/i)
+      expect(text(html)).toContain(t.limited)
+      expect(text(html)).not.toContain(t.none)
+      expect(rows(html)).toHaveLength(0)
+      expect(html).toMatch(/<input[^>]*name="q"[^>]*value="نمونه"/)
     }
   })
 })

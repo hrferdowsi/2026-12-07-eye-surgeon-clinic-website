@@ -43,7 +43,7 @@ async function header(page: Page): Promise<Row> {
     let bottom = Infinity
     for (const [name, el] of [
       ['name', pick('.top .brand')],
-      ['menu', pick('.top .menu summary')],
+      ['menu', pick('.top .menu > summary')],
     ] as const) {
       const r = el.getBoundingClientRect()
       top = Math.max(top, r.top)
@@ -80,12 +80,11 @@ for (const { path } of PAGES)
       })
     }
 
-// cr-1 (Decisions cr-1 2, 4): the English role is 47 letters and there are five areas. (cr-4-5)
-// Under 48rem the strip's 45 px are given back: the header row under the strip is 52 px, not 60;
-// the English role line makes it 55 px in the design's stand-in font ("Measurements", cr-4).
+// (cr-4-5) Under 48rem the strip's 45 px are given back: the header row under the strip is 52 px.
+// (cr-11-T97, DS-151) The mark and the full name come first; the English role line is not shown.
 for (const variant of ['sample', 'filled'] as const) {
   for (const width of WIDTHS)
-    test(`R12a, cr-1-3, DS-94: the English header row under the strip is at most 60 px at ${String(width)} px with the longer role (${variant})`, async ({
+    test(`DS-94, DS-151: the English header row under the strip is 52 px at ${String(width)} px, with no role line (${variant})`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 640 })
@@ -93,9 +92,8 @@ for (const variant of ['sample', 'filled'] as const) {
       const row = await header(page)
       expect(row.past).toEqual([])
       expect(row.rows).toBe(1)
-      expect(row.height).toBeGreaterThanOrEqual(52)
-      expect(row.height).toBeLessThanOrEqual(60)
-      expect(row.role).toBeGreaterThanOrEqual(12)
+      expect(row.height).toBe(52)
+      expect(row.role).toBe(0)
     })
 }
 
@@ -139,10 +137,13 @@ interface Ds28 {
 }
 
 async function ds28(page: Page): Promise<Ds28> {
-  await page.locator('.top .menu summary').click()
+  await page.locator('.top .menu > summary').click()
   await expect(page.locator('.top .menu__panel a').first()).toBeVisible()
+  // (cr-11-T86) Below 64rem the areas are one closed row.
+  const row = page.locator('.top .mareas > summary')
+  if (await row.isVisible()) await row.click()
   return page.evaluate(() => {
-    const menu = document.querySelector<HTMLElement>('.top .menu summary')
+    const menu = document.querySelector<HTMLElement>('.top .menu > summary')
     const m = menu?.getBoundingClientRect()
     const onRow = (s: string) => {
       const el = document.querySelector<HTMLElement>(s)
@@ -150,9 +151,11 @@ async function ds28(page: Page): Promise<Ds28> {
       const r = el.getBoundingClientRect()
       return r.width > 0 && r.top < m.bottom && r.bottom > m.top
     }
-    const first = document.querySelector('.top .menu__panel .mgroup__h > span')
+    const first = [...document.querySelectorAll('.top .menu__panel .mgroup__h > span')].find((x) =>
+      x.checkVisibility(),
+    )
     let firstLines = 0
-    if (first !== null) {
+    if (first !== undefined) {
       const range = document.createRange()
       range.selectNodeContents(first)
       firstLines = new Set([...range.getClientRects()].map((r) => Math.round(r.bottom))).size
@@ -163,9 +166,9 @@ async function ds28(page: Page): Promise<Ds28> {
       height: document.querySelector('.top .top__in')?.getBoundingClientRect().height ?? 0,
       callRow: onRow('.top .top__call'),
       bookRow: onRow('.top .top__book'),
-      items: [...document.querySelectorAll('.top .menu__panel .mgroup__h')].map((a) =>
-        a.textContent.trim(),
-      ),
+      items: [...document.querySelectorAll('.top .menu__panel .mgroup__h')]
+        .filter((a) => a.checkVisibility())
+        .map((a) => a.textContent.trim()),
       firstLines,
       scroll: document.documentElement.scrollWidth,
     }
@@ -175,7 +178,7 @@ async function ds28(page: Page): Promise<Ds28> {
 for (const variant of ['sample', 'filled'] as const)
   for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
     for (const home of [false, true])
-      test(`DS-28, R12a: no row of links, the menu button at every width, the areas first, call and book on its row (${lang}, ${home ? 'home' : 'inner page'}, ${variant})`, async ({
+      test(`DS-28, R12a: no row of links, the menu button at every width, the six areas, call and book on its row (${lang}, ${home ? 'home' : 'inner page'}, ${variant})`, async ({
         page,
       }) => {
         const names = areaNames(lang)
@@ -189,15 +192,13 @@ for (const variant of ['sample', 'filled'] as const)
           expect(seen.nav, at).toBe(0)
           expect(seen.menu, at).toBe(true)
           expect(seen.items.slice(0, names.length), at).toEqual(names)
-          // (cr-4, DS-34) Beside its drawing the Tajik name takes two lines, as in the design's
-          // own mockups at 360 and 1280 px (shots/cr-4/menu.home.tg.360.png, .1280.png); the
-          // others keep one line.
-          if (lang === 'tg')
-            expect(
-              seen.firstLines,
-              `${at}: «${names[0] ?? ''}» on two lines at most`,
-            ).toBeLessThanOrEqual(2)
-          else expect(seen.firstLines, `${at}: «${names[0] ?? ''}» on one line`).toBe(1)
+          // (cr-4, DS-34; cr-11-T86) Beside its drawing the Tajik name takes two lines; the others
+          // keep one, but where three columns stand beside the site's pages on a small screen.
+          const most = lang === 'tg' || width === 1024 || width === 1120 ? 2 : 1
+          expect(
+            seen.firstLines,
+            `${at}: «${names[0] ?? ''}» on ${String(most)} line(s) at most`,
+          ).toBeLessThanOrEqual(most)
           expect(seen.scroll, at).toBeLessThanOrEqual(width)
           const callFrom = home ? 1120 : 768
           expect(seen.callRow, `${at}: call on the menu's row`).toBe(width >= callFrom)

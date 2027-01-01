@@ -4,8 +4,10 @@
 // open one of portalBase. A booking or record id in a body that is not linked to the session's
 // login (the acted-as one while acting) answers 404 (P9). No answer here holds a payment, a note
 // or a staff message: the view models have no place for them and no query reads them.
+import { instantAt } from '@clinic/backend/pure'
 import {
   CHANGEABLE_FIELDS,
+  CHANGEABLE_NAME_FIELDS,
   changeRequestForm,
   jalaliOf,
   one,
@@ -20,12 +22,14 @@ import {
   type PortalChangeVM,
   type PortalFieldName,
   type PortalVisitRowVM,
+  tehranDate,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import {
   changeRequestsOf,
   changeRequestStatement,
   freeFollowUpStatement,
+  isLiveRecord,
   linkedBooking,
   patientById,
   portalCancelStatement,
@@ -33,14 +37,23 @@ import {
   type PatientRow,
   type PortalVisitRow,
 } from '../db/index.js'
-import { losesLastContact } from '../office/requests.js'
+import { eraseStateOf } from '../db/sealed.js'
+import { losesLastContact, raiseStatements } from '../office/requests.js'
 import { detailsVM, fieldsOf } from '../records/index.js'
-import { portalBase } from './portal.js'
+import { namesAnotherRecord, portalBase } from './portal.js'
 import { portalPage, portalRenderer } from './portal-kit.js'
-import { actingAdminOf, actorOf, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
+import {
+  actingAdminOf,
+  actorOf,
+  forbiddenIn,
+  noticeFor,
+  notFoundIn,
+  sessionOf,
+} from './portal-staff.js'
+import { servicesOf } from './online.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
-import { onlyMethods } from './staff-kit.js'
+import { getRedirect, onlyMethods } from './staff-kit.js'
 
 /** R72: a visit can be cancelled until 2 hours before it starts. */
 export const CANCEL_BEFORE = 2 * 3600
@@ -65,6 +78,7 @@ export function visitRowVM(ctx: Ctx, lang: CoreLang, v: PortalVisitRow): PortalV
       title: v.title,
     },
     reason: v.reason,
+    mustChange: v.must_change === 1,
     status: v.status === 'cancelled' ? 'cancelled' : (v.visit_state ?? 'booked'),
     cancellable:
       v.status === 'booked' && v.visit_state === null && v.starts_at - ctx.now >= CANCEL_BEFORE,
@@ -76,16 +90,19 @@ function registerVisits(routes: RouteTable, lang: CoreLang): void {
     portalPaths.portal.visits(lang),
     async ({ ctx }) => {
       const base = await portalBase(ctx, sessionOf(ctx), lang)
-      const visits =
+      const [visits, services] = await Promise.all([
         base.open === null
           ? { upcoming: [], past: [] }
-          : await visitsOf(ctx.db, base.open.id, ctx.now, VISITS_MAX)
+          : visitsOf(ctx.db, base.open.id, ctx.now, VISITS_MAX),
+        servicesOf(ctx, 'portal', lang),
+      ])
       return portalPage(
         200,
         portalRenderer(ctx).portal.visits({
           ...base,
           upcoming: visits.upcoming.map((v) => visitRowVM(ctx, lang, v)),
           past: visits.past.map((v) => visitRowVM(ctx, lang, v)),
+          switches: services.switches,
         }),
       )
     },
@@ -120,7 +137,7 @@ function registerCancel(routes: RouteTable, lang: CoreLang): void {
       if (one(body, 'confirm') !== 'yes') return page(200, null)
       const [changed] = await ctx.db.batch([
         portalCancelStatement(ctx.db, login, v.id, ctx.now, latest),
-        audit(ctx, 'booking_cancel', { patient: v.patient_id, afterChange: true }),
+        audit(ctx, 'booking_cancel', { patient: { booking: v.id }, afterChange: true }),
         freeFollowUpStatement(ctx.db, v.id),
       ])
       if (changed?.meta.changes !== 1) {
@@ -145,14 +162,22 @@ function rowsOf(proposed: string): ChangeRowVM[] {
   }
 }
 
+/** (cr-11, Q1) Every field a change request holds; cr-11-T63 makes one list of the two. */
+export const ALL_CHANGEABLE = [...CHANGEABLE_FIELDS, ...CHANGEABLE_NAME_FIELDS] as const
+type ChangeableField = (typeof ALL_CHANGEABLE)[number]
+
 /** The stored column of each field a patient may ask to change (BA-75: never the patient number,
  *  notes, language or referral). */
 export const COLUMN_OF: Record<
-  (typeof CHANGEABLE_FIELDS)[number],
+  ChangeableField,
   keyof ReturnType<typeof fieldsOf> & keyof PatientRow
 > = {
   first: 'first_name',
   last: 'last_name',
+  first_en: 'first_name_en',
+  last_en: 'last_name_en',
+  em_first: 'em_first',
+  em_last: 'em_last',
   father: 'father_name',
   nid: 'national_code',
   passport: 'passport_no',
@@ -192,6 +217,10 @@ function formValuesOf(p: PatientRow, lang: CoreLang): Record<string, string> {
   return {
     first: p.first_name,
     last: p.last_name,
+    first_en: p.first_name_en,
+    last_en: p.last_name_en,
+    // The pair only when the record has both; otherwise its one name, checked by the old rule.
+    ...(p.em_first !== '' && p.em_last !== '' ? { em_first: p.em_first, em_last: p.em_last } : {}),
     father: p.father_name,
     nid: p.national_code ?? '',
     passport: p.passport_no ?? '',
@@ -218,7 +247,9 @@ function formValuesOf(p: PatientRow, lang: CoreLang): Record<string, string> {
 }
 
 const SENT_NAMES = new Set<string>([
-  ...CHANGEABLE_FIELDS.filter((f) => f !== 'birth'),
+  ...ALL_CHANGEABLE.filter((f) => f !== 'birth'),
+  // (cr-11, Q2) The parts beside each number.
+  ...['tel', 'landline', 'em_tel'].flatMap((f) => [`${f}_country`, `${f}_cc`, `${f}_was`]),
   'birth_year',
   'birth_month',
   'birth_day',
@@ -227,7 +258,14 @@ const SENT_NAMES = new Set<string>([
 /** The ChangeRequestForm fields sent, over the record's own values; anything else is ignored. */
 function mergedBody(p: PatientRow, lang: CoreLang, body: FormBody): FormBody {
   const sent = Object.fromEntries(Object.entries(body).filter(([name]) => SENT_NAMES.has(name)))
-  return { ...formValuesOf(p, lang), ...sent }
+  const record = formValuesOf(p, lang)
+  // (cr-11) One of the two ways of naming the emergency contact stands: the one sent.
+  if ('em_first' in sent || 'em_last' in sent) delete record.em_name
+  else if ('em_name' in sent) {
+    delete record.em_first
+    delete record.em_last
+  }
+  return { ...record, ...sent }
 }
 
 const shown = (v: string | null): string => v ?? ''
@@ -239,31 +277,101 @@ async function openRecord(ctx: Ctx, lang: CoreLang) {
   return { base, p }
 }
 
+/** PortalDetailsVM of the open record. */
+async function detailsPage(
+  ctx: Ctx,
+  status: number,
+  base: Awaited<ReturnType<typeof portalBase>>,
+  p: PatientRow,
+  problem: 'other_record' | null = null,
+): Promise<Response> {
+  const [requests, erasure] = await Promise.all([
+    changeRequestsOf(ctx.db, p.id),
+    eraseStateOf(ctx.db, p.id),
+  ])
+  return portalPage(
+    status,
+    portalRenderer(ctx).portal.details({
+      ...base,
+      details: detailsVM(p),
+      waiting:
+        requests.open === null
+          ? null
+          : { at: instant(requests.open.created_at), rows: rowsOf(requests.open.proposed) },
+      declined:
+        requests.declined === null
+          ? null
+          : {
+              at: instant(requests.declined.decided_at ?? requests.declined.created_at),
+              reply: requests.declined.reply,
+            },
+      eraseWaiting: erasure.waiting,
+      eraseDeclined:
+        erasure.declined === null
+          ? null
+          : { at: instant(erasure.declined.at), reply: erasure.declined.reply },
+      ...(problem === null ? {} : { problem }),
+    }),
+  )
+}
+
+/** (cr-11-T45, R103) A patient asks the office to delete the open record's information: one
+ *  request to the admin, nothing deleted. Refused while acting (Q10); one open per record. */
+function registerEraseRequest(routes: RouteTable, lang: CoreLang): void {
+  const path = portalPaths.portal.erase(lang)
+  const details = portalPaths.portal.details(lang)
+  getRedirect(routes, path, details)
+  routes.post(
+    path,
+    async ({ ctx, body }) => {
+      const session = sessionOf(ctx)
+      if (session.actingAs !== null) return forbiddenIn(ctx, lang)
+      const { base, p } = await openRecord(ctx, lang)
+      // (Q11 d, bug cr-11-sit7-pen-02) The open record is gone: nothing was sent.
+      if (p === null) return notFoundIn(ctx, lang)
+      // Nothing is asked from a page drawn for another record than the open one (contract 1.27.10),
+      // nor without the page's button, which is the confirmation.
+      if (namesAnotherRecord(body, p.id)) return detailsPage(ctx, 409, base, p, 'other_record')
+      if (one(body, 'sure') !== 'yes') return detailsPage(ctx, 422, base, p)
+      const [made] = await ctx.db.batch([
+        ...raiseStatements(
+          ctx.db,
+          {
+            kind: 'delete',
+            patient: p.id,
+            otherPatient: null,
+            reason: '',
+            erase: true,
+            onlyOne: true,
+          },
+          { author: actorOf(session), actingAdmin: null, at: ctx.now },
+        ),
+        audit(ctx, 'admin_request_raise', {
+          patient: p.id,
+          fields: ['delete', 'erase'],
+          afterChange: true,
+        }),
+      ])
+      if (made?.meta.changes !== 1) {
+        // Deleted meanwhile (Q11 d): 404; else a like request is waiting.
+        if (!(await isLiveRecord(ctx.db, p.id))) return notFoundIn(ctx, lang)
+        return detailsPage(ctx, 409, base, p)
+      }
+      await noticeFor(ctx, 'erase_asked').run()
+      return seeOther(details)
+    },
+    'portal.erase_request',
+  )
+  onlyMethods(routes, path, true)
+}
+
 function registerDetails(routes: RouteTable, lang: CoreLang): void {
   routes.get(
     portalPaths.portal.details(lang),
     async ({ ctx }) => {
       const { base, p } = await openRecord(ctx, lang)
       if (p === null) return seeOther(portalPaths.portal.home(lang))
-      const requests = await changeRequestsOf(ctx.db, p.id)
-      return portalPage(
-        200,
-        portalRenderer(ctx).portal.details({
-          ...base,
-          details: detailsVM(p),
-          waiting:
-            requests.open === null
-              ? null
-              : { at: instant(requests.open.created_at), rows: rowsOf(requests.open.proposed) },
-          declined:
-            requests.declined === null
-              ? null
-              : {
-                  at: instant(requests.declined.decided_at ?? requests.declined.created_at),
-                  reply: requests.declined.reply,
-                },
-        }),
-      )
+      return detailsPage(ctx, 200, base, p)
     },
     'portal.view',
   )
@@ -298,14 +406,25 @@ function registerDetails(routes: RouteTable, lang: CoreLang): void {
       const session = sessionOf(ctx)
       const open = await openRecord(ctx, lang)
       const p = open.p
-      if (p === null) return seeOther(portalPaths.portal.home(lang))
-      const form = changeRequestForm(ctx.config, mergedBody(p, lang, body), lang)
+      // (Q11 d, bug cr-11-sit7-pen-02) The open record is gone: nothing was sent.
+      if (p === null) return notFoundIn(ctx, lang)
+      // Before anything is read from the body: what was typed belongs to the other person.
+      if (namesAnotherRecord(body, p.id)) {
+        return page(ctx, 409, open, { values: {}, errors: [], problem: 'other_record' })
+      }
+      const merged = mergedBody(p, lang, body)
+      const form = changeRequestForm(ctx.config, merged, lang, tehranDate(instantAt(ctx.now)))
       if (!form.ok) {
         return page(ctx, 422, open, { values: form.values, errors: form.errors, problem: null })
       }
       // The record's language and referral are not the patient's to change (BA-75).
       const asked = fieldsOf({ ...form.data, lang: '', source: null, refName: '' })
-      const rows: ChangeRowVM[] = CHANGEABLE_FIELDS.flatMap((field) => {
+      // The emergency contact's name is compared as it was sent: the pair, or the one name.
+      const paired = 'em_first' in merged || 'em_last' in merged
+      const skipped = (field: ChangeableField): boolean =>
+        paired ? field === 'em_name' : field === 'em_first' || field === 'em_last'
+      const rows: ChangeRowVM[] = ALL_CHANGEABLE.flatMap((field) => {
+        if (skipped(field)) return []
         const column = COLUMN_OF[field]
         const old = shown(p[column])
         const wanted = shown(asked[column])
@@ -342,6 +461,7 @@ function registerDetails(routes: RouteTable, lang: CoreLang): void {
         }),
       ])
       if (made?.meta.changes !== 1) {
+        if (!(await isLiveRecord(ctx.db, p.id))) return notFoundIn(ctx, lang)
         return page(ctx, 409, open, { values, errors: [], problem: 'already_waiting' })
       }
       await noticeFor(ctx, 'change_sent').run()
@@ -356,4 +476,5 @@ export function registerPortalPages(routes: RouteTable, lang: CoreLang): void {
   registerVisits(routes, lang)
   registerCancel(routes, lang)
   registerDetails(routes, lang)
+  registerEraseRequest(routes, lang)
 }

@@ -37,6 +37,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -90,7 +91,7 @@ describe('cr-8-T14a: every cr-7 staff state in the portal chrome', () => {
         const html = page(lang, `portal-staff-${id}`)
         expect(html, id).toContain(`<html lang="${lang}" dir="${lang === 'fa' ? 'rtl' : 'ltr'}"`)
         expect(html, id).toContain('class="staff portal"')
-        expect(html, id).toContain('class="staff-top__me"')
+        expect(html, id).toContain('<details class="me"')
         expect(html, id).toContain(`aria-label="${portalDict(lang).navStaff}"`)
         expect(html, id).toMatch(/<script[^>]+src="\/assets\/forms\.[^"]+\.js"/)
         expect(html, id).toMatch(/<script[^>]+src="\/assets\/session\.[^"]+\.js"/)
@@ -153,7 +154,13 @@ describe('cr-8-T14a, W13 (design-spec "Staff", bug cr-7-sit1-regression-1): the 
       ...main
         .replace(/<template\b[\s\S]*?<\/template>/g, '')
         .matchAll(/<(p|div)\b[^>]*role="status"[^>]*>([\s\S]*?)<\/\1>/g),
-    ].map((m) => (m[2] ?? '').replace(/<[^>]+>/g, '').trim())
+    ].map((m) =>
+      (m[2] ?? '')
+        // (cr-11-T117) the hidden word of the message's kind
+        .replace(/<span class="vh">[^<]*<\/span>/, '')
+        .replace(/<[^>]+>/g, '')
+        .trim(),
+    )
   }
   it('the fixture chrome is as the backend sends it: both StaffChromeVM and PortalChromeVM, with done set', () => {
     const chrome = portalStaffChromeOf('en', 'assistant')({ done: 'deleted' })
@@ -302,12 +309,29 @@ describe('cr-8-T14a: StaffChromeVM keeps the cr-7 Persian frame until the type s
   })
 })
 
+describe('bug cr-11-sit2-functional-3-01: every look-up of patients says where it stands', () => {
+  it('data-place, one of the contract’s, on every state: without it the server answers 422', () => {
+    const places = new Set<string>()
+    for (const [id, html] of pages)
+      for (const [root] of html.matchAll(
+        /<div[^>]*data-combo="[^"]*\/suggest\/patients\/"[^>]*>/g,
+      )) {
+        const place = / data-place="([^"]*)"/.exec(root)?.[1] ?? ''
+        expect(['find', 'visit', 'check_in', 'message', 'merge'], id).toContain(place)
+        places.add(place)
+      }
+    expect(places).toContain('message')
+  })
+})
+
 describe('cr-8-T14a: budgets (standards section 10; a portal page)', () => {
   // (cr-8-T45) Brotli at the highest level on every state takes about 17 s alone and passed 30 s
   // when the whole suite ran in parallel: the time limit is the test's, the budget is unchanged.
-  it('HTML with its inlined stylesheet under 25 kB Brotli on every state', () => {
-    for (const [id, html] of pages) expect(br(html), id).toBeLessThan(25_000)
-  }, 120_000)
+  // (cr-11, standards 13h, architecture section 8) 28 kB for portal and staff pages, in place of
+  // section 10's 25; tools/perf-budgets.mjs holds the built pages to the same number.
+  it('HTML with its inlined stylesheet under 28 kB Brotli on every state', () => {
+    for (const [id, html] of pages) expect(br(html), id).toBeLessThan(28_000)
+  }, 300_000)
   it('forms.js and session.js together under 5 kB Brotli', () => {
     const js = (name: string) => {
       const served = build.manifest.assets[name]

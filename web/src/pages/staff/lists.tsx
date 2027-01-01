@@ -23,7 +23,7 @@ import {
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
-import { PortalFindPage } from './find.js'
+import { CallRow, PortalFindPage } from './find.js'
 import { useStaff, type WithChrome } from './view.js'
 
 export function StaffSignInPage({
@@ -48,12 +48,12 @@ export function StaffSignInPage({
         <h1>{t.signIn.heading}</h1>
         <form className="form" method="post" action={paths.staff.signIn()}>
           {vm.problem === 'wrong' || vm.problem === 'locked' ? (
-            <Notice danger role="alert">
+            <Notice kind="error" role="alert">
               <p>{vm.problem === 'wrong' ? t.signIn.wrong : t.signIn.locked}</p>
             </Notice>
           ) : null}
           {vm.problem === 'ended' ? (
-            <Notice icon="lock" role="status">
+            <Notice role="status">
               <p>{t.signIn.ended}</p>
             </Notice>
           ) : null}
@@ -109,6 +109,7 @@ export function StaffRequestsPage({
 }): ReactElement {
   const s = useStaff()
   const { t, n } = s
+  const Row = s.portal === null ? RequestRow : CallRow
   const page = (p: number) => s.path(p === 1 ? paths.staff.requests() : paths.staff.requestsPage(p))
   return (
     <StaffFrame chrome={vm.chrome} tab="requests">
@@ -125,7 +126,7 @@ export function StaffRequestsPage({
       ) : (
         <ol className="rows">
           {vm.items.map((r) => (
-            <RequestRow key={r.id} ctx={ctx} r={r} csrf={vm.chrome.csrf} />
+            <Row key={r.id} ctx={ctx} r={r} csrf={vm.chrome.csrf} />
           ))}
         </ol>
       )}

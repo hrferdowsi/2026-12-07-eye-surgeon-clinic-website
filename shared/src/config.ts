@@ -4,6 +4,7 @@
 // File paths inside the configuration (licence images, slot photographs) are relative to the
 // product root, the working directory of the build.
 import { z } from 'zod'
+import { callingCodeOf } from './calling-codes.js'
 import { COUNTRY_CODES } from './countries.js'
 
 const line = z.string().min(1)
@@ -12,6 +13,24 @@ const text = z.strictObject({ fa: line, en: line, ar: line, tg: line })
 /** Text shown only on Persian and English pages (`booking.request_promise`, the call request).
  *  (cr-2-T2) The "own site" sentence key is removed; a file that still has it fails the check. */
 const coreText = z.strictObject({ fa: line, en: line })
+/** (cr-11-71) One paragraph of the about page; null leaves it out. No word in braces but
+ *  `{years}`, which the first paragraph must hold in every language. */
+const paragraph = (holdsYears: boolean) =>
+  text.nullable().refine(
+    (t) =>
+      t === null ||
+      Object.values(t).every((v) => {
+        const words = v.match(/\{[^}]*\}/g) ?? []
+        return holdsYears
+          ? words.length > 0 && words.every((w) => w === '{years}')
+          : words.length === 0
+      }),
+    {
+      error: holdsYears
+        ? 'must hold {years} in every language, and no other word in braces'
+        : 'must hold no word in braces',
+    },
+  )
 const weekday = z.enum(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'])
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:mm')
 const e164 = z.string().regex(/^\+[1-9]\d{7,14}$/, 'expected an E.164 number')
@@ -43,6 +62,10 @@ export const RESERVED_PATHS = [
   'sign-out',
   'password',
   'session',
+  // (cr-11) /request/ as a link target, /other-cities/, /fa/ and /preferences/
+  'other-cities',
+  'fa',
+  'preferences',
 ] as const
 
 export const PAGE_TYPES = [
@@ -132,12 +155,22 @@ const fields = z.strictObject({
     role: entry(2, text),
     other_spellings: entry(2, z.array(z.string().min(1))),
     posts: entry(2, z.array(text)),
-    training: entry(2, z.array(text)),
     fellowship_line: optional(text),
     council_number: optional(z.string().regex(/^\d{3,8}$/)),
     publications: optional(z.array(text).min(1)),
     experience_line: optional(text),
     personal_note: entry(2, text),
+    // (cr-11-71) The about page's account, one entry a paragraph so that the release check names
+    // each fact; `medicine_since` serves only `{years}` and is shown nowhere (BA-153).
+    account: z.strictObject({
+      lead: entry(2, paragraph(true)),
+      isfahan: entry(2, paragraph(false)),
+      tehran: entry(2, paragraph(false)),
+      travel: entry(2, paragraph(false)),
+      view: entry(2, paragraph(false)),
+    }),
+    medicine_since: entry(1, z.int().min(1950).max(2020)),
+    hospital_now: entry(2, text.nullable()),
     approach_line: entry(2, text),
   }),
   office: z.strictObject({
@@ -206,6 +239,8 @@ const fields = z.strictObject({
     minimum_age: optional(z.int().min(1).max(17)),
     age_line: optional(z.strictObject({ rule: text, younger: text })),
     retention_months: entry(1, z.int().min(1).max(120)),
+    // (cr-11, Q21, Q24) How far staff may book, open and close days.
+    staff_months_ahead: entry(1, z.int().min(1).max(12)),
     request_promise: entry(1, coreText),
     abroad_answer: entry(1, text),
     abroad_ticket_line: entry(1, text),
@@ -213,7 +248,6 @@ const fields = z.strictObject({
     paused_line: entry(1, text),
   }),
   abroad: z.strictObject({
-    form_on: entry(1, z.boolean()),
     ways: entry(1, z.array(z.enum(['call', 'whatsapp', 'email'])).min(1)),
     removed_countries: entry(2, z.array(z.string().regex(/^[A-Z]{2}$/))),
     countries_first: entry(
@@ -224,11 +258,25 @@ const fields = z.strictObject({
     contact_line: optional(text),
     airport_line: optional(text),
   }),
-  // (cr-4, R1a, MK-23) true: Persian when `fa` is anywhere in the browser's list; false: the
-  // first of the four languages in the list's order. Inlined into the root script by the build.
+  // (cr-11, R1a, Q18) The language of `/` by country, then by the browser or English.
   first_language: z.strictObject({
-    persian_if_listed: entry(2, z.boolean()),
+    countries: entry(
+      1,
+      z.strictObject({
+        fa: z.array(countryCode),
+        tg: z.array(countryCode),
+        ar: z.array(countryCode),
+      }),
+    ),
+    elsewhere: entry(1, z.enum(['browser', 'english'])),
   }),
+  // (cr-11, Q2) The phone field in three parts.
+  phone: z.strictObject({
+    countries: entry(2, z.array(countryCode).min(1)),
+    keeps_leading_zero: entry(1, z.array(countryCode)),
+  }),
+  // (cr-11, R22a)
+  calendar: z.strictObject({ google_link: entry(2, z.boolean()) }),
   // (cr-4, R6b, BA-25) false leaves every topic out of the menu.
   menu: z.strictObject({
     show_topics: entry(2, z.boolean()),
@@ -258,10 +306,10 @@ const fields = z.strictObject({
     ),
   }),
   identity: z.strictObject({
-    eye_mark: entry(2, z.boolean()),
+    // (cr-11-56) The one switch of the header's mark and the browser-tab icons.
+    mark: entry(2, z.boolean()),
     sprig: entry(2, z.boolean()),
     strings: entry(2, z.boolean()),
-    tab_icon: entry(2, z.enum(['letter', 'square'])),
   }),
   links: z.strictObject({
     whatsapp: optional(httpsUrl),
@@ -281,7 +329,8 @@ const fields = z.strictObject({
     ),
   }),
   photos: z.strictObject({
-    slots: entry(2, z.strictObject({ slot_3: photoSlot, slot_4: photoSlot, slot_5: photoSlot })),
+    // (cr-11-41) Slots 3 and 4, the building's photographs, are retired: a file that names them fails.
+    slots: entry(2, z.strictObject({ slot_5: photoSlot })),
     // (cr-4, R15c, BA-34) The photograph with a patient: rendered only while the patient's
     // consent is confirmed (scope constraint 2); the release check refuses until it is.
     dushanbe: z.strictObject({
@@ -291,6 +340,8 @@ const fields = z.strictObject({
   }),
   // (cr-8) The clinic portal (contracts/content-and-config.md, "Change request cr-8").
   portal: z.strictObject({
+    // (cr-11, R103)
+    medical_records_may_be_deleted: entry(2, z.boolean()),
     test_notice: entry(1, z.boolean()),
     test_line: entry(1, coreText),
     urgent_line: entry(
@@ -357,6 +408,47 @@ const schema = fields
     error:
       'links.whatsapp and abroad.ways disagree: set links.whatsapp exactly when abroad.ways holds whatsapp (cr-4, BA-31)',
     path: ['links', 'whatsapp'],
+  })
+
+  .refine(
+    (c) => {
+      const removed = new Set(c.abroad.removed_countries)
+      const list = c.phone.countries
+      return new Set(list).size === list.length && !list.some((code) => removed.has(code))
+    },
+    {
+      error:
+        'phone.countries repeats a country or holds one of abroad.removed_countries (cr-11, R20b)',
+      path: ['phone', 'countries'],
+    },
+  )
+  .refine((c) => c.phone.countries.every((code) => callingCodeOf(code) !== null), {
+    error: 'every country must be in the calling-code table (cr-11, R20b)',
+    path: ['phone', 'countries'],
+  })
+  .refine((c) => c.phone.keeps_leading_zero.every((code) => callingCodeOf(code) !== null), {
+    error: 'every country must be in the calling-code table (cr-11, R20b)',
+    path: ['phone', 'keeps_leading_zero'],
+  })
+  .superRefine((c, ctx) => {
+    // (cr-11, R1a) One country, one language: name both lists of a country that is in two.
+    const seen = new Map<string, string>()
+    for (const [lang, codes] of Object.entries(c.first_language.countries)) {
+      for (const code of codes) {
+        const path = ['first_language', 'countries', lang]
+        const other = seen.get(code)
+        if (!COUNTRY_CODES.includes(code)) {
+          ctx.addIssue({ code: 'custom', path, message: `${code} is not an ISO 3166-1 code` })
+        } else if (other !== undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path,
+            message: `${code} is in first_language.countries.${other} and first_language.countries.${lang}`,
+          })
+        }
+        seen.set(code, lang)
+      }
+    }
   })
 
 export type SiteConfig = z.output<typeof schema> & { sameAs: string[] }

@@ -1,7 +1,7 @@
 // Patient self sign-up (cr-8-T12; openapi.yaml /{plang}/sign-up/, /{plang}/sign-up/done/; P6,
 // P10, P12; R52; BA-41). Order: Origin and the body (app.ts); the per-client limit (kind signup,
-// as R26) 429; the trap 422 `failed`; field rules 422; a repeated token 409 `token_reused`; the
-// daily ceiling 429 `failed`. One batch makes the record (unverified, numbered), the login (its
+// as R26) 429; the trap 422 `failed`; field rules 422; a repeated token 409 `token_reused` (also
+// ahead of "email taken"); the daily ceiling 429 `failed`. One batch makes the record (unverified, numbered), the login (its
 // sign-in is the record's number, holding a one-time password) and the self link. The answer is
 // the same whether or not the phone, email or name matches a record: a match only sets
 // `possible_duplicate`, which staff see (R61). A sign-in email must be unique (R52), so an email
@@ -18,11 +18,19 @@ import {
 } from '@clinic/shared/core'
 import { homeOf } from '../access.js'
 import { audit } from '../audit.js'
-import { changes, first, linkStatement, takeFormToken, type PatientFields } from '../db/index.js'
+import {
+  changes,
+  first,
+  formTokenTaken,
+  linkStatement,
+  takeFormToken,
+  type PatientFields,
+} from '../db/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { createPatient, similarTo } from '../records/index.js'
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
 import { portalPage, portalRenderer, sessionFor } from './portal-kit.js'
+import { phoneOpens, rememberCountry, renewPrefs } from './preferences.js'
 import { freshToken, LANGS, oneTimePage } from './portal-staff.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -48,6 +56,7 @@ function page(
         errors: form.errors ?? [],
         problem: form.problem ?? null,
       },
+      phoneCountry: phoneOpens(ctx),
     }),
   )
 }
@@ -73,7 +82,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx }) => {
       const found = await sessionFor(ctx)
       if (found.kind === 'ok') return seeOther(homeOf(found.session.role, lang))
-      return page(ctx, lang, 200, { values: {} })
+      // MK-96, Q19: opening the form renews a remembered preference.
+      return renewPrefs(ctx, page(ctx, lang, 200, { values: {} }))
     },
     'public',
   )
@@ -81,7 +91,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
   routes.post(
     path,
     async ({ ctx, body }) => {
-      const form = signUpForm(body)
+      const form = signUpForm(body, ctx.config)
       const values = form.values
       const window = limitWindows(ctx.config).signup
       if (!(await takeAttempt(ctx.db, ctx.now, 'signup', await ctx.client(), window))) {
@@ -97,6 +107,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
           d.email,
         )
         if (used !== null) {
+          // A form sent again finds the login it made itself (bug cr-11-sit9-functional-2-01), and
+          // took its token before making it: the token answers, not the email. Read only, so a
+          // refused email leaves the token unused.
+          if (d.token !== null && (await formTokenTaken(ctx.db, d.token))) {
+            return page(ctx, lang, 409, { values, problem: 'token_reused' })
+          }
           return page(ctx, lang, 422, { values, errors: [{ field: 'email', code: 'taken' }] })
         }
       }
@@ -111,6 +127,9 @@ function register(routes: RouteTable, lang: CoreLang): void {
         first_name: d.first,
         last_name: d.last,
         name_key: nameKey(`${d.first}${d.last}`),
+        first_name_en: d.firstEn,
+        last_name_en: d.lastEn,
+        name_key_en: nameKey(`${d.firstEn}${d.lastEn}`),
         father_name: '',
         national_code: null,
         passport_no: null,
@@ -125,6 +144,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
         address: '',
         postal_code: '',
         em_name: '',
+        em_first: '',
+        em_last: '',
         em_rel: '',
         em_tel: null,
         insurer: '',
@@ -146,6 +167,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           // R89, Art. 58: the agreement tick is the consent; the person consented for themselves.
           consent_at: ctx.now,
           consent_by: null,
+          consent_source: 'sign_up',
           created_at: ctx.now,
           created_by: null,
           acting_admin: null,
@@ -174,7 +196,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
           }),
         ],
       )
-      return oneTimePage(ctx, lang, 'signup', made.number, otp, null)
+      const shown = await oneTimePage(ctx, lang, 'signup', made.number, otp, null)
+      return rememberCountry(ctx, body, shown)
     },
     'public',
   )

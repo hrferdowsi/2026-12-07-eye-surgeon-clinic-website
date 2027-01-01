@@ -37,15 +37,23 @@ export function doctorById(db: D1Database, id: number): Promise<DoctorRow | null
   return first<DoctorRow>(db, `${DOCTOR} WHERE d.id = ?1`, id)
 }
 
+/** Every calendar and every weekly hour, for a batch with other reads. */
+export const calendarStatements = (db: D1Database): [D1PreparedStatement, D1PreparedStatement] => [
+  db.prepare(`${DOCTOR} ORDER BY d.id`),
+  db.prepare(
+    `SELECT doctor_id, weekday, opens, closes, slot_minutes FROM doctor_hours
+     ORDER BY doctor_id, weekday, opens`,
+  ),
+]
+
 /** The weekly hours of the given doctors, one read. */
 export function hoursOf(db: D1Database, ids: readonly number[]): Promise<HoursRow[]> {
   if (ids.length === 0) return Promise.resolve([])
-  const marks = ids.map((_, i) => `?${String(i + 1)}`).join(', ')
   return all<HoursRow>(
     db,
     `SELECT doctor_id, weekday, opens, closes, slot_minutes FROM doctor_hours
-     WHERE doctor_id IN (${marks}) ORDER BY doctor_id, weekday, opens`,
-    ...ids,
+     WHERE doctor_id IN (SELECT value FROM json_each(?1)) ORDER BY doctor_id, weekday, opens`,
+    JSON.stringify(ids),
   )
 }
 

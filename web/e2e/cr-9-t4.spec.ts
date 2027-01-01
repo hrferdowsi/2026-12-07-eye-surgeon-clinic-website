@@ -33,7 +33,7 @@ const settle = (page: Page) =>
     })
   })
 
-test('bug cr-8-regression-p2-8 (DS-70, MK-41): "Choose this time" ends inside 360 by 640 with Wednesday 29 September', async ({
+test('bug cr-8-regression-p2-8 (DS-70, MK-41): Wednesday 29 September takes two lines at most at 360 px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 640 })
@@ -42,10 +42,13 @@ test('bug cr-8-regression-p2-8 (DS-70, MK-41): "Choose this time" ends inside 36
     await settle(page)
     if (lang === 'en')
       await expect(page.locator('.next-free b')).toContainText('Wednesday 29 September')
-    const bottom = await page
-      .locator('.next-free .btn')
-      .evaluate((el) => el.getBoundingClientRect().bottom + scrollY)
-    expect(bottom, lang).toBeLessThanOrEqual(640)
+    // (cr-11-T18, DS-106) Whom to see stands above the panel now, so the button is no longer in the
+    // first screen; what these bugs were about stays: the longest date takes two lines, not three.
+    const lines = await page.locator('.next-free b').evaluate((el) => {
+      const height = parseFloat(getComputedStyle(el).lineHeight)
+      return Math.round(el.getBoundingClientRect().height / height)
+    })
+    expect(lines, lang).toBeLessThanOrEqual(2)
   }
 })
 
@@ -110,9 +113,9 @@ test('bug cr-8-audience-2-p1-6 (DS-66): the portal time step shows one week, wit
   await page.setViewportSize({ width: 360, height: 640 })
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'portal-patient-book-time'))
-    const weeks = page.locator('form[data-weeks] [data-pweek]')
+    const weeks = page.locator('form[data-weeks] [data-week]')
     expect(await weeks.count()).toBeGreaterThan(1)
-    await expect(page.locator('form[data-weeks] [data-pweek]:visible')).toHaveCount(1)
+    await expect(page.locator('form[data-weeks] [data-week]:visible')).toHaveCount(1)
     await expect(weeks.first()).toBeVisible()
     // the submit button is within reach: about two screens, not 9,000 px
     const top = await page
@@ -122,10 +125,10 @@ test('bug cr-8-audience-2-p1-6 (DS-66): the portal time step shows one week, wit
     await weeks.first().locator('a[data-pager=next]').click()
     await expect(weeks.nth(1)).toBeVisible()
     await expect(weeks.first()).toBeHidden()
-    await expect(weeks.nth(1).locator('h3')).toBeFocused()
+    await expect(weeks.nth(1).locator('h2')).toBeFocused()
     await weeks.nth(1).locator('a[data-pager=prev]').click()
     await expect(weeks.first()).toBeVisible()
-    await expect(weeks.first().locator('h3')).toBeFocused()
+    await expect(weeks.first().locator('h2')).toBeFocused()
   }
 })
 
@@ -134,10 +137,10 @@ test.describe('script off', () => {
   test('bug cr-8-audience-2-p1-6: without script every week stays usable', async ({ page }) => {
     for (const lang of LANGS) {
       await page.goto(gallery(lang, 'portal-patient-book-time'))
-      const weeks = page.locator('form[data-weeks] [data-pweek]')
+      const weeks = page.locator('form[data-weeks] [data-week]')
       const n = await weeks.count()
       expect(n).toBeGreaterThan(1)
-      await expect(page.locator('form[data-weeks] [data-pweek]:visible')).toHaveCount(n)
+      await expect(page.locator('form[data-weeks] [data-week]:visible')).toHaveCount(n)
     }
   })
   test('DS-64: without script "Archive the record" opens its question in place', async ({
@@ -300,8 +303,8 @@ test('bug cr-8-accessibility-p1-5: a refused reply stays in the thread, the text
     await page.goto(gallery(lang, 'staff-thread'))
     await serve(page, '**/staff/messages/', lang, 'staff-thread-refused-typed', 'POST')
     await page.locator('#th-text').fill('x')
-    await page.locator('form.write button[type=submit]').click()
-    await expect(page.locator('form.write .errsum')).toBeFocused()
+    await page.locator('form.thread__reply button[type=submit]').click()
+    await expect(page.locator('form.thread__reply .errsum')).toBeFocused()
     await expect(page.locator('#th-text')).toHaveValue(/^REPLY-KEPT/)
     await expect(page.locator('input[name=to]')).toHaveCount(0)
     await page.unrouteAll()
@@ -412,13 +415,10 @@ test('bug cr-9-accessibility-1 (WCAG 2.1.1, DS-66): after a time of week 1 had f
 }) => {
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'portal-patient-book-time'))
-    await pagerByKeyboard(page, 'form[data-weeks] [data-pweek]', 'h3')
+    await pagerByKeyboard(page, 'form[data-weeks] [data-week]', 'h2')
     // a time chosen in another week is still sent
-    await page
-      .locator('form[data-weeks] [data-pweek]:not([hidden]) input[name=slot]')
-      .first()
-      .check()
-    await page.locator('form[data-weeks] [data-pweek]:not([hidden]) a[data-pager=prev]').click()
+    await page.locator('form[data-weeks] [data-week]:not([hidden]) label.slot').first().click()
+    await page.locator('form[data-weeks] [data-week]:not([hidden]) a[data-pager=prev]').click()
     const sent = await page
       .locator('form[data-weeks]')
       .evaluate((f) => new FormData(f as HTMLFormElement).getAll('slot').length)

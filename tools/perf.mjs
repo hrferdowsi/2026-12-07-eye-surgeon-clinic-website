@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `npm run test:perf` (T7; architecture section 8, criterion 3, M7). For the `sample` and the
-// `filled` configuration: build into a scratch directory, start the real server on a scratch
-// database, run Lighthouse with mobile settings three times on home, a topic and booking, and
+// `filled` configuration: build into out/, start the Worker in Wrangler's local mode on a scratch
+// database (cr-11-T10, D54), run Lighthouse with mobile settings three times on home, a topic and booking, and
 // print the median performance score, largest contentful paint and layout shift. Also measures
 // the first load of the home pages and the Arabic and Tajik booking pages (all bytes, fonts
 // included). All seven pages are measured in both configurations; any page that does not answer 200
@@ -9,20 +9,35 @@
 // from an Arabic or Tajik page goes to another origin or a Tajik page loads more than 130 kB of
 // font (standards 13b). (cr-6-T5) Also the 3x phone run: the four homes at 360 by 740, device scale
 // factor 3, mobile and touch, empty cache, bytes until 1.5 s after load (Tajik 215 kB, the others
-// 240 kB), then after a scroll to the end (350 kB). Needs nothing beyond localhost: Chromium is Playwright's.
-import { spawn, spawnSync } from 'node:child_process'
+// 240 kB), then after a scroll to the end (350 kB). Needs nothing beyond localhost: Chromium is Playwright's. It leaves out/ built from
+// the shipped configuration.
+//
+// (cr-11-T30) Two parts, both run by default; CI runs them as two jobs:
+//   --only=types  the budgets by page type (tools/perf-types.mjs, tools/perf-budgets.mjs), on the
+//                 `filled` configuration. These are the limits that decide. (cr-11-T180) Movement
+//                 is judged on the shipped configuration's build too.
+//   --only=pages  everything above.
+// `--baseline=<file> --label=<text>` measures the page types only and writes their figures to
+// <file>, failing nothing: how tools/perf-main.json was made.
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { parse, stringify } from 'yaml'
+import { request } from 'node:http'
 import { launch } from 'chrome-launcher'
 import lighthouse from 'lighthouse'
 import { chromium } from 'playwright'
 import { writeConfig } from '@clinic/shared/fixtures'
+import { PHONE_3X } from './perf-budgets.mjs'
+import { buildCost, printBuildCost } from './perf-build.mjs'
+import { builtPages, judgeBuilt } from './perf-states.mjs'
+import { measureShippedMovement, measureTypes, printTypes } from './perf-types.mjs'
+import { startWorker } from './worker-server.mjs'
 
 const pages = [
-  '/',
+  '/fa/',
   '/strabismus/children/',
   '/booking/',
   '/ar/',
@@ -30,34 +45,80 @@ const pages = [
   '/ar/booking/',
   '/tg/booking/',
 ]
-const homes = ['/', '/en/', '/ar/', '/tg/']
+const homes = ['/fa/', '/en/', '/ar/', '/tg/']
 const firstLoad = [...homes, '/ar/booking/', '/tg/booking/']
 const isArTg = (path) => /^\/(ar|tg)\//.test(path)
 const runs = 3
 const limits = { score: 90, lcpMs: 2500, cls: 0.1, homeBytes: 350_000, tajikFontBytes: 130_000 }
 // Standards section 10 as amended at the cr-4 test close: the Tajik home may be 215 kB at 1280 px
-// (two fonts and, with consent, the Dushanbe photo); a visit through `/` adds only the root HTML.
+// (two fonts and, with consent, the Dushanbe photo), also when `/` answers with it (cr-11-T118).
 const desktop = { homeBytes: 200_000, tajikHomeBytes: 215_000, rootHtmlBytes: 25_000 }
 // cr-6 (D33): the same first load on a 360 px phone at 3x, at rest and after a scroll to the end.
 const phone3x = {
-  restBytes: 240_000,
-  tajikRestBytes: 215_000,
+  restBytes: PHONE_3X.home,
+  tajikRestBytes: PHONE_3X.homeTg,
   scrolledBytes: 350_000,
   settleMs: 1500,
 }
 const failures = []
+const MAIN_FIGURES = new URL('./perf-main.json', import.meta.url)
+const option = (name) =>
+  process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
+const only = option('only')
+const baselineFile = option('baseline')
+if (only !== undefined && !['types', 'pages'].includes(only))
+  throw new Error('perf: --only is "types" or "pages"')
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
-async function waitFor(base) {
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(`${base}/healthz`)).ok) return
-    } catch {
-      /* not up yet */
-    }
-    await new Promise((r) => setTimeout(r, 100))
+/** The bytes of one answer as sent: compressed, without the headers. */
+const sentBytes = (url) =>
+  new Promise((resolve, reject) => {
+    request(url, { headers: { 'accept-encoding': 'gzip' } }, (res) => {
+      let bytes = 0
+      res.on('data', (chunk) => (bytes += chunk.length))
+      res.on('end', () => resolve(bytes))
+    })
+      .on('error', reject)
+      .end()
+  })
+
+/** The Worker bundles out/, so each configuration is built there. */
+function build(env) {
+  for (const args of [
+    ['npm', 'run', 'build', '-w', 'web'],
+    [process.execPath, 'tools/assetsignore.mjs'],
+  ]) {
+    const built = spawnSync(args[0], args.slice(1), {
+      env: { ...process.env, OUT_DIR: 'out', ...env },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
+    if (built.status !== 0) throw new Error('perf: a build failed')
   }
-  throw new Error('perf: the server did not answer /healthz')
+}
+
+/** The same build as `build`, timed and profiled (tools/perf-build.mjs). Returns its seconds. */
+function profiledBuild(env) {
+  const profile = join(scratch, 'profile')
+  const run = (args, stdio) => {
+    const done = spawnSync(args[0], args.slice(1), {
+      env: { ...process.env, OUT_DIR: 'out', ...env },
+      stdio,
+    })
+    if (done.status !== 0) throw new Error('perf: a build failed')
+  }
+  const quiet = ['ignore', 'ignore', 'inherit']
+  run(['npx', '--no-install', 'tsc', '-b', 'web/tsconfig.build.json'], quiet)
+  const started = performance.now()
+  run([process.execPath, '--cpu-prof', `--cpu-prof-dir=${profile}`, 'web/dist/build/cli.js'], quiet)
+  const seconds = (performance.now() - started) / 1000
+  run([process.execPath, 'tools/assetsignore.mjs'], quiet)
+  const file = readdirSync(profile).find((name) => name.endsWith('.cpuprofile'))
+  const pages = builtPages(join('out', 'public'))
+  printBuildCost(buildCost(JSON.parse(readFileSync(join(profile, file), 'utf8'))), {
+    pages: pages.length,
+    statePages: pages.filter((p) => p.state !== null).length,
+  })
+  return seconds
 }
 
 /** The first load of one page at 360 px: all bytes, the font bytes, and the origins asked. */
@@ -119,55 +180,65 @@ async function firstLoadOf(base, path, { width = 360, height = 640, locale, phon
     await page.goto(base + path, { waitUntil: 'networkidle' })
   }
   const finalPath = new URL(page.url()).pathname
+  const lang = await page.getAttribute('html', 'lang')
   await browser.close()
   return {
     bytes,
     fontBytes,
     outside: [...outside],
     finalPath,
+    lang,
     fontFiles,
     ...(phone && { atRest, scrolled: rest }),
   }
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'clinic-perf-'))
-const chrome = await launch({
-  chromePath: chromium.executablePath(),
-  chromeFlags: ['--headless=new', '--no-sandbox'],
-})
-try {
+
+async function types() {
+  const seconds = profiledBuild({ SITE_CONFIG: writeConfig(scratch, 'filled') })
+  const main = JSON.parse(readFileSync(MAIN_FIGURES, 'utf8'))
+  const built = judgeBuilt(join('out', 'public'), { before: main.beforeStates, seconds })
+  const result = await measureTypes(built.picks)
+  result.failures.push(...built.failures)
+  printTypes(result)
+  if (baselineFile) {
+    const rows = Object.fromEntries(
+      result.rows.map((r) => {
+        const { html, scripts, fonts, images, everything, lcpMs, shift } = r
+        return [r.key, { html, scripts, fonts, images, everything, lcpMs, shift }]
+      }),
+    )
+    const slow = Object.fromEntries(
+      result.slow.map(({ key, fcpMs, lcpMs }) => [key, { fcpMs, lcpMs }]),
+    )
+    const source = option('label') ?? 'no label given'
+    const figures = { source, beforeStates: main.beforeStates, rows, slow }
+    writeFileSync(baselineFile, `${JSON.stringify(figures, null, 2)}\n`)
+    console.log(`perf: ${result.failures.length} things over or not measured (not failed here):`)
+    for (const f of result.failures) console.log(`  ${f}`)
+  } else failures.push(...result.failures)
+  // (cr-11-T180) The same pages as shipped: their texts wrap otherwise than the filled ones.
+  if (!baselineFile) {
+    build({})
+    failures.push(...(await measureShippedMovement()))
+  }
+}
+
+async function pageChecks() {
   // `consent` is the sample with the Dushanbe photo consent on, written to a scratch copy: the
   // shipped config/site.yaml is not changed. It runs only the 1280 px Tajik checks.
   for (const variant of ['sample', 'filled', 'consent']) {
-    const outDir = join(scratch, `out-${variant}`)
     const configPath = writeConfig(scratch, variant === 'consent' ? 'sample' : variant)
     if (variant === 'consent') {
       const tree = parse(readFileSync(configPath, 'utf8'))
       tree.photos.dushanbe.consent_confirmed.value = true
       writeFileSync(configPath, stringify(tree))
     }
-    const built = spawnSync('npm', ['run', 'build', '-w', 'web'], {
-      env: { ...process.env, SITE_CONFIG: configPath, OUT_DIR: outDir },
-      stdio: ['ignore', 'ignore', 'inherit'],
-    })
-    if (built.status !== 0) throw new Error(`perf: the ${variant} build failed`)
-    const port = String(40_000 + Math.floor(Math.random() * 20_000))
-    const base = `http://127.0.0.1:${port}`
-    const server = spawn(process.execPath, ['backend/dist/main.js'], {
-      env: {
-        ...process.env,
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: port,
-        OUT_DIR: outDir,
-        DATABASE_PATH: join(scratch, `${variant}.db`),
-        BACKUP_DIR: join(scratch, 'backups'),
-        LOG_LEVEL: 'warn',
-      },
-      stdio: ['ignore', 'ignore', 'inherit'],
-    })
+    build({ SITE_CONFIG: configPath })
+    const server = await startWorker()
+    const { base } = server
     try {
-      await waitFor(base)
       // cr-4 (D28, D29): a Tajik visit through `/` and the Tajik home at 1280 px, everything fetched.
       const wide = { width: 1280, height: 800 }
       const tgHome = await firstLoadOf(base, '/tg/', wide)
@@ -176,21 +247,16 @@ try {
       )
       if (tgHome.bytes > desktop.tajikHomeBytes)
         failures.push(`${variant} /tg/ at 1280 px: ${tgHome.bytes} bytes, over 215 kB`)
-      const rootHtml = Number(
-        (await fetch(base + '/', { headers: { 'accept-encoding': 'gzip' } })).headers.get(
-          'content-length',
-        ) ?? 0,
-      )
+      const rootHtml = await sentBytes(base + '/')
       const via = await firstLoadOf(base, '/', { ...wide, locale: 'tg-TJ' })
       console.log(
-        `${variant} tg-TJ visit through / at 1280 px ${(via.bytes / 1000).toFixed(1)} kB, ended on ${via.finalPath}, fonts ${via.fontFiles.length}`,
+        `${variant} tg-TJ visit through / at 1280 px ${(via.bytes / 1000).toFixed(1)} kB, ended on ${via.finalPath} (${via.lang}), fonts ${via.fontFiles.length}`,
       )
-      if (via.finalPath !== '/tg/')
-        failures.push(`${variant} tg-TJ through /: ended on ${via.finalPath}`)
-      // Depends on the frontend change that removes the Persian font preload from `/` before a redirect.
-      if (via.bytes > desktop.tajikHomeBytes + desktop.rootHtmlBytes)
+      if (via.finalPath !== '/' || via.lang !== 'tg')
+        failures.push(`${variant} tg-TJ through /: ended on ${via.finalPath} in ${via.lang}`)
+      if (via.bytes > desktop.tajikHomeBytes)
         failures.push(
-          `${variant} tg-TJ through / at 1280 px: ${via.bytes} bytes, over 215 kB plus the root HTML (${desktop.rootHtmlBytes} bytes); fonts fetched: ${via.fontFiles.map((u) => new URL(u).pathname).join(', ')} (needs the cr-4 change that drops the font preload on / before a redirect)`,
+          `${variant} tg-TJ through / at 1280 px: ${via.bytes} bytes, over 215 kB; fonts fetched: ${via.fontFiles.map((u) => new URL(u).pathname).join(', ')}`,
         )
       if (rootHtml > desktop.rootHtmlBytes)
         failures.push(`${variant} /: root HTML ${rootHtml} bytes, over 25 kB`)
@@ -253,15 +319,29 @@ try {
         }
       }
     } finally {
-      server.kill('SIGTERM')
+      await server.stop()
     }
   }
+}
+
+const chrome =
+  only === 'types' || baselineFile
+    ? null
+    : await launch({
+        chromePath: chromium.executablePath(),
+        chromeFlags: ['--headless=new', '--no-sandbox'],
+      })
+try {
+  if (only !== 'pages') await types()
+  if (chrome) await pageChecks()
 } finally {
-  chrome.kill()
+  chrome?.kill()
   rmSync(scratch, { recursive: true, force: true })
+  // Put the shipped configuration's build back.
+  build({})
 }
 if (failures.length > 0) {
-  console.error(`perf: ${failures.join('; ')}`)
+  console.error(`perf: ${String(failures.length)} failures\n  ${failures.join('\n  ')}`)
   process.exit(1)
 }
-console.log('perf: criterion 3 met on every page in both configurations')
+console.log(baselineFile ? 'perf: figures written, nothing judged' : 'perf: every limit met')

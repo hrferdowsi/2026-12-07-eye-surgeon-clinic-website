@@ -4,12 +4,17 @@
 // example.com emails, 0912 000 00xx phones.
 import type { AdminMergeVM, PortalHomeVM, StaffRecordVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
-import { mergeStatements, requestDoneStatements } from '../src/records/merge.js'
+import {
+  deleteStatements,
+  isEraseAsked,
+  mergeStatements,
+  requestDoneStatements,
+} from '../src/records/merge.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, NOW, portalAs } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
 import { insertAccount, signedIn, tehran, insertBooking } from './helpers/staff.js'
-import { useLocalD1, type TestWorker } from './helpers/worker.js'
+import { testWorker, useLocalD1, type TestWorker } from './helpers/worker.js'
 import { PORTAL_HASH, PORTAL_PASS } from './helpers/portal.js'
 
 const d1 = useLocalD1()
@@ -178,6 +183,53 @@ describe('cr-8-T34: merge (R63, BA-55)', () => {
     ).toBe(409)
   })
 
+  it('contract 1.27.10: of two `self` logins the kept record’s stays; the merged one’s is `other`', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const { keep, other, keepNo, otherNo } = await twoRecords(admin)
+    const account = async (signIn: string, record: number) => {
+      const id = await insertAccount(admin.db, signIn, PORTAL_HASH, { role: 'patient' })
+      await link(admin.db, id, record)
+      return id
+    }
+    const kept = await account(keepNo, keep)
+    const moved = await account(otherNo, other)
+    const form = { keep: String(keep), other: String(other), sure: 'yes' }
+    expect((await admin.post('/staff/admin/merge/confirm/', form)).statusCode).toBe(303)
+    expect(
+      await rows(
+        admin.db,
+        'SELECT login_id, patient_id, relationship FROM login_patient ORDER BY login_id',
+      ),
+    ).toEqual([
+      { login_id: kept, patient_id: keep, relationship: 'self' },
+      { login_id: moved, patient_id: keep, relationship: 'other' },
+    ])
+    // The merged record's number still signs its login in, and opens the kept record.
+    const x = await signedIn(admin, otherNo, PORTAL_PASS)
+    await x.get('/portal/')
+    expect((last(x, 'portal.home') as PortalHomeVM).open?.id).toBe(keep)
+  })
+
+  it('a `self` login stays `self` when the kept record has none', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const { keep, other, otherNo } = await twoRecords(admin)
+    const login = await insertAccount(admin.db, otherNo, PORTAL_HASH, { role: 'patient' })
+    await link(admin.db, login, other)
+    // The kept record has a link, but not a `self` one.
+    const parent = await insertAccount(admin.db, 'sample@example.com', PORTAL_HASH, {
+      role: 'patient',
+    })
+    await link(admin.db, parent, keep, 'mother')
+    const form = { keep: String(keep), other: String(other), sure: 'yes' }
+    expect((await admin.post('/staff/admin/merge/confirm/', form)).statusCode).toBe(303)
+    expect(
+      await row(
+        admin.db,
+        `SELECT patient_id, relationship FROM login_patient WHERE login_id = ${String(login)}`,
+      ),
+    ).toEqual({ patient_id: keep, relationship: 'self' })
+  })
+
   it('a merge interrupted by a failing statement leaves both records unchanged (one batch)', async () => {
     const admin = await portalAs(d1(), 'admin')
     const { keep, other } = await twoRecords(admin)
@@ -232,7 +284,8 @@ describe('cr-8-T34: archive and restore (R64, BA-56)', () => {
       doctor: '1',
       patient: String(p),
     })
-    expect(staffBooking.statusCode).toBe(404)
+    // (cr-11-T80, Q16) The form again: an archived record is nobody to book for.
+    expect(staffBooking.statusCode).toBe(422)
     await patient.get('/portal/')
     expect((last(patient, 'portal.home') as PortalHomeVM).allArchived).toBe(true)
     expect(
@@ -339,6 +392,17 @@ describe('cr-8-T34: delete (R64, BA-56; change request admin-delete-tombstone)',
     const patient = await portalAs(d1(), 'patient', admin)
     const { keep: p, keepNo } = await twoRecords(admin)
     await link(admin.db, patient.loginId, p)
+    // cr-11-T3 (standards 13h, Deletion): a marker in every personal column of migration 0015.
+    await admin.db
+      .prepare(
+        `UPDATE patient SET first_name_en = 'Marker', last_name_en = 'Marker', name_key_en = 'marker',
+           name_check = 1, mobile = '+989120000011', mobile_cc = '98', landline = '+982100000012',
+           landline_cc = '98', em_first = 'Marker', em_last = 'Marker', em_tel = '+96890000011',
+           em_tel_cc = '968', consent_source = 'staff_form', last_message_at = 1
+         WHERE id = ?1`,
+      )
+      .bind(p)
+      .run()
     const b = await insertBooking(admin.db, bookingRow(tehran('2026-12-20T16:00')))
     await admin.db.prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2').bind(p, b).run()
     const req = await admin.db
@@ -370,6 +434,26 @@ describe('cr-8-T34: delete (R64, BA-56; change request admin-delete-tombstone)',
       email: null,
       deleted: 1,
       archived: 1,
+    })
+    expect(
+      await row(
+        admin.db,
+        `SELECT first_name_en, last_name_en, name_key_en, name_check, mobile_cc, landline_cc,
+           em_first, em_last, em_tel_cc, consent_source, last_message_at
+         FROM patient WHERE id = ${String(p)}`,
+      ),
+    ).toEqual({
+      first_name_en: '',
+      last_name_en: '',
+      name_key_en: '',
+      name_check: 0,
+      mobile_cc: null,
+      landline_cc: null,
+      em_first: '',
+      em_last: '',
+      em_tel_cc: null,
+      consent_source: null,
+      last_message_at: null,
     })
     expect(
       await rows(admin.db, `SELECT id FROM login_patient WHERE patient_id = ${String(p)}`),
@@ -550,5 +634,137 @@ describe('bug cr-8-sit9-pen-01: `request` must be the request this action answer
       requestDoneStatements(admin.db, right, w, { archived: { id: p, at: NOW } }),
     )
     expect(await statusOf(admin, right)).toBe('done')
+  })
+})
+
+describe('cr-11-T24: a merge carries the agreement (Q8)', () => {
+  const agree = (t: TestWorker, id: number, at: number, source: string) =>
+    t.db
+      .prepare('UPDATE patient SET consent_at = ?2, consent_source = ?3 WHERE id = ?1')
+      .bind(id, at, source)
+      .run()
+  const agreement = (t: TestWorker, id: number) =>
+    row(t.db, `SELECT consent_at, consent_source FROM patient WHERE id = ${String(id)}`)
+
+  it('the kept record with none takes the other’s date and source together', async () => {
+    for (const [keepIs, otherIs] of [
+      ['keep', 'other'],
+      ['other', 'keep'],
+    ] as const) {
+      const t = await testWorker(d1())
+      const made = await twoRecords(t)
+      const keep = made[keepIs]
+      const other = made[otherIs]
+      await agree(t, other, NOW - 100, 'sign_up')
+      await t.db.batch(mergeStatements(t.db, keep, other, [], NOW))
+      expect(await agreement(t, keep)).toEqual({ consent_at: NOW - 100, consent_source: 'sign_up' })
+    }
+  })
+
+  it('an agreement already on the kept record is not changed, whatever the other has', async () => {
+    const t = await testWorker(d1())
+    const { keep, other } = await twoRecords(t)
+    await agree(t, keep, NOW - 200, 'booking')
+    await agree(t, other, NOW - 100, 'sign_up')
+    await t.db.batch(mergeStatements(t.db, keep, other, [], NOW))
+    expect(await agreement(t, keep)).toEqual({ consent_at: NOW - 200, consent_source: 'booking' })
+  })
+})
+
+describe('cr-11-T165: an erase request is never answered by the record’s delete (R64, R103)', () => {
+  async function asked() {
+    const admin = await portalAs(d1(), 'admin')
+    const { keep: p, other } = await twoRecords(admin)
+    const ask = async (patient: number, erase: 0 | 1) =>
+      (
+        await admin.db
+          .prepare(
+            `INSERT INTO admin_request (kind, raised_by, patient_id, reason, created_at, erase)
+             VALUES ('delete', ?1, ?2, '', ?3, ?4) RETURNING id`,
+          )
+          .bind(admin.loginId, patient, NOW, erase)
+          .first<{ id: number }>()
+      )?.id ?? 0
+    const post = (patient: number, request?: number) =>
+      admin.post(`/staff/admin/patients/${String(patient)}/delete/`, {
+        sure: 'yes',
+        reason: 'Sample',
+        ...(request === undefined ? {} : { request: String(request) }),
+      })
+    const state = async () => ({
+      patients: await rows(admin.db, 'SELECT first_name, deleted_at FROM patient ORDER BY id'),
+      requests: await rows(admin.db, 'SELECT status FROM admin_request ORDER BY id'),
+      written: await rows(
+        admin.db,
+        `SELECT action FROM audit WHERE action = 'patient_delete'
+         UNION ALL SELECT action FROM record_action
+         UNION ALL SELECT action FROM admin_request_event`,
+      ),
+    })
+    return { admin, p, other, ask, post, state }
+  }
+
+  it('422 `request` `invalid` and nothing written: the erase request cited, not cited, or another one cited', async () => {
+    const { admin, p, ask, post, state } = await asked()
+    const erase = await ask(p, 1)
+    const plain = await ask(p, 0)
+    const before = await state()
+    for (const cited of [erase, undefined, plain]) {
+      const res = await post(p, cited)
+      expect(res.statusCode, String(cited)).toBe(422)
+      const vm = last(admin, 'staffPortal.record') as StaffRecordVM
+      expect(vm.body.section === 'details' && vm.body.form.errors).toEqual([
+        { field: 'request', code: 'invalid' },
+      ])
+      expect(vm.body.section === 'details' && vm.body.form.values).toMatchObject({ op: 'delete' })
+    }
+    expect(await state()).toEqual(before)
+  })
+
+  it('a request with `erase` 1 is refused even when it is no longer open on the record', async () => {
+    const { p, other, ask, post, state } = await asked()
+    const elsewhere = await ask(other, 1)
+    const before = await state()
+    expect((await post(p, elsewhere)).statusCode).toBe(422)
+    expect(await state()).toEqual(before)
+  })
+
+  it('the guard stands in the statements too: a request that arrives after the check', async () => {
+    const { admin, p, ask, state } = await asked()
+    const erase = await ask(p, 1)
+    expect(await isEraseAsked(admin.db, p)).toBe(true)
+    const before = await state()
+    const [head] = await admin.db.batch([
+      ...deleteStatements(admin.db, p, NOW),
+      ...requestDoneStatements(
+        admin.db,
+        erase,
+        { at: NOW, author: admin.loginId, actingAdmin: null },
+        { deleted: { id: p, at: NOW } },
+      ),
+    ])
+    expect(head?.meta.changes).toBe(0)
+    expect(await state()).toEqual(before)
+    // Even on a record that is already deleted, the erase request is not marked done.
+    await admin.db.prepare('UPDATE patient SET deleted_at = ?1 WHERE id = ?2').bind(NOW, p).run()
+    await admin.db.batch(
+      requestDoneStatements(
+        admin.db,
+        erase,
+        { at: NOW, author: admin.loginId, actingAdmin: null },
+        { deleted: { id: p, at: NOW } },
+      ),
+    )
+    expect((await state()).requests).toEqual([{ status: 'open' }])
+  })
+
+  it('once the erase request is declined, the delete goes through', async () => {
+    const { admin, p, ask, post } = await asked()
+    const erase = await ask(p, 1)
+    await admin.db
+      .prepare("UPDATE admin_request SET status = 'declined' WHERE id = ?1")
+      .bind(erase)
+      .run()
+    expect((await post(p)).statusCode).toBe(303)
   })
 })

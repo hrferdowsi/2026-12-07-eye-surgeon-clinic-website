@@ -32,6 +32,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -91,7 +92,11 @@ describe('cr-8-sit11-mobile-3 (DS-84, R91): the staff booking form', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'staff-follow-up-book')
       expect(m).toMatch(/<option(?=[^>]*value="post-op")(?=[^>]*selected="")/)
-      expect(m.match(/<option[^>]*selected=""/g)?.length).toBe(1)
+      const reasons = m.slice(
+        m.indexOf('name="reason"'),
+        m.indexOf('</select>', m.indexOf('name="reason"')),
+      )
+      expect(reasons.match(/<option[^>]*selected=""/g)?.length).toBe(1)
       expect(m).toContain('name="follow_up" value="73"')
     }
   })
@@ -189,11 +194,10 @@ describe('designer suggestions: wording and CSS', () => {
     expect(block).toContain('min-block-size: 24px')
     expect(block).toContain('padding-block: 3px')
   })
-  it('the English error summary says "Complete 1 item" for one, "items" for more', () => {
+  it('the English error summary says "1 field needs" for one, "fields need" for more', () => {
     const m = main('en', 'admin-merge-refused')
-    expect(text(m)).toContain('Complete 1 item')
-    expect(text(m)).not.toContain('Complete 1 items')
-    expect(staffDict('en').bookingForm.summary('2')).toBe('Complete 2 items')
+    expect(text(m)).toContain('1 field needs your attention')
+    expect(staffDict('en').bookingForm.summary('2')).toBe('2 fields need your attention')
   })
   it("the day list's count keeps each number with its word", () => {
     for (const lang of LANGS) {

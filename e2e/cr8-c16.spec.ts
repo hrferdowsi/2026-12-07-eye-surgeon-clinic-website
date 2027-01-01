@@ -74,7 +74,7 @@ function fillActList(count: number, over: Record<string, string> = {}) {
 }
 
 for (const view of VIEWS) {
-  test(`R58, BA-48: a login beyond the first 50 of the act list is chosen with "Work as them" on its users row, ${view.name}`, async ({
+  test(`R58, BA-48: a login is acted as from "Details" on its users row, ${view.name}`, async ({
     page,
   }) => {
     await page.setViewportSize(view.viewport)
@@ -82,26 +82,19 @@ for (const view of VIEWS) {
     const p = await newPatient(desk, { login: 'new' })
     await desk.close()
     const id = loginIdOf(p.number)
-    const emptyList = fillActList(50)
-    try {
-      await adminOnScreen(page)
-      await page.goto('/en/staff/admin/act/')
-      await expect(page.getByLabel('User').locator(`option[value="${String(id)}"]`)).toHaveCount(0)
-
-      const row = await usersRow(page, p.number)
-      await row.getByRole('link', { name: 'Work as them' }).click()
-      await expect(page).toHaveURL(new RegExp(`/en/staff/admin/act/${String(id)}/$`))
-      await expect(page.getByLabel('User')).toHaveValue(String(id))
-      expect(await sideways(page)).toBe(0)
-      await page.getByLabel('Reason (required)').fill('Sample: helping at the desk')
-      await page.getByRole('button', { name: 'Start', exact: true }).click()
-      const banner = page.getByRole('region', { name: 'Acting as another user' })
-      await expect(banner).toContainText(p.last)
-      await banner.getByRole('button', { name: 'Stop' }).click()
-      await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
-    } finally {
-      emptyList()
-    }
+    await adminOnScreen(page)
+    const row = await usersRow(page, p.number)
+    await row.getByRole('link', { name: 'Details' }).click()
+    await expect(page).toHaveURL(new RegExp(`/en/staff/admin/act/${String(id)}/$`))
+    // The login's own profile, read before anything starts (BA-111).
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
+    expect(await sideways(page)).toBe(0)
+    await page.getByLabel('Reason (required)').fill('Sample: helping at the desk')
+    await page.getByRole('button', { name: 'Act as this user', exact: true }).click()
+    const banner = page.getByRole('region', { name: 'Acting as another user' })
+    await expect(banner).toContainText(p.last)
+    await banner.getByRole('button', { name: 'Stop acting' }).click()
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/#home-h$/)
   })
 
   test(`R54, BA-43: "New password" on a staff login's users row gives a one-time password; the old one stops working, ${view.name}`, async ({
@@ -174,20 +167,20 @@ for (const view of VIEWS) {
     await staff.actor.close()
   })
 
-  test(`R58, BA-48: "Start" with no user chosen is a 422 beside the list with the reason kept, not 404, ${view.name}`, async ({
+  test(`R58, BA-48, BA-111: a search with nothing typed and no role chosen is a 422 that says what to enter, ${view.name}`, async ({
     page,
   }) => {
     await page.setViewportSize(view.viewport)
     await adminOnScreen(page)
     await page.goto('/en/staff/admin/act/')
-    await page.getByLabel('Reason (required)').fill('Sample: no user chosen')
     const answered = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().endsWith('/admin/act/'),
     )
-    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click()
     expect((await answered).status()).toBe(422)
-    await expect(page.getByRole('alert')).toContainText('Choose the user.')
-    await expect(page.getByLabel('Reason (required)')).toHaveValue('Sample: no user chosen')
+    await expect(page.getByRole('alert')).toContainText(
+      'Enter a name, email or number, or choose a role.',
+    )
     expect(await sideways(page)).toBe(0)
   })
 
@@ -239,6 +232,7 @@ for (const view of VIEWS) {
     await signedIn(page, sender.email, sender.password)
     await page.goto(`/en/staff/messages/${id}/`)
     const message = page.getByRole('listitem').filter({ hasText: text })
+    await message.locator('summary').first().click()
     await message.getByText('Edit', { exact: true }).first().click()
     await message.getByRole('textbox', { name: 'Edit' }).fill('   ')
     const answered = page.waitForResponse(
@@ -296,18 +290,14 @@ for (const view of VIEWS) {
   })
 }
 
-test('R58, BA-48: by direct request a start with an empty or non-numeric user is 422, and an unknown id 404', async () => {
+test('R58, BA-48: by direct request a start for a non-numeric or unknown id is 404', async () => {
   const boss = await admin()
-  for (const login of ['', 'abc']) {
-    const answer = await boss.post('/en/staff/admin/act/', { login, reason: 'Sample reason' })
-    expect(answer.status(), `login "${login}"`).toBe(422)
-    expect(await answer.text()).toContain('Sample reason')
+  // (cr-11-T34) The login is named in the address; `/admin/act/` itself is the look-up.
+  for (const login of ['abc', '999999999']) {
+    const answer = await boss.post(`/en/staff/admin/act/${login}/`, { reason: 'Sample reason' })
+    expect(answer.status(), `login "${login}"`).toBe(404)
   }
-  const unknown = await boss.post('/en/staff/admin/act/', {
-    login: '999999999',
-    reason: 'Sample reason',
-  })
-  expect(unknown.status()).toBe(404)
+  expect((await boss.get('/en/staff/admin/')).status(), 'no act started').toBe(200)
   await boss.close()
 })
 
@@ -322,40 +312,62 @@ test('R54, BA-43: by direct request an assistant cannot give a staff login a new
   await Promise.all([desk.close(), staff.actor.close()])
 })
 
-test("R64, BA-56: deleting a record removes its pathway and follow-ups, and leaves another record's", async () => {
+// (cr-11-T170, contract Q11 (g)) A pathway stage or a check-up is medical, so the office keeps it.
+test('R64, BA-56: a record with a pathway stage alone, a check-up alone or both is not deleted (409), and nothing is removed', async () => {
   const [desk, doc, boss] = await Promise.all([assistant(), doctor(), admin()])
-  const [gone, kept] = [await newPatient(desk), await patientWithLogin(desk)]
+  const [staged, checked, kept] = [
+    await newPatient(desk),
+    await newPatient(desk),
+    await patientWithLogin(desk),
+  ]
   const rows = (table: 'pathway_event' | 'follow_up', id: number) =>
     sql(`SELECT * FROM ${table} WHERE patient_id = ${String(id)}`).length
+  const counts = (id: number) => [rows('pathway_event', id), rows('follow_up', id)]
 
-  for (const p of [gone, kept]) {
+  // A stage alone, a check-up alone (BA-56), and both.
+  for (const [p, stage, checkup] of [
+    [staged, true, false],
+    [checked, false, true],
+    [kept, true, true],
+  ] as const) {
     const path = `/en/staff/patients/${String(p.id)}/path/`
-    const stages: Record<string, string>[] = [
-      { stage: 'surgery_booked', year: '2027', month: '2', day: '9', place: 'other' },
-      { stage: 'operated', year: '2026', month: '11', day: '22' },
-    ]
-    for (const stage of stages) {
-      expect((await doc.post(path, { procedure: 'Sample eyelid', ...stage })).status()).toBe(303)
+    if (stage) {
+      const stages: Record<string, string>[] = [
+        { stage: 'surgery_booked', year: '2027', month: '2', day: '9', place: 'other' },
+        // The operation brings check-ups of its own, so the record with a stage alone has none.
+        ...(checkup ? [{ stage: 'operated', year: '2026', month: '11', day: '22' }] : []),
+      ]
+      for (const s of stages) {
+        expect((await doc.post(path, { procedure: 'Sample eyelid', ...s })).status()).toBe(303)
+      }
     }
-    const next = await doc.post(`${path}next-step/`, {
-      op: 'set',
-      year: '2026',
-      month: '12',
-      day: '20',
-      note: 'Sample next step',
-    })
-    expect(next.status()).toBe(303)
-    expect(rows('pathway_event', p.id)).toBeGreaterThan(0)
-    expect(rows('follow_up', p.id)).toBeGreaterThan(0)
+    if (checkup) {
+      const next = await doc.post(`${path}next-step/`, {
+        op: 'set',
+        year: '2026',
+        month: '12',
+        day: '20',
+        note: 'Sample next step',
+      })
+      expect(next.status()).toBe(303)
+    }
+    const [events, followUps] = counts(p.id)
+    expect(events !== 0, 'has a stage').toBe(stage)
+    expect(followUps !== 0, 'has a check-up').toBe(checkup)
   }
-  const others = [rows('pathway_event', kept.id), rows('follow_up', kept.id)]
+  expect(counts(checked.id)[0], 'a check-up and no stage').toBe(0)
 
-  const deleted = await boss.post(`/en/staff/admin/patients/${String(gone.id)}/delete/`, {
-    sure: 'yes',
-    reason: 'Sample: made by mistake',
-  })
-  expect(deleted.status()).toBe(303)
-  expect([rows('pathway_event', gone.id), rows('follow_up', gone.id)]).toEqual([0, 0])
-  expect([rows('pathway_event', kept.id), rows('follow_up', kept.id)]).toEqual(others)
+  for (const p of [staged, checked]) {
+    const before = counts(p.id)
+    const deleted = await boss.post(`/en/staff/admin/patients/${String(p.id)}/delete/`, {
+      sure: 'yes',
+      reason: 'Sample: made by mistake',
+    })
+    expect(deleted.status()).toBe(409)
+    expect(counts(p.id), 'nothing is removed').toEqual(before)
+    expect(sql(`SELECT deleted_at FROM patient WHERE id = ${String(p.id)}`)[0]).toEqual({
+      deleted_at: null,
+    })
+  }
   await Promise.all([desk.close(), doc.close(), boss.close(), kept.actor.close()])
 })

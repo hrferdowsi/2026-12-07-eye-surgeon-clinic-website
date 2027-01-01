@@ -28,6 +28,16 @@ export interface BookingRow {
   heard_from: HeardFrom | null
   lang: Lang
   source: 'web' | 'staff'
+  /** (cr-11) The Worker's columns; the Node server has none. */
+  first_name?: string
+  last_name?: string
+  first_name_en?: string
+  last_name_en?: string
+  name_check?: number
+  phone_cc?: string | null
+  email?: string | null
+  closure_id?: number | null
+  visit_state?: string | null
 }
 
 export interface RequestRow {
@@ -49,4 +59,12 @@ export interface RequestRow {
   created_at: number
   closed_at: number | null
   booking_id: number | null
+  /** (cr-11) The Worker's columns; the Node server has none. */
+  first_name?: string
+  last_name?: string
+  first_name_en?: string
+  last_name_en?: string
+  name_check?: number
+  phone_cc?: string | null
+  whom?: 'doctor' | 'optometrist' | null
 }

@@ -9,6 +9,8 @@ import {
   entryEditForm,
   lengthOf,
   one,
+  parseId,
+  pickSent,
   portalPaths,
   staffMessageForm,
   toInstant,
@@ -17,18 +19,22 @@ import {
   type FormBody,
   type FormValues,
   type PatientMessageVM,
+  type PatientSuggestionVM,
+  type PickVM,
   type PersonRef,
   type StaffMessageVM,
   type StaffRef,
 } from '@clinic/shared/core'
 import type { PortalSession } from '../auth/sessions.js'
 import { audit } from '../audit.js'
+import { anyDeleted } from '../db/live.js'
 import {
   loginsByIds,
   patientById,
   patientRefsByIds,
   type PatientRow,
   type PersonRow,
+  personRefOf,
 } from '../db/index.js'
 import {
   answeredIds,
@@ -51,15 +57,18 @@ import {
   unreadReplies,
   versionStatement,
   withdrawStatement,
+  type ListCursor,
   type PatientMessageRow,
   type Reader,
   type StaffMessageRow,
   type Writer,
 } from '../notes/messages.js'
 import { authorOf } from './admin.js'
+import { conversationList, cursorOf, listPath, type ListFilter } from './conversations.js'
 import { sharedVMs } from './notes.js'
 import { isLive, recordOf, recordPage } from './patients.js'
-import { portalBase } from './portal.js'
+import { emptyPick, patientPick } from './pick.js'
+import { namesAnotherRecord, portalBase } from './portal.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
@@ -93,9 +102,7 @@ async function peopleOf(ctx: Ctx, ids: Iterable<number>): Promise<Map<number, Pe
 async function patientRefs(ctx: Ctx, ids: Iterable<number>): Promise<Map<number, PersonRef>> {
   const list = [...new Set(ids)]
   const rows = list.length === 0 ? [] : await patientRefsByIds(ctx.db, list)
-  return new Map(
-    rows.map((p) => [p.id, { id: p.id, number: p.number, first: p.first_name, last: p.last_name }]),
-  )
+  return new Map(rows.map((p) => [p.id, personRefOf(p)]))
 }
 
 function staffRef(people: ReadonlyMap<number, PersonRow>, lang: CoreLang, id: number): StaffRef {
@@ -165,7 +172,12 @@ async function patientMessageVMs(
   return rows.map((m) => ({
     id: m.id,
     at: instant(m.created_at),
-    author: authorOf(people, lang, m.author, m.acting_admin, m.record_name),
+    author: authorOf(people, lang, m.author, m.acting_admin, {
+      first: m.record_first,
+      last: m.record_last,
+      firstEn: m.record_first_en,
+      lastEn: m.record_last_en,
+    }),
     fromPatient: m.from_patient === 1,
     mine: m.author === me,
     isQuestion: m.is_question === 1,
@@ -194,6 +206,107 @@ async function staffList(ctx: Ctx, lang: CoreLang): Promise<StaffRef[]> {
   return logins.map((l) => staffRef(people, lang, l.id))
 }
 
+/** R76: a new thread, with its unread marks, audit line and notice `sent`; its id. */
+async function startThread(
+  ctx: Ctx,
+  message: { to: number | null; patient: number | null; text: string },
+): Promise<number> {
+  const w = writerOf(ctx)
+  const [made] = await ctx.db.batch([
+    newThreadStatement(ctx.db, message, w),
+    audit(ctx, 'message_send', { patient: message.patient, afterChange: true }),
+    unreadStatement(ctx.db, w),
+  ])
+  const id = (made?.results[0] as { id?: number } | undefined)?.id ?? 0
+  if (id !== 0) await noticeFor(ctx, 'sent').run()
+  return id
+}
+
+/** (cr-11-T81, Q16, R76) The page of a new message: the patient it is about is chosen with a
+ *  look-up. It sends by the rules of the POST on the messages page and ends on the thread. */
+function registerNewMessage(routes: RouteTable, lang: CoreLang): void {
+  const path = portalPaths.staff.newMessage(lang)
+  const page = async (
+    ctx: Ctx,
+    status: number,
+    patient: PickVM<PatientSuggestionVM>,
+    form: {
+      values?: Record<string, string>
+      errors?: FieldError[]
+      problem?: 'search_limited' | null
+    } = {},
+  ) => {
+    const [chrome, staff] = await Promise.all([
+      portalChrome(ctx, sessionOf(ctx), lang),
+      staffList(ctx, lang),
+    ])
+    return portalPage(
+      status,
+      portalRenderer(ctx).staffPortal.newMessage({
+        chrome,
+        staff,
+        patient,
+        form: {
+          token: '',
+          values: form.values ?? {},
+          errors: form.errors ?? [],
+          problem: form.problem ?? null,
+        },
+      }),
+    )
+  }
+  routes.get(path, ({ ctx }) => page(ctx, 200, emptyPick()), 'messages.send')
+  routes.post(
+    path,
+    async ({ ctx, body }) => {
+      const sent = pickSent(body, 'patient')
+      const pid = sent.act === 'find' || sent.act === 'clear' ? null : parseId(sent.value)
+      const row = pid === null ? null : await patientById(ctx.db, pid)
+      const chosen = isLive(row) ? row : null
+      const values: Record<string, string> = {}
+      const to = one(body, 'to').trim()
+      const text = cleanText(one(body, 'text'), true)
+      if (to !== '') values.to = to
+      if (text !== '') values.text = text
+      if (chosen !== null) values.patient = String(chosen.id)
+
+      // Q16: `find`, `pick` and `clear` save nothing and check no other field.
+      if (sent.act !== null) {
+        const { pick, limited } = await patientPick(ctx, sent, chosen, sent.act === 'find')
+        if (limited) return page(ctx, 429, pick, { values, problem: 'search_limited' })
+        return page(ctx, 200, pick, { values })
+      }
+
+      // The message's own fields; this page starts a thread and takes no other `patient`.
+      const fields = Object.fromEntries(
+        Object.entries(body).filter(([name]) => name !== 'thread' && name !== 'patient'),
+      )
+      const form = staffMessageForm(fields)
+      const errors: FieldError[] = form.ok ? [] : [...form.errors]
+      if (sent.error !== null) errors.push({ field: 'patient', code: sent.error })
+      else if (sent.value !== '' && chosen === null) {
+        errors.push({ field: 'patient', code: 'invalid' })
+      }
+      if (!form.ok || errors.length > 0) {
+        const search = sent.error === 'choose'
+        const { pick, limited } = await patientPick(ctx, sent, chosen, search)
+        if (limited) return page(ctx, 429, pick, { values, problem: 'search_limited' })
+        return page(ctx, 422, pick, { values, errors })
+      }
+      const addressee = form.data.to === 'all' ? null : form.data.to
+      if (addressee !== null && !(await isStaffLogin(ctx.db, addressee))) {
+        return notFoundIn(ctx, lang)
+      }
+      const patient = chosen?.id ?? null
+      const id = await startThread(ctx, { to: addressee, patient, text: form.data.text })
+      if (id === 0) return notFoundIn(ctx, lang)
+      return seeOther(portalPaths.staff.thread(lang, id))
+    },
+    'messages.send',
+  )
+  onlyMethods(routes, path, true)
+}
+
 function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
   const inbox = portalPaths.staff.messages(lang)
   const page = async (
@@ -201,6 +314,8 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
     status: number,
     errors: FieldError[] = [],
     values: Record<string, string> = {},
+    list: ListFilter = 'all',
+    before: ListCursor | null = null,
   ) => {
     const session = sessionOf(ctx)
     const [chrome, threads, replies, staff] = await Promise.all([
@@ -209,13 +324,14 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
       unreadReplies(ctx.db),
       staffList(ctx, lang),
     ])
-    const [threadVMs, replyVMs, patients] = await Promise.all([
+    const [threadVMs, replyVMs, patients, conversations] = await Promise.all([
       staffMessageVMs(ctx, lang, threads),
       patientMessageVMs(ctx, lang, replies),
       patientRefs(
         ctx,
         replies.map((r) => r.patient_id),
       ),
+      conversationList(ctx, lang, chrome, list, before),
     ])
     const patientReplies = replyVMs.flatMap((vm, i) => {
       const p = patients.get(replies[i]?.patient_id ?? 0)
@@ -227,12 +343,51 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
         chrome,
         patientReplies,
         threads: threadVMs,
+        conversations,
         staff,
         form: { token: '', values, errors, problem: null },
       }),
     )
   }
   routes.get(inbox, ({ ctx }) => page(ctx, 200), 'messages.read')
+
+  // (cr-11-T36, BA-109) The list filtered, and its older pages. Fixed segments: registered before
+  // the thread's `:tid`.
+  for (const list of ['all', 'colleagues', 'patients'] as const) {
+    const base = listPath(lang, list)
+    if (list !== 'all') {
+      routes.get(base, ({ ctx }) => page(ctx, 200, [], {}, list), 'messages.read')
+      onlyMethods(routes, base, false)
+    }
+    const older = `${base}before/:cursor/`
+    routes.get(
+      older,
+      async ({ ctx, params }) => {
+        const before = cursorOf(params.cursor)
+        return before === null ? notFoundIn(ctx, lang) : page(ctx, 200, [], {}, list, before)
+      },
+      'messages.read',
+    )
+    onlyMethods(routes, older, false)
+  }
+
+  // (cr-11-T36, R102) A patient's conversation beside the list: as the record's talk section, with
+  // its audit line and its marking read.
+  const patient = portalPaths.staff.patientThread(lang, 2).replace('/2/', '/:pid/')
+  routes.get(
+    patient,
+    async ({ ctx, params }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (p === null) return notFoundIn(ctx, lang)
+      if (p.merged_into !== null) {
+        return seeOther(portalPaths.staff.patientThread(lang, p.merged_into))
+      }
+      await markRepliesRead(ctx.db, p.id, ctx.now).run()
+      return patientThreadPage(ctx, lang, p, 200)
+    },
+    'patients.open',
+  )
+  onlyMethods(routes, patient, false)
 
   /** (1.17.0, bugs cr-8-sit9-accessibility-1, -mobile-1) A refused send: from a record (`patient`
    *  names a live record) its messages section, else the messages page; the fields as sent. */
@@ -268,12 +423,13 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
       if (d.thread !== null) {
         const root = await staffMessageById(ctx.db, d.thread, readerOf(session))
         if (root?.thread_id !== null) return notFoundIn(ctx, lang)
-        await ctx.db.batch([
+        const [reply] = await ctx.db.batch([
           replyStatement(ctx.db, root, d.text, w),
-          unreadStatement(ctx.db, w),
           audit(ctx, 'message_send', { patient: root.patient_id, afterChange: true }),
-          noticeFor(ctx, 'sent'),
+          unreadStatement(ctx.db, w),
         ])
+        if (reply?.results.length !== 1) return notFoundIn(ctx, lang)
+        await noticeFor(ctx, 'sent').run()
         return seeOther(portalPaths.staff.thread(lang, root.id))
       }
       const to = d.to === 'all' ? null : d.to
@@ -281,13 +437,8 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
       if (d.patient !== null && !isLive(await patientById(ctx.db, d.patient))) {
         return notFoundIn(ctx, lang)
       }
-      const [made] = await ctx.db.batch([
-        newThreadStatement(ctx.db, { to, patient: d.patient, text: d.text }, w),
-        unreadStatement(ctx.db, w),
-        audit(ctx, 'message_send', { patient: d.patient, afterChange: true }),
-        noticeFor(ctx, 'sent'),
-      ])
-      const id = (made?.results[0] as { id?: number } | undefined)?.id ?? 0
+      const id = await startThread(ctx, { to, patient: d.patient, text: d.text })
+      if (id === 0) return notFoundIn(ctx, lang)
       return seeOther(
         d.patient === null
           ? portalPaths.staff.thread(lang, id)
@@ -314,12 +465,15 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
       portalChrome(ctx, session, lang),
       staffMessageVMs(ctx, lang, rows),
     ])
+    const conversations = await conversationList(ctx, lang, chrome)
     if (status === 200) await ctx.db.batch(markThreadRead(ctx.db, tid, actorOf(session), ctx.now))
     return portalPage(
       status,
       portalRenderer(ctx).staffPortal.thread({
         chrome,
         messages,
+        conversations,
+        patient: null,
         form: { token: '', ...form, problem: null },
       }),
     )
@@ -406,9 +560,13 @@ async function change(
       afterChange: true,
     }),
   ])
-  if (kept?.meta.changes !== 1) return forbiddenIn(ctx, lang)
+  if (kept?.meta.changes !== 1) {
+    // Deleted meanwhile (Q11 d): the message is gone, not forbidden.
+    return (await anyDeleted(ctx.db, [patient])) ? notFoundIn(ctx, lang) : forbiddenIn(ctx, lang)
+  }
   await noticeFor(ctx, 'saved').run()
-  return seeOther(back)
+  // (bug cr-11-sit8-accessibility-1) The edit form posts natively: #done takes the focus.
+  return seeOther(op === 'edit' ? `${back}#done` : back)
 }
 
 /** The record's messages section (R76): the threads on it the session may read. */
@@ -468,6 +626,45 @@ async function talkPage(
   )
 }
 
+/** (cr-11-T36) The messages page with a patient's conversation open: the newest lines; older ones
+ *  are on the record's talk section. */
+async function patientThreadPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  p: PatientRow,
+  status: number,
+  form: { values: FormValues; errors: FieldError[] } = { values: {}, errors: [] },
+): Promise<Response> {
+  const session = sessionOf(ctx)
+  const [chrome, talk] = await Promise.all([
+    portalChrome(ctx, session, lang),
+    talkPageOf(ctx.db, p.id, null),
+    ctx.request.method === 'GET' ? audit(ctx, 'open', { patient: p.id }).run() : null,
+  ])
+  const [messages, conversations] = await Promise.all([
+    patientMessageVMs(ctx, lang, talk.rows, talk.repliedAfter),
+    conversationList(ctx, lang, chrome),
+  ])
+  const oldest = talk.rows[0]?.id
+  return portalPage(
+    status,
+    portalRenderer(ctx).staffPortal.thread({
+      chrome,
+      messages: [],
+      conversations,
+      patient: {
+        person: personRefOf(p),
+        messages,
+        earlier:
+          talk.older && oldest !== undefined
+            ? `${portalPaths.staff.section(lang, p.id, 'talk')}before/${String(oldest)}/`
+            : null,
+      },
+      form: { token: '', ...form, problem: null },
+    }),
+  )
+}
+
 function registerTalk(routes: RouteTable, lang: CoreLang): void {
   // The record's messages section (R76): the threads on it the session may read.
   const messages = portalPaths.staff.section(lang, 0, 'messages').replace('/0/', '/:pid/')
@@ -513,13 +710,25 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
           : lengthOf(text) > 4000
             ? [{ field: 'text', code: 'too_long' }]
             : []
-      if (errors.length > 0) return talkPage(ctx, lang, p, 422, errors, { text })
-      await ctx.db.batch([
+      // (cr-11-T36) A reply sent from the messages page answers there.
+      const beside = one(body, 'from') === 'messages'
+      if (errors.length > 0) {
+        return beside
+          ? patientThreadPage(ctx, lang, p, 422, { values: { text }, errors })
+          : talkPage(ctx, lang, p, 422, errors, { text })
+      }
+      const [written] = await ctx.db.batch([
         talkInsertStatement(ctx.db, { patient: p.id, text, question }, writerOf(ctx)),
         audit(ctx, 'talk_write', { patient: p.id, afterChange: true }),
-        noticeFor(ctx, 'sent'),
       ])
-      return seeOther(portalPaths.staff.section(lang, p.id, 'talk'))
+      // Deleted meanwhile (Q11 d): nothing was written.
+      if (written?.results.length !== 1) return notFoundIn(ctx, lang)
+      await noticeFor(ctx, 'sent').run()
+      return seeOther(
+        beside
+          ? portalPaths.staff.patientThread(lang, p.id)
+          : portalPaths.staff.section(lang, p.id, 'talk'),
+      )
     },
     'talk.write',
   )
@@ -556,6 +765,8 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
         if (m === null) return notFoundIn(ctx, lang)
         const admin = session.role === 'admin'
         if (m.author !== actorOf(session) && !admin) return forbiddenIn(ctx, lang)
+        // (1.27.7) Sent by the messages page's conversation: the 303 and a refusal go there.
+        const beside = one(body, 'from') === 'messages'
         // (1.17.0, bug cr-8-sit9-accessibility-2) A refused edit is the talk section again with
         // the entry's edit form and its error; nothing changes. Never a silent 303.
         if (op === 'edit') {
@@ -563,6 +774,9 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
           const p = form.ok ? null : await patientById(ctx.db, m.patient_id)
           if (!form.ok && p !== null) {
             const values = { edit: String(m.id), text: cleanText(one(body, 'text'), true) }
+            if (beside) {
+              return patientThreadPage(ctx, lang, p, 422, { values, errors: form.errors })
+            }
             // A line older than the newest page is shown on the page that ends with it.
             const newest = await talkPageOf(ctx.db, p.id, null)
             const upto = newest.rows.some((r) => r.id === m.id)
@@ -571,7 +785,9 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
             return talkPage(ctx, lang, p, 422, form.errors, values, upto)
           }
         }
-        const back = portalPaths.staff.section(lang, m.patient_id, 'talk')
+        const back = beside
+          ? portalPaths.staff.patientThread(lang, m.patient_id)
+          : portalPaths.staff.section(lang, m.patient_id, 'talk')
         return change(ctx, lang, 'patient_message', m.id, op, body, admin, back, m.patient_id)
       },
       'talk.edit',
@@ -589,38 +805,45 @@ function registerPortalReply(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, body }) => {
       const session = sessionOf(ctx)
       const base = await portalBase(ctx, session, lang)
-      if (base.open === null) return seeOther(portalPaths.portal.home(lang))
+      // (Q11 d, bug cr-11-sit7-pen-02) The open record is gone: nothing was sent.
+      if (base.open === null) return notFoundIn(ctx, lang)
       const text = cleanText(one(body, 'text'), true)
-      const errors: FieldError[] =
-        text === ''
+      const open = base.open.id
+      // Another record was opened meanwhile (a second tab): nothing is written, the text stays.
+      const other = namesAnotherRecord(body, open)
+      const errors: FieldError[] = other
+        ? []
+        : text === ''
           ? [{ field: 'text', code: 'required' }]
           : lengthOf(text) > REPLY_MAX
             ? [{ field: 'text', code: 'too_long' }]
             : []
-      if (errors.length > 0) {
+      if (other || errors.length > 0) {
         const [messages, shared] = await Promise.all([
-          portalConversation(ctx, lang, base.open.id),
-          sharedVMs(ctx, lang, base.open.id),
+          portalConversation(ctx, lang, open),
+          sharedVMs(ctx, lang, open),
         ])
         return portalPage(
-          422,
+          other ? 409 : 422,
           portalRenderer(ctx).portal.record({
             ...base,
             messages,
             shared,
-            form: { token: '', values: { text }, errors, problem: null },
+            form: {
+              token: '',
+              values: { text },
+              errors,
+              problem: other ? 'other_record' : null,
+            },
           }),
         )
       }
-      await ctx.db.batch([
-        talkInsertStatement(
-          ctx.db,
-          { patient: base.open.id, text, question: false },
-          writerOf(ctx),
-        ),
-        audit(ctx, 'talk_write', { patient: base.open.id, afterChange: true }),
-        noticeFor(ctx, 'sent'),
+      const [written] = await ctx.db.batch([
+        talkInsertStatement(ctx.db, { patient: open, text, question: false }, writerOf(ctx)),
+        audit(ctx, 'talk_write', { patient: open, afterChange: true }),
       ])
+      if (written?.results.length !== 1) return notFoundIn(ctx, lang)
+      await noticeFor(ctx, 'sent').run()
       return seeOther(record)
     },
     'portal.reply',
@@ -702,6 +925,8 @@ function registerMessageVersions(routes: RouteTable, lang: CoreLang): void {
 export function registerMessages(routes: RouteTable): void {
   for (const lang of LANGS) {
     registerMessageVersions(routes, lang)
+    // A fixed segment: before the thread's `:tid`.
+    registerNewMessage(routes, lang)
     registerStaffMessages(routes, lang)
     registerTalk(routes, lang)
     registerPortalReply(routes, lang)

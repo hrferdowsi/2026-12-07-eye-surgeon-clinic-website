@@ -54,11 +54,12 @@ const checkedIn = (b: BookingRow): boolean =>
   (b.visit_state === 'arrived' || b.visit_state === 'in_exam' || b.visit_state === 'seen')
 
 /** The visits section (VisitWithMoneyVM): the record's bookings, newest first, at most 50, with
- *  payment and fee and who wrote them. Five reads, whatever the number of visits. */
-async function visitsBody(
+ *  payment and fee and who wrote them. Five reads, whatever the number of visits. The sealed
+ *  record's page reads it too (cr-11-T45). */
+export async function visitsBody(
   ctx: Ctx,
   lang: CoreLang,
-  p: PatientRow,
+  p: Pick<PatientRow, 'id'>,
   form: { values: FormValues; errors: FieldError[]; problem?: 'not_checked_in' } = {
     values: {},
     errors: [],
@@ -66,7 +67,7 @@ async function visitsBody(
 ): Promise<RecordSection> {
   const bookings = await bookingsOfPatient(ctx.db, p.id)
   const [rows, money] = await Promise.all([
-    portalRows(ctx.db, ctx.config, lang, bookings),
+    portalRows(ctx.db, ctx.config, lang, bookings, sessionOf(ctx).role, { sealed: true }),
     moneyOf(
       ctx.db,
       bookings.map((b) => b.id),
@@ -198,12 +199,14 @@ function register(routes: RouteTable, lang: CoreLang): void {
         paymentVersionStatement(ctx.db, b.id, w),
         paymentWriteStatement(ctx.db, b.id, form.data, w),
         audit(ctx, before === undefined ? 'payment_record' : 'payment_correct', {
-          patient: p.id,
+          patient: { booking: b.id },
           fields: paymentFields(before, form.data),
           afterChange: true,
         }),
       ])
       if (written?.meta.changes !== 1) {
+        // (Q11 d) The record was deleted meanwhile: 404.
+        if ((await bookingById(ctx.db, b.id)) === null) return notFoundIn(ctx, lang)
         // The visit changed between the read and the write (cancelled or undone): nothing kept.
         return recordPage(ctx, lang, p, await notCheckedIn(ctx, lang, p, b), 409)
       }
@@ -235,7 +238,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         return dayPage(ctx, lang, dayOf(b), null, 409, { problem: 'not_booked' })
       }
       const d = form.data
-      const target = { patient: b.patient_id, afterChange: true }
+      const target = { patient: { booking: b.id }, afterChange: true }
       const [written] = await ctx.db.batch(
         d.kind === 'normal'
           ? [feeClearStatement(ctx.db, b.id), audit(ctx, 'fee_clear', target)]
@@ -244,10 +247,16 @@ function register(routes: RouteTable, lang: CoreLang): void {
               audit(ctx, 'fee_set', { ...target, fields: ['kind', 'amount', 'percent', 'why'] }),
             ],
       )
-      if (d.kind !== 'normal' && written?.meta.changes !== 1) {
-        return dayPage(ctx, lang, dayOf(b), null, 409, { problem: 'not_booked' })
+      const wrote = written?.meta.changes === 1
+      if (!wrote) {
+        // (Q11 d, bug cr-11-sit8-pen-01) The visit can no longer be read: 404.
+        if ((await bookingById(ctx.db, b.id)) === null) return notFoundIn(ctx, lang)
+        if (d.kind !== 'normal') {
+          return dayPage(ctx, lang, dayOf(b), null, 409, { problem: 'not_booked' })
+        }
       }
-      await noticeFor(ctx, 'fee_saved').run()
+      // The normal fee on a visit that has it already: no error, and no word of saving.
+      if (wrote) await noticeFor(ctx, 'fee_saved').run()
       return seeOther(back ?? portalPaths.staff.day(lang, dayOf(b)))
     },
     'payments.fee',

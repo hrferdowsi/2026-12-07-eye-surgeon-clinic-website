@@ -12,6 +12,21 @@
 // modal dialog: the question's form moves into it and back. "Keep it" or Escape closes it, with
 // focus back on the button. A refused one opens again at once. Without script the button opens
 // the same question in place.
+// (cr-11-T37, BA-113) The profile menu: Escape closes it and returns focus to the pill; it also
+// closes when the focus moves on to the page, or at a click outside. (cr-11-T39) So does the
+// menu of a visit's other actions. (bug cr-11-T37-regression-1) Not while a dialog is open: the idle
+// warning gives focus back to the row of the menu it came from.
+;(() => {
+  // (cr-11-T39) From the document, so that a visit's menu works after forms.js puts a new list in.
+  const close = (e) =>
+    document.querySelectorAll('details[data-menu][open]').forEach((d) => {
+      if (document.querySelector('dialog[open]') || (e.key !== 'Escape' && d.contains(e.target)))
+        return
+      d.open = false
+      if (e.key === 'Escape') d.querySelector('summary').focus()
+    })
+  for (const n of ['click', 'focusin', 'keydown']) document.addEventListener(n, close)
+})()
 ;(() => {
   document.querySelectorAll('details[data-ask]').forEach((d) => {
     const sum = d.querySelector('summary')
@@ -43,29 +58,25 @@
   })
 })()
 // (cr-9-T4, DS-88) A field the page names (the first choice of a group in error) comes first.
-// (bug cr-8-audience-1-p1-2) The day list's "Record payment" lands on the summary of the visit's
-// payment disclosure, #pay-{booking}: it opens, with focus there.
+// (bug cr-8-accessibility-p2-1) A send that kept the page lands on its notice, #done; (bug
+// cr-8-audience-1-p1-2) "Record payment" on the summary of the visit's payment, #pay-{booking},
+// which opens.
+// (cr-11-T146) What the address names gets the focus from the browser itself, in its first frame.
+// Given here as well, it came twice: the second time took it from whoever had pressed Tab in
+// between. So the script waits for that frame, and helps only if nothing has the focus then.
 ;(() => {
-  const active = document.activeElement
-  if (active && active !== document.body) return
+  const free = () => document.activeElement === document.body
+  if (!free()) return
   const $ = (sel) => document.querySelector(sel)
-  const pay = /^#pay-\d+$/.test(location.hash) && $(`summary${location.hash}`)
-  if (pay && !$('[data-focus]')) {
-    pay.parentElement.open = true
-    return void pay.focus()
-  }
-  // (bug cr-8-accessibility-p2-1) a send that kept the page lands on its notice, #done
-  const target =
-    (location.hash === '#done' && $('#done')) ||
-    $('[data-focus="field"]') ||
-    $('[data-focus="summary"], [data-focus="problem"], [data-focus="heading"], [data-focus]')
+  const at = document.getElementById(location.hash.slice(1))
+  const named = at?.matches('#done, input, summary, [tabindex]')
+  if (named && /^pay-\d/.test(at.id)) at.parentElement.open = true
+  const target = named ? at : $('[data-focus="field"]') || $('[data-focus]')
   if (!target) return
-  if (
-    !target.hasAttribute('tabindex') &&
-    !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(target.tagName)
-  )
-    target.setAttribute('tabindex', '-1')
-  target.focus()
+  if (target.tabIndex < 0) target.tabIndex = -1
+  const give = () => free() && target.focus()
+  if (named) requestAnimationFrame(() => requestAnimationFrame(give))
+  else give()
 })()
 ;(() => {
   const tpl = document.querySelector('template[data-idle]')

@@ -1,0 +1,311 @@
+/* (cr-11-T126, cr-11-T127; DS-168 to DS-170; schedule.fa.html) Working days: the month as a list of
+   days, seven columns from 48rem; the closed days; the forms to close and to open a day. */
+
+.dayshead {
+  margin-block: 12px 16px;
+}
+.dayshead h1,
+.dayform h1 {
+  font-size: 1.375rem;
+}
+.dayshead bdi {
+  white-space: normal;
+}
+.dayshead + .notice {
+  margin-block-end: 16px;
+}
+.filters > .field--day {
+  flex: 0 1 auto;
+}
+.dayinput {
+  max-width: 9rem;
+}
+.myhours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  max-width: 56rem;
+  margin-block-end: 16px;
+}
+.myhours .kv {
+  flex: 1 1 min(100%, 24rem);
+  min-width: 0;
+  margin: 0;
+}
+.myhours .hlist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+.month-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-block: 24px 12px;
+}
+.month-head h2 {
+  font-size: var(--t-h3);
+}
+.month-turn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.month-turn .btn {
+  border-color: var(--edge);
+  color: var(--ink);
+}
+.month {
+  container: month / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.month > li {
+  display: grid;
+  min-width: 0;
+}
+.month > li.month__wd,
+.month > .is-off,
+.month:not(.month--gone) > .is-past {
+  display: none;
+}
+.md {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--ink);
+  line-height: 1.5;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.md b {
+  font-weight: 800;
+}
+.md .tag {
+  border-radius: 12px;
+}
+.md small {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.md[aria-current] {
+  padding: 7px 11px;
+  border: 2px solid var(--chosen-edge);
+  background: var(--chosen);
+}
+.md--past {
+  min-height: 0;
+  padding-block: 6px;
+  border-style: dashed;
+  background: none;
+  color: var(--ink-2);
+}
+/* (DS-205; bug cr-11-sit10-mobile-2; WCAG 1.4.4) Seven columns only on a screen 48 times the page's own
+   text size wide: under that they are narrower than the names of the days, and the month stays the
+   list of a phone. */
+@media (min-width: 48rem) {
+  .month {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .month > li {
+    grid-column: 1 / -1;
+  }
+  @container month (min-width: calc((48rem - 100vw) * 999)) {
+    .month > li {
+      position: relative;
+      grid-column: auto;
+    }
+    .month > li.month__wd {
+      display: block;
+      padding-block: 4px;
+      color: var(--ink-2);
+      font-size: var(--t-small);
+      font-weight: 700;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .month > .is-off,
+    .month:not(.month--gone) > .is-past {
+      display: grid;
+    }
+    .md {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      align-items: normal;
+      min-height: 6.5rem;
+      padding: 8px;
+    }
+    .md[aria-current] {
+      padding: 7px;
+    }
+    .md--past {
+      min-height: 0;
+    }
+    .md__wd {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  a.md:hover {
+    border-color: var(--action);
+    background: var(--leaf-wash);
+  }
+}
+.tag--open {
+  border-color: var(--leaf-700);
+  background: var(--leaf-wash);
+}
+.tag--shut {
+  border-style: dashed;
+}
+.tag--part {
+  background: var(--cream-2);
+}
+.tag--extra {
+  border: 2px solid var(--leaf-700);
+}
+.tag--move {
+  border-color: var(--warn);
+  background: var(--warn-wash);
+}
+.chosenday {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 20px;
+  scroll-margin-block-start: 16px;
+}
+.chosenday__h {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  font-size: 1.0625rem;
+}
+.staff-main > .closedlist {
+  margin-block-start: 32px;
+}
+.row--plain.row--run {
+  grid-template-columns: minmax(0, 1fr);
+}
+.runs {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.runs li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--rule);
+}
+.runs li > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  font-size: var(--t-small);
+}
+/* on a phone a closed day's button goes under its name, not beside it */
+@media (max-width: 29.99rem) {
+  .closedlist .row--plain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.daysplit {
+  padding-block-start: 12px;
+}
+.dayform {
+  max-width: 36rem;
+}
+.dayform .field-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+.dayform .daypair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+.dayform .field-pair > .field {
+  align-content: start;
+  min-width: 0;
+}
+.dayform .choice bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.inside {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inside a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+/* The hours show for "some hours" only; a browser without :has() always shows them. */
+@supports selector(:has(*)) {
+  .dayform:not(:has(input[name='span'][value='hours']:checked)) .hourspair {
+    display: none;
+  }
+}
+.hours-note {
+  margin-block-start: 16px;
+}
+/* the doctors' table: days with different hours, a line each */
+.hlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* ---- (cr-11-T54; DS-112, DS-121; admin.fa.html#users, #user-new, #act-find) The admin's users. */
+.tbl caption .small {
+  font-weight: 400;
+}
+.staff-main > .errsum + .filters {
+  margin-block-start: 24px;
+}
+/* What follows a table stands clear of it: its pages and the note about them. */
+.staff-main > .tblwrap ~ :is(nav, p) {
+  margin-block-start: 16px;
+}
+.staff-main > .tblwrap ~ nav {
+  align-items: center;
+}
+/* The calendar question is a doctor's only; a browser without :has() always shows it. */
+@supports selector(:has(*)) {
+  .newstaff:not(:has(input[name='role'][value='doctor']:checked)) .whichcal {
+    display: none;
+  }
+}
+/* The example address in a refusal breaks rather than push the page at 320 px and 200% text. */
+.newstaff :is(.errsum a, .error) {
+  overflow-wrap: anywhere;
+}

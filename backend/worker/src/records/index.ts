@@ -10,15 +10,18 @@ import {
   type RecordData,
   type RecordDetailsVM,
 } from '@clinic/shared/core'
+import { instantAt } from '@clinic/backend/pure'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { randomInt } from '../bytes.js'
 import {
+  codeOf,
   newPatientStatements,
   similarPatients,
   uniqueColumn,
   type NewPatientRow,
   type PatientFields,
   type PatientRow,
+  personRefOf,
 } from '../db/index.js'
 
 /** D38: 7 digits, never starting with 0. */
@@ -33,6 +36,9 @@ export function fieldsOf(d: RecordData): PatientFields {
     first_name: d.first,
     last_name: d.last,
     name_key: nameKey(`${d.first}${d.last}`),
+    first_name_en: d.firstEn,
+    last_name_en: d.lastEn,
+    name_key_en: nameKey(`${d.firstEn}${d.lastEn}`),
     father_name: d.father,
     national_code: d.nid === '' ? null : d.nid,
     passport_no: d.passport === '' ? null : d.passport.toUpperCase(),
@@ -47,6 +53,8 @@ export function fieldsOf(d: RecordData): PatientFields {
     address: d.address,
     postal_code: d.postal,
     em_name: d.emName,
+    em_first: d.emFirst,
+    em_last: d.emLast,
     em_rel: d.emRel,
     em_tel: d.emTel?.e164 ?? null,
     insurer: d.insurer,
@@ -64,6 +72,9 @@ const FIELD_OF: Record<keyof PatientFields, string | null> = {
   first_name: 'first',
   last_name: 'last',
   name_key: null,
+  first_name_en: 'first_en',
+  last_name_en: 'last_en',
+  name_key_en: null,
   father_name: 'father',
   national_code: 'nid',
   passport_no: 'passport',
@@ -78,6 +89,8 @@ const FIELD_OF: Record<keyof PatientFields, string | null> = {
   address: 'address',
   postal_code: 'postal',
   em_name: 'em_name',
+  em_first: 'em_first',
+  em_last: 'em_last',
   em_rel: 'em_rel',
   em_tel: 'em_tel',
   insurer: 'insurer',
@@ -104,11 +117,19 @@ export async function createPatient(
   more: (number: string) => D1PreparedStatement[],
   /** Where numbers come from; tests give a fixed sequence to show the retry. */
   next: () => string = randomPatientNumber,
+  /** (`mustHold`) Run before the record is made: when one fails, nothing at all is stored and the
+   *  error is thrown to the caller (`wasNotHeld`). */
+  requires: readonly D1PreparedStatement[] = [],
 ): Promise<{ id: number; number: string }> {
   for (let i = 0; i < TRIES; i += 1) {
     const number = next()
     try {
-      const [made] = await db.batch([...newPatientStatements(db, row, number), ...more(number)])
+      const results = await db.batch([
+        ...requires,
+        ...newPatientStatements(db, row, number),
+        ...more(number),
+      ])
+      const made = results[requires.length]
       if (made === undefined) throw new Error('createPatient: no result')
       return { id: made.meta.last_row_id, number }
     } catch (err) {
@@ -126,10 +147,7 @@ type Matched = PatientRowVM['matched'][number]
 /** The head of a record and its rows in lists (PatientRowVM, PatientMarksVM). */
 export function rowVM(p: PatientRow, matched: Matched[] = []): PatientRowVM {
   return {
-    id: p.id,
-    number: p.number,
-    first: p.first_name,
-    last: p.last_name,
+    ...personRefOf(p),
     verified: p.verified === 1,
     possibleDuplicate: p.possible_duplicate === 1,
     archived: p.archived_at !== null,
@@ -143,6 +161,20 @@ export function rowVM(p: PatientRow, matched: Matched[] = []): PatientRowVM {
   }
 }
 
+/** (cr-11-T69, R105) A row of the similar-patient and link pages: the record's email too, `''`
+ *  for none. For those two staff pages only; no other row carries it. */
+export const withEmail = (row: PatientRowVM, p: PatientRow): PatientRowVM => ({
+  ...row,
+  email: p.email ?? '',
+})
+
+/** (cr-11-T78, Q17) A row found by a plain search: the last four digits of the phone only; the
+ *  whole number is read on the record, where opening is recorded. */
+export function searchRowVM(p: PatientRow): PatientRowVM {
+  const row = rowVM(p)
+  return { ...row, tel: null, ...(row.tel === null ? {} : { telEnd: row.tel.slice(-4) }) }
+}
+
 /** Whole years from a Gregorian birth date to the Tehran day `today`. */
 export function ageOn(birth: string | null, today: string): number | null {
   if (birth === null) return null
@@ -151,8 +183,39 @@ export function ageOn(birth: string | null, today: string): number | null {
   return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0)
 }
 
+/** The emergency contact's two names; a row written before them is split at the last space, one
+ *  word being the first name, as migration 0015 does. */
+export function emergencyNames(p: { em_name: string; em_first: string; em_last: string }): {
+  first: string
+  last: string
+} {
+  if (p.em_first !== '') return { first: p.em_first, last: p.em_last }
+  const name = p.em_name.trim()
+  const at = name.lastIndexOf(' ')
+  return at === -1
+    ? { first: name, last: '' }
+    : { first: name.slice(0, at), last: name.slice(at + 1) }
+}
+
 export function detailsVM(p: PatientRow): RecordDetailsVM {
+  const em = emergencyNames(p)
+  // (cr-11, Q2) A number stored without its code takes it from splitPhone.
+  const telCc = p.mobile_cc ?? codeOf(p.mobile)
+  const landlineCc = p.landline_cc ?? codeOf(p.landline)
+  const emTelCc = p.em_tel_cc ?? codeOf(p.em_tel)
   return {
+    firstEn: p.first_name_en,
+    lastEn: p.last_name_en,
+    agreement:
+      p.consent_at === null
+        ? null
+        : { at: instantAt(p.consent_at), source: p.consent_source ?? 'staff_form' },
+    nameCheck: p.name_check === 1,
+    emFirst: em.first,
+    emLast: em.last,
+    ...(telCc === null ? {} : { telCc }),
+    ...(landlineCc === null ? {} : { landlineCc }),
+    ...(emTelCc === null ? {} : { emTelCc }),
     first: p.first_name,
     last: p.last_name,
     father: p.father_name,
@@ -182,8 +245,13 @@ export function detailsVM(p: PatientRow): RecordDetailsVM {
 }
 
 /** R61: the records like these fields, each with what matched; archived ones are marked by
- *  rowVM. Empty values match nothing. */
-export async function similarTo(db: D1Database, f: PatientFields): Promise<PatientRowVM[]> {
+ *  rowVM. Empty values match nothing. `emails` adds each record's, for the staff's page only: the
+ *  public sign-up asks the same question. */
+export async function similarTo(
+  db: D1Database,
+  f: PatientFields,
+  emails = false,
+): Promise<PatientRowVM[]> {
   const rows = await similarPatients(db, {
     mobile: f.mobile,
     landline: f.landline,
@@ -191,6 +259,7 @@ export async function similarTo(db: D1Database, f: PatientFields): Promise<Patie
     nationalCode: f.national_code,
     passport: f.passport_no,
     nameKey: f.name_key,
+    nameKeyEn: f.name_key_en,
   })
   return rows.map((r) => {
     const matched: Matched[] = []
@@ -200,6 +269,7 @@ export async function similarTo(db: D1Database, f: PatientFields): Promise<Patie
     if (r.m_nid === 1) matched.push('nid')
     if (r.m_passport === 1) matched.push('passport')
     if (r.m_name === 1) matched.push('name')
-    return rowVM(r, matched)
+    const row = rowVM(r, matched)
+    return emails ? withEmail(row, r) : row
   })
 }

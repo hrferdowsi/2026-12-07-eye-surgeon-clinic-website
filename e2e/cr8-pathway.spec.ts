@@ -20,7 +20,9 @@ import {
   sql,
   uiSignIn,
   word,
+  handBackSearches,
 } from './cr8-support.js'
+import { visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
@@ -67,11 +69,14 @@ for (const view of VIEWS) {
     await expect(page).toHaveURL(/\/en\/staff\//)
     const shown = 'Surgical pathway: Operation date set'
     await page.goto(`/en/staff/day/${booking.date}/`)
-    await expect(page.getByRole('listitem').filter({ hasText: p.last })).toContainText(shown)
+    // On the list it is a term and its value, among the visit's facts (DS-115).
+    await expect(visitRow(page, p.last)).toContainText(/Surgical pathway\s*Operation date set/)
     await page.goto(`/en/staff/patients/${String(p.id)}/`)
     await expect(page.getByRole('main')).toContainText(shown)
-    await page.getByRole('searchbox').first().fill(p.last)
-    await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
+    handBackSearches()
+    await page.goto('/en/staff/find/')
+    await page.locator('#f-q').fill(p.last)
+    await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click()
     await expect(
       page.getByRole('main').getByRole('listitem').filter({ hasText: p.last }),
     ).toContainText(shown)
@@ -170,7 +175,10 @@ for (const view of VIEWS) {
       const step = page.getByRole('region', {
         name: prefix === '' ? /قدم بعد|گام بعد/ : 'Next step',
       })
-      await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
+      // The home names whose record is open beside its heading (DS-114).
+      await expect(page.getByRole('main')).toContainText(
+        new RegExp(`${prefix === '' ? 'پروندهٔ باز' : 'Open record'}: .*${p.last}`),
+      )
       await expect(step).toHaveCount(0)
 
       const note = `Note ${word()}`

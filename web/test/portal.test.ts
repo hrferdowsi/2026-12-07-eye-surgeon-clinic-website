@@ -2,25 +2,27 @@
 // fixtures: every PortalRenderer function exists; the chrome's order (DS-53, DS-59); the forms
 // against openapi.yaml (P4: no password refilled); DS-56 order; DS-57's password; the budgets
 // (standards section 10: HTML with its stylesheet 25 kB, scripts 5 kB, session.js 1 kB).
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
-import { portalPaths, type CoreLang, type PortalRenderer, type Renderer } from '@clinic/shared'
+import { PASSWORD_MIN, portalPaths, type CoreLang } from '@clinic/shared'
 import { PATIENT_NUMBERS, PRODUCT_ROOT, portalScenario, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, type BuildResult } from '../src/build/build.js'
 import { minifyScript, readScript } from '../src/build/scripts.js'
 import { FIXTURE_OTP, PORTAL_CSRF, portalChrome, portalStates } from '../src/fixtures/portal.js'
 import { THEATRE } from '../src/images/manifest.js'
-import { sectionsOf } from '../src/components/portal-chrome.js'
+import { num, sectionsOf } from '../src/components/portal-chrome.js'
 import { portalDict } from '../src/i18n/portal.js'
 import { dict } from '../src/i18n/index.js'
+import type { WebRenderer } from '../src/renderer-core.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-portal-'))
-let renderer: Renderer & PortalRenderer
+let renderer: WebRenderer
 let outDir: string
 let build: BuildResult
 const pages = new Map<string, string>()
@@ -32,6 +34,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -83,10 +86,17 @@ describe('cr-8-T6: every PortalRenderer function', () => {
     // (cr-8-T40 part 2) The requests pages, merge, history and figures: admin-pages-2.test.ts.
     for (const name of ['adminRequests', 'changeRequests', 'merge', 'audit', 'figures'])
       built.add(name)
+    const later = new Set([
+      ...['home', 'suggest', 'linkLogin', 'newMessage', 'switches', 'switchConfirm'].map(
+        (n) => `staffPortal.${n}`,
+      ),
+      ...['profile', 'erase', 'sealed', 'sealedRecord'].map((n) => `admin.${n}`),
+    ])
     let count = 0
     for (const g of groups)
       for (const [name, fn] of Object.entries(renderer[g])) {
-        if (name === 'oneTimePassword') continue
+        // (cr-11 item 9) The functions cr-11 adds: cr-11-placeholders.test.ts.
+        if (name === 'oneTimePassword' || later.has(`${g}.${name}`)) continue
         expect(typeof fn, name).toBe('function')
         if (built.has(name)) {
           count += 1
@@ -95,7 +105,7 @@ describe('cr-8-T6: every PortalRenderer function', () => {
         const html = (fn as (vm: unknown) => string)({ chrome })
         expect(html.startsWith('<!doctype html><html lang="en" dir="ltr">'), name).toBe(true)
         expect(html, name).toMatch(/<h1[^>]*>[^<]+<\/h1>/)
-        expect(html, name).toContain('class="staff-top on-dark"')
+        expect(html, name).toContain('class="ptop on-dark"')
         count += 1
       }
     // 9 patient pages, 11 staff pages besides the one-time password, 7 admin pages.
@@ -109,7 +119,8 @@ describe('cr-8-T6: every PortalRenderer function', () => {
 describe('cr-8-T6: the portal pages', () => {
   it('are noindex, load no site.js or seen.js, and use the portal stylesheet whose hash is in the policy', () => {
     const portalCss = build.css.portal
-    expect(build.manifest.csp.styleHashes).toHaveLength(3)
+    const hash = createHash('sha256').update(portalCss).digest('base64')
+    expect(build.manifest.csp.styleHashes).toContain(hash)
     for (const [id, html] of pages) {
       expect(html, id).toContain('<meta name="robots" content="noindex"/>')
       expect(html, id).not.toMatch(/site\.[0-9a-f]+\.js/)
@@ -141,65 +152,65 @@ describe('cr-8-T6: the portal pages', () => {
 })
 
 describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
-  it('order: skip link, header (office, who and role, other language, change password, sign-out POST), test line, sections, page', () => {
+  it('(DS-114, DS-120) order: skip link, bar (the office to the home, then the menu: name and role, profile, change password, sign-out POST), test line, sections, page', () => {
     for (const lang of LANGS) {
+      const l = lang === 'fa' ? '' : '/en'
       const html = body(page(lang, 'chrome-assistant'))
-      const skip = at(html, 'class="skip" href="#main"')
-      const header = at(html, 'class="staff-top on-dark"')
-      const who = at(
-        html,
-        lang === 'fa' ? 'منشی نمونه</bdi> · منشی' : 'Sample Assistant</bdi> · Assistant',
-      )
-      const other = at(
-        html,
-        lang === 'fa' ? 'lang="en" hrefLang="en">English' : 'lang="fa" hrefLang="fa">فارسی',
-      )
-      const change = at(html, `href="${lang === 'fa' ? '' : '/en'}/password/"`)
-      const signOut = at(html, `action="${lang === 'fa' ? '' : '/en'}/sign-out/"`)
-      const test = at(html, 'class="testline"')
-      const nav = at(html, '<nav class="tabs"')
-      const main = at(html, '<main id="main"')
-      expect([skip, header, who, other, change, signOut, test, nav, main]).toEqual(
-        [skip, header, who, other, change, signOut, test, nav, main].slice().sort((a, b) => a - b),
-      )
+      const order = [
+        'class="skip" href="#main"',
+        'class="ptop on-dark"',
+        `class="ptop__home" href="${l}/staff/"`,
+        '<details class="me"',
+        `<small>${lang === 'fa' ? 'منشی' : 'Assistant'}</small>`,
+        `href="${l}/staff/profile/"`,
+        `href="${l}/password/"`,
+        `action="${l}/sign-out/"`,
+        'class="testline"',
+        '<nav class="tabs"',
+        '<main id="main"',
+      ].map((s) => at(html, s))
+      expect(order).toEqual(order.slice().sort((a, b) => a - b))
     }
   })
 
-  it('sign-out and Stop are POST forms with the csrf value; the banner has no close control', () => {
+  it('sign-out and Stop are POST forms with the csrf value; the tag has no close control', () => {
     const html = body(page('en', 'chrome-acting'))
     const all = forms(html)
-    const stop = all.find((f) => f.includes('action="/en/session/act/stop/"'))
-    const out = all.find((f) => f.includes('action="/en/sign-out/"'))
-    for (const f of [stop, out]) {
+    const stop = all.filter((f) => f.includes('action="/en/session/act/stop/#home-h"'))
+    const out = all.filter((f) => f.includes('action="/en/sign-out/"'))
+    // First in the menu and in the tag; the idle warning has a sign-out of its own.
+    expect(stop).toHaveLength(2)
+    for (const f of [...stop, ...out]) {
       expect(f).toContain('method="post"')
-      expect(names(f ?? '')).toEqual(['csrf'])
+      expect(names(f)).toEqual(['csrf'])
       expect(f).toContain(`value="${PORTAL_CSRF}"`)
     }
-    const banner = /<div class="actas"[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? ''
-    expect(banner).toContain('role="region"')
-    expect(banner).not.toMatch(/close|بستن|×|aria-label="Close"/i)
-    expect(banner).toContain('Dr Ahmadali Ferdousi (Doctor)')
-    expect(banner).toContain('admin as Dr Ahmadali Ferdousi')
+    const tag = /<div class="acting"[\s\S]*?<\/form>/.exec(html)?.[0] ?? ''
+    expect(tag).toContain('role="region"')
+    expect(tag).not.toMatch(/close|بستن|×|aria-label="Close"/i)
+    expect(tag).toContain('Acting as Dr Ahmadali Ferdousi (Doctor)')
   })
 
-  it('the banner is the first thing after the skip link (DS-59)', () => {
+  it('(DS-121) the acting tag is under the bar and above the test line; without acting there is none', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'chrome-acting'))
-      const afterSkip = html.slice(html.indexOf('</a>', at(html, 'class="skip"')) + 4)
-      expect(afterSkip.startsWith('<div class="actas"')).toBe(true)
+      const tag = at(html, 'class="acting"')
+      expect(tag).toBeGreaterThan(at(html, 'class="ptop on-dark"'))
+      expect(tag).toBeLessThan(at(html, '</header>'))
+      expect(tag).toBeLessThan(at(html, '<nav class="tabs"'))
     }
-    expect(page('fa', 'chrome-assistant')).not.toContain('class="actas"')
+    expect(page('fa', 'chrome-assistant')).not.toContain('class="acting"')
   })
 
-  it('sections by role (DS-60): patient 4, doctor 4, assistant 5, admin 6; aria-current on the page', () => {
+  it('sections by role (DS-60, DS-114), the home first: patient 4, doctor 5, assistant 6, admin 7; aria-current on the page', () => {
     const tabs = (html: string) =>
       [...(/<nav class="tabs[^"]*"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '').matchAll(/<a /g)].length
     expect(tabs(page('fa', 'chrome-patient'))).toBe(4)
-    expect(tabs(page('fa', 'chrome-optometrist'))).toBe(4)
-    expect(tabs(page('fa', 'chrome-assistant'))).toBe(5)
-    expect(tabs(page('fa', 'chrome-admin'))).toBe(6)
+    expect(tabs(page('fa', 'chrome-optometrist'))).toBe(5)
+    expect(tabs(page('fa', 'chrome-assistant'))).toBe(6)
+    expect(tabs(page('fa', 'chrome-admin'))).toBe(7)
     expect(page('en', 'chrome-assistant')).toMatch(
-      /href="\/en\/staff\/messages\/" aria-current="page">Messages/,
+      /href="\/en\/staff\/messages\/" aria-current="page"><svg[\s\S]*?<\/svg>Messages/,
     )
     expect(page('fa', 'chrome-optometrist')).toContain('بینایی‌سنج (اپتومتریست)')
   })
@@ -233,14 +244,17 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
     expect(page('fa', 'chrome-optometrist')).not.toContain('class="testline"')
     expect(page('fa', 'chrome-patient-notice')).toMatch(
       // (cr-9-T4) the notice is the #done target: id and tabindex follow role
-      /class="notice" role="status"[^>]*>[\s\S]*?رمز تازهٔ شما ثبت شد\./,
+      /class="notice notice--ok" role="status"[^>]*>[\s\S]*?رمز تازهٔ شما ثبت شد\./,
     )
     expect(page('en', 'chrome-patient-notice')).toContain('Your new password is saved.')
   })
 
-  it("a patient's header shows the sign-in number grouped, in the page's digits, left to right", () => {
-    expect(page('fa', 'chrome-patient')).toContain('وارد شده با <bdi dir="ltr">۲۰۰ ۰۰۱۱</bdi>')
-    expect(page('en', 'chrome-patient')).toContain('Signed in as <bdi dir="ltr">200 0011</bdi>')
+  it("a patient's menu shows the name and the role, not the sign-in number", () => {
+    const pill = (lang: 'fa' | 'en') =>
+      /<summary[\s\S]*?<\/summary>/.exec(page(lang, 'chrome-patient'))?.[0] ?? ''
+    expect(pill('fa')).toContain('<small>بیمار</small>')
+    expect(pill('en')).toContain('<small>Patient</small>')
+    expect(pill('en')).not.toContain('2000011')
   })
 
   it('the idle warning is a template with the limit, the keep path and the csrf value', () => {
@@ -248,7 +262,7 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
     expect(html).toMatch(
       /<template data-idle="1800" data-keep="\/session\/keep\/" data-csrf="[^"]+">/,
     )
-    expect(html).toContain('Still here?')
+    expect(html).toContain('Are you still there?')
     expect(page('fa', 'chrome-admin')).toContain('data-idle="7200"')
   })
 })
@@ -257,7 +271,7 @@ describe('cr-8-T7: the account pages', () => {
   it('each POST form carries the contract fields (openapi.yaml SignInForm, SignUpForm, PasswordForm)', () => {
     const formAt = (html: string, action: string) =>
       forms(html).find((f) => f.includes(`action="${action}"`)) ?? ''
-    expect(names(formAt(page('fa', 'signin'), '/sign-in/'))).toEqual(['pass', 'user'])
+    expect(names(formAt(page('fa', 'signin'), '/sign-in/'))).toEqual(['pass', 'remember', 'user'])
     expect(names(formAt(page('en', 'signup'), '/en/sign-up/'))).toEqual([
       'company_site',
       'consent',
@@ -265,7 +279,11 @@ describe('cr-8-T7: the account pages', () => {
       'first',
       'form_token',
       'last',
+      'remember_country',
       'tel',
+      'tel_cc',
+      'tel_country',
+      'tel_was',
     ])
     expect(names(formAt(page('fa', 'password-first'), '/password/'))).toEqual([
       'again',
@@ -292,19 +310,22 @@ describe('cr-8-T7: the account pages', () => {
     expect(page('fa', 'signin')).toMatch(/autoComplete="username"/i)
   })
 
-  it('DS-56: sign-in in order: heading, user with hint, password, button, phone line with a call link, then apart the new account and booking lines', () => {
+  it('DS-123, MK-55: sign-in in order: heading, user with the slip hint, password, the tick with its hint, button; the help box with booking first, then the phone; then the new account', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'signin'))
+      const en = lang === 'fa' ? '' : '/en'
       const order = [
         at(html, '<h1>'),
         at(html, 'for="s-user"'),
         at(html, 'id="s-user-h"'),
         at(html, 'for="s-pass"'),
+        at(html, 'name="remember"'),
+        at(html, 'id="s-keep-h"'),
         at(html, 'type="submit"'),
-        at(html, lang === 'fa' ? 'رمز ندارید یا' : 'No password, or forgotten it?'),
-        html.indexOf('href="tel:', at(html, lang === 'fa' ? 'رمز ندارید یا' : 'No password')),
-        at(html, `href="${lang === 'fa' ? '' : '/en'}/sign-up/"`),
-        at(html, `href="${lang === 'fa' ? '' : '/en'}/booking/"`),
+        at(html, 'class="helpbox"'),
+        at(html, `<a class="btn" href="${en}/booking/"`),
+        html.indexOf('href="tel:', at(html, 'class="helpbox"')),
+        at(html, `<a class="btn btn--line" href="${en}/sign-up/"`),
       ]
       expect(order.every((v, i) => i === 0 || v > (order[i - 1] ?? 0))).toBe(true)
       // BA-43: no reset form, no email link.
@@ -313,13 +334,55 @@ describe('cr-8-T7: the account pages', () => {
     }
   })
 
-  it('A1 to A4: one sentence each, the paused button disabled', () => {
-    expect(page('fa', 'signin-wrong')).toContain('شمارهٔ پرونده، ایمیل یا رمز درست نیست.')
+  it('DS-122, MK-54: the heading and the title are the new name', () => {
+    expect(page('fa', 'signin')).toContain('<title>ورود به حساب | ')
+    expect(page('en', 'signin')).toContain('<title>Sign in | ')
+    expect(body(page('fa', 'signin'))).toContain('<h1>ورود به حساب</h1>')
+    expect(body(page('en', 'signin'))).toContain('<h1>Sign in</h1>')
+  })
+
+  it('DS-123, DS-173, BA-151: the tick is off with the shared-device hint; with a remembered number the field is filled, the tick on, and the hint says how to stop it; a wrong try keeps both', () => {
+    for (const lang of LANGS) {
+      const a = portalDict(lang).account
+      const tick = (id: string) =>
+        /<input[^>]*name="remember"[^>]*>/.exec(page(lang, id))?.[0] ?? ''
+      expect(tick('signin')).not.toContain('checked')
+      expect(page(lang, 'signin')).toContain(a.rememberHint)
+      for (const id of ['signin-remembered', 'signin-remembered-wrong']) {
+        expect(tick(id), id).toContain('checked=""')
+        expect(tick(id)).toContain('aria-describedby="s-keep-h"')
+        expect(page(lang, id)).toContain(a.keptHint)
+        expect(page(lang, id)).toContain(`value="${PATIENT_NUMBERS.mother}"`)
+      }
+    }
+  })
+
+  it('MK-55: the assistant and a one-time password are in no state of the page, the expired message excepted; "forget this number" nowhere', () => {
+    for (const lang of LANGS)
+      for (const id of [
+        'signin',
+        'signin-wrong',
+        'signin-locked',
+        'signin-ended',
+        'signin-remembered',
+        'signin-expired',
+      ]) {
+        const html = page(lang, id)
+        expect(html, id).not.toMatch(/منشی|assistant|کارکنان|staff sign in/i)
+        expect(html, id).not.toMatch(/فراموش کن|Forget this number/)
+        if (id !== 'signin-expired') expect(html, id).not.toMatch(/یک‌بارمصرف|one-time/i)
+      }
+  })
+
+  it('A1 to A4: one sentence each, a wrong try marks the password field, the paused button disabled', () => {
+    expect(page('fa', 'signin-wrong')).toContain('نتوانستیم شما را وارد کنیم.')
+    expect(page('fa', 'signin-wrong')).toMatch(/id="s-pass"[^>]*aria-invalid="true"/)
+    expect(body(page('fa', 'signin'))).not.toContain('aria-invalid')
     expect(page('fa', 'signin-wrong')).toContain(`value="${PATIENT_NUMBERS.mother}"`)
     expect(page('en', 'signin-locked')).toMatch(
       /<button class="btn btn--wide" type="submit"[^>]*disabled/,
     )
-    expect(page('en', 'signin-ended')).toMatch(/role="status"[\s\S]*signed out after a while/)
+    expect(page('en', 'signin-ended')).toMatch(/role="status"[\s\S]*You are no longer signed in\./)
     expect(page('fa', 'signin-expired')).toContain('این رمز یک‌بارمصرف دیگر کار نمی‌کند.')
   })
 
@@ -338,8 +401,8 @@ describe('cr-8-T7: the account pages', () => {
     expect(taken).toContain('این ایمیل را نمی‌توان به کار برد.')
     expect(taken).toMatch(/id="u-last"[^>]*aria-invalid="true"/)
     const neither = page('en', 'signup-neither')
-    expect(neither.match(/Write a mobile number or an email; one is enough\./g)).toHaveLength(2)
-    expect(neither).toMatch(/id="u-tel"[^>]*aria-describedby="u-tel-h u-contact-e"/)
+    expect(neither.match(/Enter a mobile number or an email; one is enough\./g)).toHaveLength(2)
+    expect(neither).toMatch(/id="u-tel"[^>]*aria-describedby="u-tel-h u-tel-s u-contact-e"/)
     expect(neither).toMatch(/id="u-mail"[^>]*aria-describedby="u-contact-e"/)
   })
 
@@ -349,35 +412,83 @@ describe('cr-8-T7: the account pages', () => {
     expect(page('en', 'signup-failed')).toContain('A new account cannot be created here today.')
   })
 
-  it('DS-57: the one-time password in two groups of five, left to right, in the sheet; no language link', () => {
+  it('DS-57: the one-time password in one run (BA-94), left to right, in the sheet; no language link', () => {
     for (const lang of LANGS) {
       const html = page(lang, 'otp-signup')
-      expect(html).toMatch(/<dd lang="en" data-otp="">k7mp4 tqx9r<\/dd>/)
+      expect(html).toMatch(/<dd lang="en" data-otp="">k7mp4tqx9r<\/dd>/)
       expect(html).not.toMatch(/hrefLang=/)
-      expect(body(html)).not.toContain('slip-only')
     }
-    expect(page('fa', 'otp-signup')).toContain('<bdi dir="ltr">۲۰۰ ۰۰۱۱</bdi>')
+    expect(page('fa', 'otp-signup')).toContain('<bdi class="code" dir="ltr">۲۰۰۰۰۱۱</bdi>')
     // The sheet's style: 1.75rem monospace, left to right (DS-57: at least 1.5 times body size).
     expect(build.css.portal).toMatch(
       /\.otp dd \{\s*font:\s*700 1\.75rem\/1\.4 ui-monospace,[^}]*monospace;[^}]*direction: ltr;/,
     )
   })
 
-  it('DS-57: the staff slip holds the address, number, password, first-sign-in line and phone in both languages, and no name', () => {
-    const html = page('fa', 'otp-desk')
-    const slip = /<div class="slip slip-only">[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? ''
-    expect(slip).toContain('lang="fa"')
-    expect(slip).toContain('lang="en"')
-    expect(slip).toContain('/sign-in/')
-    expect(slip).toContain('/en/sign-in/')
-    expect(slip.match(/k7mp4 tqx9r/g)).toHaveLength(2)
-    expect(slip).toContain('۲۰۰ ۰۰۱۲')
-    expect(slip).toContain('200 0012')
-    for (const p of portalScenario.patients) {
-      expect(slip).not.toContain(p.first)
-      expect(slip).not.toContain(p.last)
+  // The five moments of R51a; `otp-staff-reset` is the second page of the fifth.
+  const MOMENTS = ['otp-signup', 'otp-desk', 'otp-reset', 'otp-own', 'otp-staff', 'otp-staff-reset']
+  const slipOf = (html: string) =>
+    /<div class="slip slip--sign-in">[\s\S]*?<\/ul><\/div>[\s\S]*?<\/ul><\/div><\/div>/.exec(
+      html,
+    )?.[0] ?? ''
+
+  it('BA-142, DS-167, MK-90: each of the five moments has the slip, in both languages, the same whatever the language of the page, and a button that waits for the script', () => {
+    for (const id of MOMENTS) {
+      const slip = slipOf(page('fa', id))
+      expect(slipOf(page('en', id)), id).toBe(slip)
+      expect(slip.match(/k7mp4tqx9r/g), id).toHaveLength(2)
+      const [fa = '', en = ''] = slip.split('<div lang="en" dir="ltr">')
+      expect(fa).toContain('<div lang="fa" dir="rtl">')
+      for (const word of [
+        'مطب دکتر احمدعلی فردوسی',
+        'برگهٔ ورود',
+        '/sign-in</bdi>',
+        'تا چهارشنبه ۹ دی ۱۴۰۵',
+        'این رمز یک بار کار می‌کند. در اولین ورود، رمزی انتخاب کنید که فقط خودتان بدانید.',
+        'تا آن وقت، هر کس این برگه را داشته باشد می‌تواند با آن وارد شود. آن را جای امنی نگه دارید.',
+        'رمز کار نکرد؟ با مطب تماس بگیرید:',
+      ])
+        expect(fa, `${id}: ${word}`).toContain(word)
+      for (const word of [
+        'Office of Dr Ahmadali Ferdousi',
+        'Sign-in slip',
+        '/en/sign-in</bdi>',
+        'Wednesday 30 December 2026',
+        'This password works once. At your first sign-in, choose one that only you know.',
+        'Until then, anyone who has this slip can sign in with it. Keep it safe.',
+        'Password not working? Call the office:',
+      ])
+        expect(en, `${id}: ${word}`).toContain(word)
+      for (const lang of LANGS)
+        expect(page(lang, id), id).toMatch(/<button[^>]*data-print=""[^>]*hidden=""/)
     }
-    expect(html).toContain('data-print=""')
+  })
+
+  it('BA-142, R51a: no name, role, phone or email of the person on the slip', () => {
+    for (const id of MOMENTS) {
+      // The office's name holds "علی", a first name of the fixtures too.
+      const slip = slipOf(page('en', id)).replace('مطب دکتر احمدعلی فردوسی', '')
+      expect(slip, id).not.toBe('')
+      for (const p of portalScenario.patients) {
+        expect(slip, id).not.toContain(p.first)
+        expect(slip, id).not.toContain(p.last)
+      }
+      expect(slip, id).not.toMatch(/@|Patient page|assistant|doctor2|منشی|پزشک/i)
+      const staff = id.startsWith('otp-staff')
+      expect(/200001[12]/.test(slip) && /۲۰۰۰۰۱[۱۲]/.test(slip), id).toBe(!staff)
+      if (staff) expect(page('en', id).replaceAll('<wbr/>', '')).toContain('doctor2@example.com')
+    }
+  })
+
+  it('MK-90: the warning above the button reads as content/messages.md on every page that shows one', () => {
+    for (const id of MOMENTS) {
+      expect(page('fa', id)).toContain(
+        '<b>این رمز فقط همین یک بار نشان داده می‌شود.</b> پیش از بستن صفحه، آن را چاپ یا یادداشت کنید. با چاپگر عمومی یا مشترک چاپ نکنید.',
+      )
+      expect(page('en', id)).toContain(
+        '<b>This password is shown only this once.</b> Print it or write it down before you close the page. Do not use a shared or public printer.',
+      )
+    }
   })
 
   it('DS-58: two different new passwords: the message beside the second field, tied to it', () => {
@@ -388,8 +499,72 @@ describe('cr-8-T7: the account pages', () => {
     // The first-password page shows no sections and no "change password" (P7).
     expect(html).not.toContain('<nav class="tabs')
     expect(html).not.toContain('>تغییر رمز</a>')
-    expect(html).toContain('دست‌کم ۸ نویسه.')
-    expect(page('en', 'password-change')).toContain('At least 12 characters.')
+  })
+})
+
+describe('cr-11-T28: choosing a password (R53, DS-110, DS-119, Q7, Q8)', () => {
+  const rules = (html: string) => /<ul class="rules"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? ''
+  it('DS-110: four rules under the new password from the start, unmet, tied to the field, the length from PASSWORD_MIN for every role', () => {
+    for (const lang of LANGS)
+      for (const id of ['password-first', 'password-change', 'password-change-errors']) {
+        const html = page(lang, id)
+        expect(rules(html).match(/<li /g), id).toHaveLength(4)
+        expect(rules(html)).not.toContain('class="ok"')
+        expect(html).toMatch(
+          /id="p-new"[^>]*aria-describedby="p-new-length p-new-space p-new-personal p-new-common/,
+        )
+        expect(rules(html)).toContain(portalDict(lang).account.rule.length(num(PASSWORD_MIN, lang)))
+        expect(html).toContain(portalDict(lang).account.ruleHint)
+      }
+    // Any other length comes out of the same words: none holds the number itself.
+    for (const lang of LANGS) {
+      expect(
+        portalDict(lang)
+          .account.rule.length('X')
+          .replace(/128|۱۲۸/, ''),
+      ).not.toMatch(/\d|[۰-۹]/)
+      expect(portalDict(lang).errors.new?.too_short).not.toMatch(/\d|[۰-۹]/)
+    }
+  })
+
+  it('Q7: each of the six refusals has its own sentence; `weak` has none', () => {
+    for (const lang of LANGS) {
+      const words = portalDict(lang).errors.new ?? {}
+      const six = ['space', 'too_short', 'too_long', 'repeat', 'personal', 'common'] as const
+      expect(new Set(six.map((k) => words[k])).size).toBe(6)
+      expect(Object.values(words).every((x) => x !== '')).toBe(true)
+      expect(Object.keys(words)).not.toContain('weak')
+      for (const code of six) {
+        const html = renderer.account.password({
+          chrome: portalChrome(lang, 'mother'),
+          first: true,
+          staff: false,
+          form: { token: '', values: {}, errors: [{ field: 'new', code }], problem: null },
+        })
+        expect(html).toMatch(
+          /id="p-new"[^>]*aria-invalid="true" aria-describedby="p-new-length p-new-space p-new-personal p-new-common p-new-e"/,
+        )
+        const said = /<p class="error" id="p-new-e">[\s\S]*?<\/p>/.exec(html)?.[0] ?? ''
+        expect(said).toContain((words[code] ?? '?').replace('{min}', num(PASSWORD_MIN, lang)))
+        expect(said).not.toContain('{min}')
+      }
+    }
+  })
+
+  it('DS-119, Q8: the notice and the tick only when the record holds no agreement', () => {
+    for (const lang of LANGS) {
+      expect(page(lang, 'password-first')).not.toContain('name="agree"')
+      expect(page(lang, 'password-change')).not.toContain('name="agree"')
+      const html = page(lang, 'password-first-agree')
+      expect(html).toMatch(/<input[^>]*name="agree"[^>]*value="on"|value="on"[^>]*name="agree"/)
+      expect(html).not.toMatch(/name="agree"[^>]*checked/)
+      expect(html).toContain(portalDict(lang).account.agreeNote)
+      expect(html).toContain(portalDict(lang).account.consent)
+      expect(at(html, 'name="agree"')).toBeLessThan(html.lastIndexOf('type="submit"'))
+      expect(page(lang, 'password-first-refused')).toMatch(
+        /id="p-agree"[^>]*aria-invalid="true" aria-describedby="p-agree-e"/,
+      )
+    }
   })
 })
 
@@ -401,10 +576,10 @@ describe('cr-8-T8: the footer sign-in link (R50, BA-38, BA-39, DS-56)', () => {
     )?.[1] ?? ''
   it('fa and en link to their own sign-in, after "Check a booking" and before "Privacy"', () => {
     for (const [path, href, words] of [
-      ['/', '/sign-in/', 'ورود بیماران'],
-      ['/en/', '/en/sign-in/', 'Patient sign-in'],
-      ['/office/', '/sign-in/', 'ورود بیماران'],
-      ['/en/about/', '/en/sign-in/', 'Patient sign-in'],
+      ['/fa/', '/sign-in/', 'ورود به حساب'],
+      ['/en/', '/en/sign-in/', 'Sign in'],
+      ['/office/', '/sign-in/', 'ورود به حساب'],
+      ['/en/about/', '/en/sign-in/', 'Sign in'],
     ] as const) {
       const links = site(built(path))
       expect(links, path).toContain(`<a href="${href}">${words}</a>`)
@@ -422,7 +597,7 @@ describe('cr-8-T8: the footer sign-in link (R50, BA-38, BA-39, DS-56)', () => {
       )
     }
     expect(dict('ar').nav.signIn.endsWith(')')).toBe(true)
-    expect(dict('tg').nav.signIn).toBe('Воридшавии беморон (бо забони англисӣ)')
+    expect(dict('tg').nav.signIn).toBe('Воридшавӣ (бо забони англисӣ)')
   })
 })
 

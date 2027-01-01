@@ -150,6 +150,7 @@ export class Actor {
   }
 
   send(path: string, form: Record<string, string>): Promise<APIResponse> {
+    if (path.endsWith('/staff/find/')) handBackSearches()
     return this.http.post(path, { form, maxRedirects: 0 })
   }
 
@@ -189,6 +190,8 @@ export async function newStaffOtp(role: StaffRole, extra: Record<string, string>
     name_fa: name,
     name_en: name,
     email,
+    // The seed holds a calendar without an account, so a doctor's login answers R56's question.
+    ...(role === 'doctor' ? { doctor: 'new' } : {}),
     ...extra,
   })
   expect(answer.status(), 'the new staff login page').toBe(200)
@@ -201,7 +204,8 @@ export async function newStaffOtp(role: StaffRole, extra: Record<string, string>
 export async function firstSignIn(signIn: string, otp: string) {
   const actor = await Actor.signedIn(signIn, otp)
   const password = newPassword()
-  const answer = await actor.post('/password/', { new: password, again: password })
+  // (cr-11, BA-110) A patient whose record holds no agreement ticks it here.
+  const answer = await actor.post('/password/', { new: password, again: password, agree: 'on' })
   expect(answer.status(), 'the first password is saved').toBe(303)
   return { actor, password }
 }
@@ -300,17 +304,26 @@ export function freeSlot(page: string): string {
 
 /** R26a: the portal server's daily ceiling of web bookings (24) is one limit for every spec, and
  *  its day never ends, because the clock is fixed. So a test that books online gives the place back
- *  at once: the bookings stay, dated two days before. Office bookings never count. */
+ *  at once: the bookings stay, dated before the server's today. Office bookings never count.
+ *  Each is moved there in one step, by whole pairs of days. The seed dates its web bookings from
+ *  the machine's clock, which is past the server's: moved two days at a time they came to rest on
+ *  "today" after some calls and took 22 of the 24 places. */
 export function handBackWebPlaces(): void {
+  const today = `unixepoch('2026-12-11 20:30:00')`
   sql(
-    `UPDATE booking SET created_at = created_at - 172800 WHERE source = 'web' AND created_at >= unixepoch('2026-12-11 20:30:00')`,
+    `UPDATE booking SET created_at = created_at - 172800 * (1 + (created_at - ${today}) / 172800) WHERE source = 'web' AND created_at >= ${today}`,
   )
 }
 
 /** A booking made without an account, at a free time of the public page (Dr Ferdousi's). */
-export async function guestBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
+export async function guestBooking(
+  name = `Sample ${word()}`,
+  tel = mobile(),
+  extra: Record<string, string> = {},
+): Promise<Booking> {
   const guest = await Actor.make()
   for (let attempt = 0; attempt < 12; attempt += 1) {
+    handBackWebPlaces()
     const page = await (await guest.get('/booking/')).text()
     const slot = freeSlot(page)
     const answer = await guest.send('/booking/', {
@@ -321,6 +334,7 @@ export async function guestBooking(name = `Sample ${word()}`, tel = mobile()): P
       child: 'no',
       reason: 'orbit',
       consent: 'on',
+      ...extra,
     })
     if (answer.status() === 409) continue
     expect(answer.status(), 'the public booking').toBe(303)
@@ -354,14 +368,21 @@ export const visitor = () => ({
 export const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
+/** Months no spec closes or books by date on this server. */
+const OFFICE_MONTHS = ['2027-05-10', '2027-06-10', '2027-07-10', '2027-08-10', '2027-09-05']
+
 /** A booking the office enters (R34) at a free time of Dr Ferdousi's. Unlike guestBooking() it
  *  does not count towards the site's daily ceiling of web bookings (R26a), so any number of tests
- *  may make one, and the server writes it, not the test. */
+ *  may make one, and the server writes it, not the test. The time is months ahead (R33a: the office
+ *  books up to 12): the public page's 45 days hold about 240 places, one diary for every spec of
+ *  this server, and a run of the whole suite without shards filled it (38 tests found no free
+ *  time). Those places are left to the specs that book online. */
 export async function officeBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
   const desk = await assistant()
   const csrf = await desk.csrf()
   for (let attempt = 0; attempt < 12; attempt += 1) {
-    const slot = freeSlot(await (await desk.get('/booking/')).text())
+    const month = must(OFFICE_MONTHS[int(OFFICE_MONTHS.length)], 'a month')
+    const slot = freeSlot(await (await desk.get(`/staff/bookings/new/month/${month}/1/`)).text())
     const answer = await desk.send('/staff/bookings/', {
       csrf,
       slot,
@@ -389,4 +410,29 @@ export function onToday(b: Booking): Booking {
     `UPDATE booking SET starts_at = ${String(at)}, ends_at = ${String(at + 1)} WHERE id = ${String(b.id)}`,
   )
   return { ...b, date: SERVER_TODAY, time: '05:00' }
+}
+
+/** Waits until every entrance animation has ended. An error box or a notice fades in from nothing
+ *  (motion.css, "enter"), and axe that reads it midway reports a contrast the page does not have
+ *  (standards section 8). Scroll-linked and endless animations are not waited for. */
+export const settled = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.timeline instanceof DocumentTimeline &&
+            a.effect?.getComputedTiming().iterations !== Infinity,
+        )
+        .map((a) => a.finished.catch((): undefined => undefined)),
+    )
+  })
+
+/** (cr-11, Q17) A login has 30 plain searches a minute and 300 an hour. The portal server's clock is
+ *  fixed, so neither ever passes and every spec shares the seeded logins: the count is emptied
+ *  before a search. No spec here tests the limit itself. */
+export function handBackSearches(): void {
+  sql("DELETE FROM attempt WHERE kind = 'search'")
 }

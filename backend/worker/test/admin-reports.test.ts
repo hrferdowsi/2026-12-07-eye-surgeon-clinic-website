@@ -261,13 +261,12 @@ describe('cr-8 sit 4: users search, names and locks (R84, R58, standards 13g)', 
     expect(exported.statusCode).toBe(200)
     expect(exported.body).toContain('"Sample Deskmade","Patient"')
 
-    expect((await admin.get('/en/staff/admin/act/')).statusCode).toBe(200)
+    expect((await admin.post('/en/staff/admin/act/', { role: 'patient' })).statusCode).toBe(200)
     const listed = vm(admin.calls, 'admin.act').users
     expect(listed.find((u) => u.id === own)?.name).toBe('Sample Deskmade')
     expect(listed.find((u) => u.id === guardian)?.name).toBe('guardian.sample@example.com')
 
-    const started = await admin.post('/staff/admin/act/', {
-      login: String(own),
+    const started = await admin.post(`/staff/admin/act/${String(own)}/`, {
       reason: 'Checking what the patient sees',
     })
     expect(started.statusCode).toBe(303)
@@ -405,8 +404,7 @@ describe('cr-8-T38: the audit log view (R88, BA-79, R58)', () => {
     const assistant = await portalAs(d1(), 'assistant', admin)
     const reason = 'Sample reason for checking the desk'
     expect(
-      (await admin.post('/staff/admin/act/', { login: String(assistant.loginId), reason }))
-        .statusCode,
+      (await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, { reason })).statusCode,
     ).toBe(303)
     expect(
       (await admin.post('/staff/closures/', { date: '2026-12-21', span: 'day' })).statusCode,
@@ -550,5 +548,80 @@ describe('bug cr-8-sit11-performance-1 (architecture section 8): the audit view 
     ).results.map((r) => r.detail)
     expect(plan.join('\n')).toContain('audit_at')
     expect(plan.join('\n')).not.toContain('TEMP B-TREE')
+  })
+})
+
+describe('cr-11-T157 (contract 1.27.7): the doctors the history names', () => {
+  it('sends each doctor named by `doctor=<id>` in the page’s rows, with the name of that language, and none otherwise', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    await admin.get('/staff/admin/audit/')
+    expect(vm(admin.calls, 'admin.audit').doctors).toEqual([])
+
+    const made = await admin.db
+      .prepare(
+        "INSERT INTO doctor (title, name_fa, name_en, active, created_at) VALUES ('optometrist', 'نمونه', 'Sample Two', 1, 0) RETURNING id",
+      )
+      .first<{ id: number }>()
+    const second = made?.id ?? 0
+    await admin.db
+      .prepare(
+        "INSERT INTO audit (at, actor, action, fields) VALUES (?1, ?2, 'hours_set', ?3), (?1, ?2, 'closure_create', 'day=2026-12-21,office')",
+      )
+      .bind(NOW, admin.loginId, `sat=16:00-19:00,doctor=${String(second)}`)
+      .run()
+    await admin.get('/en/staff/admin/audit/')
+    expect(vm(admin.calls, 'admin.audit').doctors).toEqual([
+      { id: second, name: 'Sample Two', role: 'doctor', title: 'optometrist' },
+    ])
+  })
+})
+
+describe('cr-11-T165: the linked records of the users table (contract 1.27.9)', () => {
+  it('id, own number, both names and relationship, oldest link first; merged and deleted ones left out', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const s = await seed(admin)
+    const add = (number: string, first: string) =>
+      insertPatient(admin.db, { number, first, last: 'Sample', key: `${first}sample` })
+    const son = await add('2700002', 'Omid')
+    const merged = await add('2700003', 'Merged')
+    const gone = await add('2700004', 'Gone')
+    await link(admin.db, s.patientLogin, son, 'mother')
+    await link(admin.db, s.patientLogin, merged, 'other')
+    await link(admin.db, s.patientLogin, gone, 'child')
+    await admin.db
+      .prepare('UPDATE patient SET merged_into = ?1 WHERE id = ?2')
+      .bind(son, merged)
+      .run()
+    await admin.db.prepare('UPDATE patient SET deleted_at = ?1 WHERE id = ?2').bind(NOW, gone).run()
+    // The number of a record merged into the son is now his alias: his own number is shown.
+    await admin.db
+      .prepare(
+        "UPDATE issued_number SET patient_id = ?1, alias_since = ?2 WHERE number = '2700003'",
+      )
+      .bind(son, NOW)
+      .run()
+    await admin.get('/staff/admin/users/')
+    const table = vm(admin.calls, 'admin.users')
+    expect(table.rows.find((r) => r.id === s.patientLogin)?.linkedRecords).toEqual([
+      {
+        id: s.record,
+        number: '2700001',
+        first: 'سارا',
+        firstEn: '',
+        lastEn: '',
+        last: 'نمونه',
+        relationship: 'self',
+      },
+      {
+        id: son,
+        number: '2700002',
+        first: 'Omid',
+        last: 'Sample',
+        firstEn: '',
+        lastEn: '',
+        relationship: 'mother',
+      },
+    ])
+    expect(table.rows.find((r) => r.id === s.disabled)?.linkedRecords).toEqual([])
   })
 })

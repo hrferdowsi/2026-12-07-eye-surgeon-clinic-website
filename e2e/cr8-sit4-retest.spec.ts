@@ -29,6 +29,8 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { fillName } from './names.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -57,7 +59,10 @@ const searchBox = (page: Page) => page.locator('input[name="q"]').first()
 
 async function search(page: Page, term: string) {
   await searchBox(page).fill(term)
+  // The page may already be at /staff/find/, so wait for the answer to the search itself.
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST')
   await searchBox(page).press('Enter')
+  await answered
   await expect(page).toHaveURL(/\/staff\/find\/$/)
 }
 
@@ -85,9 +90,10 @@ for (const { prefix, lang } of LANGS) {
     const boss = await admin()
     const answer = await boss.post(`${prefix}/staff/logins/${String(loginId(email))}/password/`, {
       checked: 'yes',
+      form_token: crypto.randomUUID(),
     })
     expect(answer.status()).toBe(200)
-    const html = await answer.text()
+    const html = (await answer.text()).replaceAll('<wbr/>', '')
     expect(html).toContain(email)
     expect(html).not.toContain(email.replace('2@', '۲@'))
     expect(html).not.toContain(lang === 'en' ? 'Patient number' : 'شمارهٔ پرونده')
@@ -110,7 +116,7 @@ for (const { prefix, lang } of LANGS) {
       await slots.nth(Math.floor(Math.random() * (await slots.count()))).check({ force: true })
       // The details are the next step of the page.
       await page.getByRole('link', { name: lang === 'en' ? 'Continue' : 'ادامه' }).click()
-      await form.locator('input[name="name"]').fill(name)
+      await fillName(form, name)
       await form.locator('input[name="tel"]').fill(mobile())
       await form.locator('input[name="child"][value="no"]').check({ force: true })
       await form.locator('input[name="consent"]').check({ force: true })
@@ -132,14 +138,13 @@ for (const { prefix, lang } of LANGS) {
     await desk.close()
     sql(`UPDATE patient SET birth_date = '1988-04-02' WHERE id = ${String(p.id)}`)
     const year = lang === 'fa' ? faDigits('1367') : '1988'
-    await page.goto(`${prefix}/staff/day/`)
+    await page.goto(`${prefix}/staff/find/`)
     await search(page, p.last)
     await expect(page.getByRole('main')).toContainText(year)
     await page.goto(`${prefix}/staff/patients/new/`)
     await page.locator('input[name="first"]').fill('Sample')
     await page.locator('input[name="last"]').fill(word())
     await page.locator('input[name="tel"]').fill(tel)
-    await page.locator('input[name="consent"]').check()
     await page.locator('form.new-record button[type="submit"]').click()
     await expect(page.locator('[data-focus="heading"]')).toBeVisible()
     await expect(page.getByRole('main')).toContainText(year)
@@ -150,7 +155,7 @@ for (const { prefix, lang } of LANGS) {
     page,
   }) => {
     await deskOnScreen(page, prefix)
-    await page.goto(`${prefix}/staff/day/`)
+    await page.goto(`${prefix}/staff/find/`)
     await search(page, word())
     const heading = page.getByRole('heading', { level: 1 })
     await expect(heading).toHaveText(lang === 'en' ? 'Patients' : 'بیماران')
@@ -190,14 +195,14 @@ for (const view of VIEWS) {
     await context.close()
   })
 
-  test(`cr-8-sit3-accessibility-4, ${view.name}: the "Back" link on the English new-record page is at least 24 by 24 px`, async ({
+  test(`cr-8-sit3-accessibility-4, ${view.name}: the back link on the English new-record page is at least 24 by 24 px`, async ({
     page,
   }) => {
     await page.setViewportSize(view.viewport)
     await deskOnScreen(page, '/en')
     await page.goto('/en/staff/patients/new/')
     const box = must(
-      await page.getByRole('main').getByRole('link', { name: 'Back' }).boundingBox(),
+      await page.getByRole('main').getByRole('link', { name: 'Home' }).boundingBox(),
       'the link',
     )
     expect(box.height).toBeGreaterThanOrEqual(24)
@@ -226,7 +231,6 @@ for (const view of VIEWS) {
     await page.locator('input[name="first"]').fill('Sample')
     await page.locator('input[name="last"]').fill(word())
     await page.locator('input[name="tel"]').fill(old.tel)
-    await page.locator('input[name="consent"]').check()
     await page.locator('form.new-record button[type="submit"]').click()
     await expect(page.locator('[data-focus="heading"]')).toBeFocused()
     await expect.poll(gap, { message: 'similar' }).toBeGreaterThanOrEqual(16)
@@ -265,11 +269,10 @@ for (const width of [320, 360]) {
       await newPatient(desk, { email, last: word() })
       await desk.close()
       await deskOnScreen(page, prefix)
-      await page.goto(`${prefix}/staff/patients/new/`)
+      await gotoInSiteFont(page, `${prefix}/staff/patients/new/`)
       await page.locator('input[name="first"]').fill('Sample')
       await page.locator('input[name="last"]').fill(last)
       await page.locator('input[name="email"]').fill(email)
-      await page.locator('input[name="consent"]').check()
       await page.locator('form.new-record button[type="submit"]').click()
       await expect(page.locator('[data-focus="heading"]')).toBeVisible()
       await expect(page.getByRole('main')).toContainText(last)
@@ -371,9 +374,7 @@ test('cr-8-sit3-pen-01: every booking, closure, hours and edit write made while 
   const actor = loginId(staff.email)
   const acting = loginId(SEEDED.admin)
   expect(
-    (
-      await boss.post('/staff/admin/act/', { login: String(actor), reason: 'Trace of writes' })
-    ).status(),
+    (await boss.post(`/staff/admin/act/${String(actor)}/`, { reason: 'Trace of writes' })).status(),
   ).toBe(303)
   const csrf = must(
     /name="csrf" value="([^"]+)"/.exec(await (await boss.get('/staff/day/')).text())?.[1],
@@ -438,13 +439,9 @@ test('cr-8-sit3-functional-2: an account made at the desk signs in with the emai
 test('cr-8-sit3-functional-3: an acting reason of 200 characters is taken and 201 refused', async () => {
   const staff = await newStaff('assistant')
   const boss = await admin()
-  const form = { login: String(loginId(staff.email)) }
-  expect(
-    (await boss.post('/staff/admin/act/', { ...form, reason: 'r'.repeat(201) })).status(),
-  ).toBe(422)
-  expect(
-    (await boss.post('/staff/admin/act/', { ...form, reason: 'r'.repeat(200) })).status(),
-  ).toBe(303)
+  const path = `/staff/admin/act/${String(loginId(staff.email))}/`
+  expect((await boss.post(path, { reason: 'r'.repeat(201) })).status()).toBe(422)
+  expect((await boss.post(path, { reason: 'r'.repeat(200) })).status()).toBe(303)
   await Promise.all([boss.close(), staff.actor.close()])
 })
 

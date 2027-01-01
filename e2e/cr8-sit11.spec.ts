@@ -25,6 +25,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { pickNumber } from './cr11-lookup-support.js'
 
 test.use({ baseURL: BASE, locale: 'en' })
 test.beforeEach(async ({ page }) => {
@@ -109,7 +110,7 @@ for (const view of VIEWS) {
     await dialog.getByLabel('Reason').fill('Sample: asked by the office')
     await dialog.getByLabel('I am sure.').check()
     await dialog.getByRole('button', { name: 'Archive it' }).click()
-    await expect(page.getByRole('button', { name: 'Bring the record back' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Restore the record' })).toBeVisible()
     await expect(askButton(page, 'Archive the record')).toHaveCount(0)
     expect(
       sql(`SELECT archived_at IS NOT NULL AS archived FROM patient WHERE id = ${String(p.id)}`),
@@ -137,7 +138,7 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInPatient(page, p)
     await page.goto('/en/portal/details/change/')
-    await page.getByLabel(/^Landline/).fill('02188000111')
+    await page.locator('input[name="landline"]').fill('02188000111')
     await page.getByRole('button', { name: 'Send the request' }).click()
     await expect(page.getByRole('main')).toContainText('Waiting for the office')
 
@@ -166,18 +167,20 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto('/en/staff/admin/merge/')
-    await page.getByLabel('Record that stays (record number)').fill(keep.number)
-    await page.getByLabel('Record merged into it (record number)').fill(other.number)
-    await page.getByRole('button', { name: 'Show side by side' }).click()
+    await pickNumber(page, 'First record', keep.number)
+    await pickNumber(page, 'Second record', other.number)
+    await page.getByRole('button', { name: 'Compare the two records' }).click()
     const main = page.getByRole('main')
     await expect(main).toContainText('This cannot be undone.')
     await expect(main).toContainText('What moves: 0 visits, 0 notes, 0 messages, 0 payments')
     await expect(main.getByRole('table')).toContainText(other.last)
     expect(await sideways(page)).toBe(0)
     await page.getByRole('button', { name: 'Merge them' }).click()
-    await expect(page.getByRole('alert')).toContainText('confirm that you have looked')
+    await expect(page.getByRole('alert')).toContainText(
+      'confirm that you have checked both records',
+    )
     await expect(page.getByRole('alert')).toBeFocused()
-    await page.getByRole('checkbox', { name: /I am sure they are one person/ }).check()
+    await page.getByRole('checkbox', { name: /checked both records/ }).check()
     await page.getByRole('button', { name: 'Merge them' }).click()
     await expect(page).toHaveURL(new RegExp(`/en/staff/patients/${String(keep.id)}/`))
     expect(sql(`SELECT merged_into FROM patient WHERE id = ${String(other.id)}`)[0]).toEqual({
@@ -197,14 +200,14 @@ for (const view of VIEWS) {
     expect(archived.status()).toBe(303)
     const seenByDesk = await (await desk.get(`/en/staff/patients/${String(p.id)}/details/`)).text()
     expect(seenByDesk).not.toContain('Delete the record')
-    expect(seenByDesk).not.toContain('Bring the record back')
+    expect(seenByDesk).not.toContain('Restore the record')
     await Promise.all([desk.close(), boss.close()])
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto(`/en/staff/patients/${String(p.id)}/details/`)
-    await page.getByRole('button', { name: 'Bring the record back' }).click()
+    await page.getByRole('button', { name: 'Restore the record' }).click()
     await expect(askButton(page, 'Archive the record')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Bring the record back' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Restore the record' })).toHaveCount(0)
     expect(sql(`SELECT archived_at FROM patient WHERE id = ${String(p.id)}`)).toEqual([
       { archived_at: null },
     ])
@@ -220,7 +223,7 @@ for (const view of VIEWS) {
     await dialog.getByLabel('Reason').fill('Sample: made by mistake')
     await dialog.getByLabel('I am sure.').check()
     await dialog.getByRole('button', { name: 'Delete it' }).click()
-    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/(#done)?$/)
     const gone = await page.goto(`/en/staff/patients/${String(p.id)}/details/`)
     expect(gone?.status()).toBe(404)
   })
@@ -234,7 +237,7 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto('/en/staff/admin/audit/')
-    await page.getByLabel('Record number').fill(p.number)
+    await page.getByLabel('Patient number').fill(p.number)
     await page.getByRole('button', { name: 'Show', exact: true }).click()
     const table = page.getByRole('table')
     await expect(table.getByRole('row')).toHaveCount(2)
@@ -406,9 +409,7 @@ test('BA-85, R94: "Book" on a follow-up opens the booking form for that patient'
   const row = page.getByRole('listitem').filter({ hasText: p.last }).first()
   await row.getByRole('link', { name: 'Book' }).click()
   await expect(page).toHaveURL(/\/follow-ups\/\d+\/book\/$/)
-  await expect(page.getByRole('main').getByRole('textbox', { name: /name/i }).first()).toHaveValue(
-    new RegExp(p.last),
-  )
+  await expect(page.locator('#n-last')).toHaveValue(new RegExp(p.last))
 })
 
 test('BA-72, DS-85: a refused payment is reported on the visit it was sent for, with what was typed', async ({

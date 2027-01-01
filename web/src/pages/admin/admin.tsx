@@ -1,29 +1,33 @@
-// (cr-8-T40 part 1) The admin's pages (F16; S59 to S61; DS-80; R56, R58, R84; admin.fa.html
-// #home, #users, #user-new, #act-start): the home with the open requests, the users table in its
-// own named scrolling region with filters above and "Export for Excel" as a button, the new staff
-// account, and starting to act as a user with a reason. Every control is a POST form or a link;
+// (cr-8-T40 part 1; cr-11-T54) The admin's pages (F16; S59 to S61; DS-80, DS-112; R56, R58, R84;
+// admin.fa.html#users, #user-new): the users table in its own named scrolling region with "New staff
+// account" and "Export for Excel" beside the heading and the filters above it, and the new staff
+// account with both spellings of the name and, for a doctor, the calendar question (BA-105). The home of cards is staff/home.tsx
+// and acting as a user is act.tsx (cr-11-T38). Every control is a POST form or a link;
 // filters and pages go by POST, so nothing typed reaches the address. A refused form comes back
 // with its summary, which takes focus. The acting banner is the portal chrome's (DS-59).
 import {
+  nameFor,
   portalPaths,
   tehranDate,
-  type AdminActVM,
-  type AdminHomeVM,
   type AdminNewUserVM,
   type AdminUsersVM,
+  type CoreLang,
+  type FieldError,
   type FormValues,
   type Role,
   type UserRowVM,
 } from '@clinic/shared/core'
-import type { ReactElement } from 'react'
+import { BackLink, Code } from '../../components/portal-chrome.js'
+import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { adminDict, type AdminDict } from '../../i18n/admin.js'
+import { eraseDict } from '../../i18n/admin-erase.js'
+import { homeDict } from '../../i18n/home.js'
 import { portalDict } from '../../i18n/portal.js'
 import {
   ActionForm,
   Csrf,
   FieldErr,
-  Input,
   Notice,
   StaffFrame,
   Summary,
@@ -32,7 +36,11 @@ import {
   val,
   type StaffForm,
 } from '../staff/parts.js'
+import { cardRel } from '../portal/patient.js'
 import { useStaff, type StaffView } from '../staff/view.js'
+
+/** Each part of a name (Q1). */
+const NAME_MAX = 40
 
 const ROLES: readonly Role[] = ['admin', 'doctor', 'assistant', 'patient']
 
@@ -62,107 +70,10 @@ export function AdminNav({
   )
 }
 
-const roleName = (s: StaffView, w: AdminDict, u: Pick<UserRowVM, 'role' | 'title'>) =>
+export const roleName = (s: StaffView, w: AdminDict, u: Pick<UserRowVM, 'role' | 'title'>) =>
   u.role === 'doctor' && u.title !== null
     ? `${portalDict(s.lang).roles.doctor} · ${w.titles[u.title]}`
     : portalDict(s.lang).roles[u.role]
-
-/** S59: the open requests and the admin's tasks. */
-export function AdminHomePage({ vm }: { vm: AdminHomeVM }): ReactElement {
-  const s = useStaff()
-  const w = adminDict(s.lang)
-  const roles = portalDict(s.lang).roles
-  return (
-    <StaffFrame chrome={vm.chrome} tab="admin">
-      <AdminNav at="home" />
-      <h1>{w.home.title}</h1>
-      <section className="stack" aria-labelledby="ah-r">
-        <h2 id="ah-r">{w.home.open}</h2>
-        {vm.openRequests.length === 0 ? (
-          <p className="soft">{w.home.none}</p>
-        ) : (
-          <ol className="rows">
-            {vm.openRequests.map((r) => (
-              <li className="row" key={r.id}>
-                <span className="row__time small">{s.shortDay(r.at)}</span>
-                <div className="row__main">
-                  <p className="row__name">
-                    <span>{w.kinds[r.kind]}</span>
-                    {r.patient === null ? null : (
-                      <a href={portalPaths.staff.section(s.lang, r.patient.id, 'details')}>
-                        <bdi>
-                          {r.patient.first} {r.patient.last}
-                        </bdi>
-                      </a>
-                    )}
-                    <span className="tag tag--new">{w.requestStatus[r.status]}</span>
-                  </p>
-                  <p className="row__meta">
-                    <span>
-                      <bdi>
-                        {w.from(
-                          r.raisedBy.login.name,
-                          'role' in r.raisedBy.login ? roles[r.raisedBy.login.role] : roles.patient,
-                        )}
-                      </bdi>
-                    </span>
-                  </p>
-                  {r.reason === '' ? null : (
-                    <p>
-                      <bdi dir="auto">{r.reason}</bdi>
-                    </p>
-                  )}
-                </div>
-                <div className="row__act">
-                  <a
-                    className="btn btn--line btn--s"
-                    href={portalPaths.staff.adminRequests(s.lang)}
-                  >
-                    {w.home.reply}
-                  </a>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-        <p>
-          <a href={portalPaths.staff.adminRequests(s.lang)}>{w.home.all}</a>
-        </p>
-      </section>
-      <section className="stack narrow" aria-labelledby="ah-l">
-        <h2 id="ah-l">{w.home.tasks}</h2>
-        <ul className="stack-s">
-          <li>
-            <a href={portalPaths.admin.users(s.lang)}>{w.home.taskUsers}</a>
-          </li>
-          <li>
-            <a href={portalPaths.admin.newUser(s.lang)}>{w.home.taskNew}</a>
-          </li>
-          <li>
-            <a href={portalPaths.admin.act(s.lang)}>{w.home.taskAct}</a>
-          </li>
-          <li>
-            <a href={portalPaths.admin.figures(s.lang)}>{w.nav.figures}</a>
-          </li>
-          <li>
-            <a href={portalPaths.admin.audit(s.lang)}>{w.nav.history}</a>
-          </li>
-        </ul>
-      </section>
-      <section className="stack narrow" aria-labelledby="ah-p">
-        <h2 id="ah-p">{w.home.people}</h2>
-        <dl className="pairs-list">
-          {ROLES.map((r) => (
-            <div key={r}>
-              <dt>{roles[r]}</dt>
-              <dd>{s.n(vm.counts[r])}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-    </StaffFrame>
-  )
-}
 
 /** The filter's hidden copy, for the pager's and the export's small forms. */
 export function Kept({ filter }: { filter: FormValues }): ReactElement {
@@ -225,8 +136,16 @@ export function Date3({
   )
 }
 
-/** A sign-in that is a number (a patient number): written in the page's digits. */
-const NUMBER = /^[0-9]+$/
+export function StatusTag({ status }: { status: UserRowVM['status'] }): ReactElement {
+  const s = useStaff()
+  const tone = { active: '', disabled: ' tag--off', locked: ' tag--new', must_change: ' tag--new' }
+  return (
+    <span className={`tag${tone[status]}`}>
+      {status === 'active' ? <Icon name="check" /> : null}
+      {adminDict(s.lang).statuses[status]}
+    </span>
+  )
+}
 
 /** The users row's own login: the admin's row has no close button (1.18.0, mockup #users). */
 const isMe = (s: StaffView, r: UserRowVM) => {
@@ -234,16 +153,28 @@ const isMe = (s: StaffView, r: UserRowVM) => {
   return me !== '' && (r.signIn === me || r.email === me)
 }
 
-/** (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1; R54, R58; admin.fa.html#users) A row's
- *  actions: "Work as them" opens the act page with this login chosen (open non-admin rows);
- *  "New password" is the one-time password form with its tick, sent with `from=users` so its
- *  422 is this page with only this row's form open; close or reopen, never on the own row. */
-function RowActions({ vm, r }: { vm: AdminUsersVM; r: UserRowVM }): ReactElement | null {
+/** The one-time password of a login (R51, R54), folded, with its tick: on the users table and on the
+ *  user's profile (cr-11-T38). `from=users`: a refused form comes back on the users page. */
+export function NewPassword({
+  vm,
+  r,
+  label,
+  describedBy,
+  checkHere = false,
+}: {
+  vm: Pick<AdminUsersVM, 'chrome' | 'form'> & {
+    /** The profile sends the token alone; `reused` is the users page's answer to a second send. */
+    issue?: { token: string; reused?: number | null } | undefined
+  }
+  r: Pick<UserRowVM, 'id' | 'role'>
+  label: string
+  describedBy: string
+  /** Away from the users page the browser asks for the tick, so a missing one changes no page. */
+  checkHere?: boolean
+}): ReactElement {
   const s = useStaff()
   const u = adminDict(s.lang).users
   const csrf = vm.chrome.csrf
-  const open = r.status !== 'disabled'
-  const me = isMe(s, r)
   const id = `pw-${String(r.id)}`
   const refused = vm.form?.values.login === String(r.id)
   const f: StaffForm = {
@@ -253,6 +184,73 @@ function RowActions({ vm, r }: { vm: AdminUsersVM; r: UserRowVM }): ReactElement
     messages: { checked: { required: s.t.rec.issueError } },
   }
   const tickErr = f.errors.length > 0
+  // (bug cr-11-sit3-functional-3-01, P12) Reload or "back" sent the form a second time: no password.
+  const reused = vm.issue?.reused === r.id
+  return (
+    <details className="more issue" open={refused || reused ? true : undefined}>
+      <summary className="btn btn--quiet btn--s" aria-describedby={describedBy}>
+        {label}
+      </summary>
+      <form
+        className="form issue__form"
+        method="post"
+        action={portalPaths.staff.loginPassword(s.lang, r.id)}
+        noValidate={!checkHere}
+      >
+        <Csrf value={csrf} />
+        <input type="hidden" name="from" value="users" />
+        {vm.issue === undefined ? null : (
+          <input type="hidden" name="form_token" value={vm.issue.token} />
+        )}
+        {refused ? <Summary f={f} /> : null}
+        {reused ? (
+          <Notice kind="error" role="alert" focus>
+            <p>{u.passwordReused}</p>
+          </Notice>
+        ) : null}
+        <p className="small" id={`${id}-note`}>
+          {u.passwordNote}
+        </p>
+        <div className="field">
+          <label className="choice choice--plain">
+            <input
+              type="checkbox"
+              name="checked"
+              value="yes"
+              id={`${id}-checked`}
+              required
+              aria-invalid={tickErr ? true : undefined}
+              aria-describedby={tickErr ? `${id}-checked-e` : undefined}
+            />
+            <span>{r.role === 'patient' ? s.t.rec.issueTick : u.staffTick}</span>
+          </label>
+          <FieldErr f={f} field="checked" />
+        </div>
+        <div className="btn-row">
+          <button
+            className="btn btn--s"
+            type="submit"
+            data-sending={s.t.sending}
+            aria-describedby={`${id}-note`}
+          >
+            {s.t.rec.issueDo}
+          </button>
+        </div>
+      </form>
+    </details>
+  )
+}
+
+/** (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1; R54, R58; admin.fa.html#users) A row's
+ *  actions: "Details" opens this login's profile, where acting starts (open non-admin rows);
+ *  "New password" is the one-time password form with its tick, sent with `from=users` so its
+ *  422 is this page with only this row's form open; close or reopen, never on the own row. */
+function RowActions({ vm, r }: { vm: AdminUsersVM; r: UserRowVM }): ReactElement | null {
+  const s = useStaff()
+  const u = adminDict(s.lang).users
+  const csrf = vm.chrome.csrf
+  const open = r.status !== 'disabled'
+  const me = isMe(s, r)
   const name = `u-${String(r.id)}`
   if (!open && me) return null
   return (
@@ -263,57 +261,10 @@ function RowActions({ vm, r }: { vm: AdminUsersVM; r: UserRowVM }): ReactElement
           href={`${portalPaths.admin.act(s.lang)}${String(r.id)}/`}
           aria-describedby={name}
         >
-          {u.actAs}
+          {homeDict(s.lang).acting.open}
         </a>
       ) : null}
-      {open && !me ? (
-        <details className="more issue" open={refused ? true : undefined}>
-          <summary className="btn btn--quiet btn--s" aria-describedby={name}>
-            {u.password}
-          </summary>
-          <form
-            className="form issue__form"
-            method="post"
-            action={portalPaths.staff.loginPassword(s.lang, r.id)}
-            noValidate
-          >
-            <Csrf value={csrf} />
-            <input type="hidden" name="from" value="users" />
-            {vm.form === undefined || vm.form.token === '' ? null : (
-              <input type="hidden" name="form_token" value={vm.form.token} />
-            )}
-            {refused ? <Summary f={f} /> : null}
-            <p className="small" id={`${id}-note`}>
-              {u.passwordNote}
-            </p>
-            <div className="field">
-              <label className="choice choice--plain">
-                <input
-                  type="checkbox"
-                  name="checked"
-                  value="yes"
-                  id={`${id}-checked`}
-                  required
-                  aria-invalid={tickErr ? true : undefined}
-                  aria-describedby={tickErr ? `${id}-checked-e` : undefined}
-                />
-                <span>{r.role === 'patient' ? s.t.rec.issueTick : u.staffTick}</span>
-              </label>
-              <FieldErr f={f} field="checked" />
-            </div>
-            <div className="btn-row">
-              <button
-                className="btn btn--s"
-                type="submit"
-                data-sending={s.t.sending}
-                aria-describedby={`${id}-note`}
-              >
-                {s.t.rec.issueDo}
-              </button>
-            </div>
-          </form>
-        </details>
-      ) : null}
+      {open && !me ? <NewPassword vm={vm} r={r} label={u.password} describedBy={name} /> : null}
       {me ? null : (
         <ActionForm
           action={portalPaths.admin.user(s.lang, r.id, open ? 'disable' : 'enable')}
@@ -354,16 +305,27 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
   )
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
-      <AdminNav at="users" />
+      <BackLink href={portalPaths.admin.home(s.lang)}>{homeDict(s.lang).title}</BackLink>
       <div className="daybar">
         <h1>{u.title}</h1>
-        <a className="btn btn--line btn--s" href={portalPaths.admin.newUser(s.lang)}>
-          <Icon name="plus" />
-          {u.newUser}
-        </a>
+        <div className="btn-row uhead">
+          <a className="btn btn--line btn--s" href={portalPaths.admin.newUser(s.lang)}>
+            <Icon name="plus" />
+            {u.newUser}
+          </a>
+          {/* The rows of the table below: the filter it was made with, not what is being typed. */}
+          <form className="export" method="post" action={portalPaths.admin.export(s.lang)}>
+            <Csrf value={csrf} />
+            <Kept filter={vm.filter} />
+            <button className="btn btn--line btn--s" type="submit">
+              <Icon name="doc" />
+              {u.export}
+            </button>
+          </form>
+        </div>
       </div>
       {vm.form?.problem == null ? null : (
-        <Notice danger role="alert" focus>
+        <Notice kind="error" role="alert" focus>
           <p>{u.problems[vm.form.problem]}</p>
         </Notice>
       )}
@@ -418,13 +380,6 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
           {u.show}
         </button>
       </form>
-      <form className="export" method="post" action={portalPaths.admin.export(s.lang)}>
-        <Csrf value={csrf} />
-        <Kept filter={vm.filter} />
-        <button className="btn btn--line btn--s" type="submit">
-          {u.export}
-        </button>
-      </form>
       {vm.rows.length === 0 ? (
         <p className="soft">{u.noMatch}</p>
       ) : (
@@ -459,7 +414,11 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                   <td>{roleName(s, w, r)}</td>
                   <td>
                     {/* (bug cr-8-sit10-functional-4) Page digits for a number, never in an email. */}
-                    <bdi dir="ltr">{NUMBER.test(r.signIn) ? s.digits(r.signIn) : r.signIn}</bdi>
+                    {/^[0-9]+$/.test(r.signIn) ? (
+                      <Code>{s.digits(r.signIn)}</Code>
+                    ) : (
+                      <bdi dir="ltr">{r.signIn}</bdi>
+                    )}
                     {r.email === '' || r.email === r.signIn ? null : (
                       <>
                         <br />
@@ -468,28 +427,29 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                     )}
                   </td>
                   <td>
-                    <span
-                      className={
-                        r.status === 'active'
-                          ? 'tag tag--on'
-                          : r.status === 'disabled'
-                            ? 'tag tag--off'
-                            : r.status === 'locked'
-                              ? 'tag tag--bad'
-                              : 'tag tag--new'
-                      }
-                    >
-                      {w.statuses[r.status]}
-                    </span>
+                    <StatusTag status={r.status} />
                   </td>
                   <td>
-                    {r.linked.length === 0 ? (
-                      u.none
-                    ) : (
-                      <bdi>
-                        {r.linked.map((n) => s.digits(n)).join(s.lang === 'fa' ? '، ' : ', ')}
-                      </bdi>
-                    )}
+                    {/* (1.27.9, DS-80; bug cr-11-sit4-mobile-2-2) each record by name, a link, who it is
+                        to the account holder, its number; the number alone where the server names none */}
+                    {r.linked.length === 0
+                      ? u.none
+                      : r.linkedRecords === undefined
+                        ? r.linked.map((n, i) => (
+                            <span key={n}>
+                              {i === 0 ? null : s.t.sep}
+                              <Code>{s.digits(n)}</Code>
+                            </span>
+                          ))
+                        : r.linkedRecords.map((x) => (
+                            <p key={x.id}>
+                              <a href={portalPaths.staff.section(s.lang, x.id, 'details')}>
+                                <bdi>{nameFor(s.lang, x)}</bdi>
+                              </a>{' '}
+                              ({eraseDict(s.lang).rels[cardRel(x.relationship)]}){s.t.sep}
+                              <Code>{s.digits(x.number)}</Code>
+                            </p>
+                          ))}
                   </td>
                   <td>{day(r.createdAt)}</td>
                   <td>{r.lastSignInAt === null ? u.never : day(r.lastSignInAt)}</td>
@@ -514,31 +474,64 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
   )
 }
 
+/** The form's fields in the page's order, which its summary follows. */
+const NEW_USER_FIELDS = [
+  'first_fa',
+  'last_fa',
+  'first_en',
+  'last_en',
+  'role',
+  'title',
+  'doctor',
+  'email',
+] as const
+
 /** S61, R56: a new staff account; the answer is the one-time password page. */
 export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
   const s = useStaff()
   const w = adminDict(s.lang)
   const n = w.newUser
   const roles = portalDict(s.lang).roles
+  const place = (field: FieldError['field']) => NEW_USER_FIELDS.findIndex((x) => x === field)
   const f: StaffForm = {
     prefix: 'nu',
     values: vm.form.values,
-    errors: vm.form.errors,
+    errors: [...vm.form.errors].sort((a, b) => place(a.field) - place(b.field)),
     messages: n.errors,
   }
-  const role = val(f, 'role')
-  const title = val(f, 'title')
+  /** One part of a name, in the script the page is not always written in. */
+  const name = (field: keyof typeof n.names, inLang: CoreLang) => (
+    <div className="field">
+      <label className="label" htmlFor={fid(f, field)}>
+        {n.names[field]}
+      </label>
+      <input
+        className={inLang === 'en' ? 'input input--tel' : 'input'}
+        id={fid(f, field)}
+        name={field}
+        type="text"
+        lang={inLang}
+        autoComplete="off"
+        autoCapitalize="words"
+        maxLength={NAME_MAX}
+        required
+        defaultValue={val(f, field)}
+        {...invalid(f, field)}
+      />
+      <FieldErr f={f} field={field} />
+    </div>
+  )
   const radios = (
-    field: 'role' | 'title',
-    legend: string,
-    options: readonly { value: string; label: string }[],
-    chosen: string,
+    field: 'role' | 'title' | 'doctor',
+    legend: ReactNode,
+    options: readonly { value: string; label: ReactNode }[],
     hint?: string,
   ) => {
+    const chosen = val(f, field)
     const e = f.errors.some((x) => x.field === field)
     return (
       <fieldset
-        className="field"
+        className={field === 'doctor' ? 'field whichcal' : 'field'}
         id={fid(f, field)}
         tabIndex={e ? -1 : undefined}
         aria-describedby={
@@ -551,7 +544,7 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
         }
       >
         <legend className="label">{legend}</legend>
-        <div className="choices choices--row">
+        <div className={field === 'doctor' ? 'choices' : 'choices choices--row'}>
           {options.map((o) => (
             <label className="choice" key={o.value}>
               {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
@@ -577,36 +570,69 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
   }
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
-      <p>
-        <a href={portalPaths.admin.users(s.lang)}>{w.back}</a>
-      </p>
-      <h1>{n.title}</h1>
-      <form className="form" method="post" action={portalPaths.admin.newUser(s.lang)} noValidate>
+      <div className="stack">
+        <BackLink href={portalPaths.admin.users(s.lang)}>{w.back}</BackLink>
+        <h1>{n.title}</h1>
+      </div>
+      <form
+        className="form newstaff"
+        method="post"
+        action={portalPaths.admin.newUser(s.lang)}
+        noValidate
+      >
         <Csrf value={vm.chrome.csrf} />
         <input type="hidden" name="form_token" value={vm.form.token} />
         {vm.form.problem === null ? null : (
-          <Notice danger role="alert" focus>
+          <Notice kind="error" role="alert" focus>
             <p>{n.problems[vm.form.problem]}</p>
           </Notice>
         )}
         <Summary f={f} />
         <div className="pairs">
-          <Input f={f} field="name_fa" label={n.nameFa} maxLength={80} />
-          <Input f={f} field="name_en" label={n.nameEn} maxLength={80} />
+          {name('first_fa', 'fa')}
+          {name('last_fa', 'fa')}
+        </div>
+        <div className="pairs">
+          {name('first_en', 'en')}
+          {name('last_en', 'en')}
         </div>
         {radios(
           'role',
           n.role,
           (['admin', 'doctor', 'assistant'] as const).map((r) => ({ value: r, label: roles[r] })),
-          role,
         )}
         {radios(
           'title',
-          n.title2,
-          (['doctor', 'optometrist'] as const).map((t) => ({ value: t, label: w.titles[t] })),
-          title,
+          <>
+            {n.title2} <span className="optional">{n.title2Note}</span>
+          </>,
+          (['doctor', 'optometrist'] as const).map((t) => ({ value: t, label: n.titles[t] })),
           n.titleHint,
         )}
+        {/* (R56, BA-105, bug cr-11-T52-regression-1) Asked only when a calendar has no account, and
+            shown for a doctor only (portal-days.css). Nothing is chosen in advance. */}
+        {vm.calendarsWithoutLogin.length === 0
+          ? null
+          : radios(
+              'doctor',
+              n.calendar,
+              [
+                ...vm.calendarsWithoutLogin.map((c) => ({
+                  value: String(c.id),
+                  label: (
+                    <span>
+                      {n.calendarOf(
+                        c.name,
+                        c.upcoming === undefined ? null : s.n(c.upcoming),
+                        c.upcoming === 1,
+                      )}
+                    </span>
+                  ),
+                })),
+                { value: 'new', label: n.calendarNew },
+              ],
+              n.calendarHint,
+            )}
         <div className="field">
           <label className="label" htmlFor="nu-email">
             {n.email}
@@ -631,22 +657,6 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
           </p>
           <FieldErr f={f} field="email" />
         </div>
-        {vm.calendarsWithoutLogin.length === 0 ? null : (
-          <div className="field">
-            <label className="label" htmlFor="nu-doctor">
-              {n.calendar}
-            </label>
-            <select className="input" id="nu-doctor" name="doctor" defaultValue={val(f, 'doctor')}>
-              <option value="">{n.calendarNone}</option>
-              {vm.calendarsWithoutLogin.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <FieldErr f={f} field="doctor" />
-          </div>
-        )}
         <div className="btn-row">
           <button className="btn" type="submit" data-sending={s.t.sending}>
             {n.create}
@@ -656,93 +666,6 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
           </a>
         </div>
       </form>
-    </StaffFrame>
-  )
-}
-
-/** R58, BA-48: start acting as a user, with a reason (5 to 200 characters). */
-export function AdminActPage({ vm }: { vm: AdminActVM }): ReactElement {
-  const s = useStaff()
-  const w = adminDict(s.lang)
-  const a = w.act
-  const f: StaffForm = {
-    prefix: 'as',
-    values: vm.form.values,
-    errors: vm.form.errors,
-    messages: a.errors,
-  }
-  const users = vm.users.filter((u) => u.role !== 'admin' && u.status !== 'disabled')
-  const reasonErr = invalid(f, 'reason')
-  return (
-    <StaffFrame chrome={vm.chrome} tab="admin">
-      <p>
-        <a href={portalPaths.admin.users(s.lang)}>{w.back}</a>
-      </p>
-      <h1>{a.title}</h1>
-      {vm.form.problem === null ? null : (
-        <Notice danger role="alert" focus>
-          <p>{a.problems[vm.form.problem]}</p>
-        </Notice>
-      )}
-      {users.length === 0 ? (
-        <p className="soft">{a.none}</p>
-      ) : (
-        <form className="form" method="post" action={portalPaths.admin.act(s.lang)} noValidate>
-          <Csrf value={vm.chrome.csrf} />
-          <Summary f={f} />
-          <div className="field">
-            <label className="label" htmlFor="as-login">
-              {a.who}
-            </label>
-            <select
-              className="input"
-              id="as-login"
-              name="login"
-              required
-              defaultValue={val(f, 'login')}
-              {...invalid(f, 'login')}
-            >
-              <option value="">{a.choose}</option>
-              {users.map((u) => (
-                <option key={u.id} value={String(u.id)}>
-                  {u.name} ({roleName(s, w, u)})
-                </option>
-              ))}
-            </select>
-            <FieldErr f={f} field="login" />
-          </div>
-          <div className="field">
-            <label className="label" htmlFor="as-reason">
-              {a.reason}
-            </label>
-            <textarea
-              className="input"
-              id="as-reason"
-              name="reason"
-              required
-              minLength={5}
-              maxLength={200}
-              defaultValue={val(f, 'reason')}
-              aria-invalid={reasonErr['aria-invalid']}
-              aria-describedby={['as-reason-h', reasonErr['aria-describedby']]
-                .filter(Boolean)
-                .join(' ')}
-            />
-            <p className="counter" id="as-reason-h">
-              {a.reasonHint}
-            </p>
-            <FieldErr f={f} field={'reason'} />
-          </div>
-          <div className="btn-row">
-            <button className="btn" type="submit" data-sending={s.t.sending}>
-              {a.start}
-            </button>
-            <a className="btn btn--line" href={portalPaths.admin.users(s.lang)}>
-              {w.cancel}
-            </a>
-          </div>
-        </form>
-      )}
     </StaffFrame>
   )
 }

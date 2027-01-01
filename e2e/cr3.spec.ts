@@ -243,7 +243,7 @@ for (const lang of ['fa', 'en'] as const) {
     await expect(page.locator(`main a[href="${path}"]`).first()).toBeVisible()
   })
 
-  test(`BA-19 ${lang}: opened cold at 360 by 640 px it shows the title, his name and role, the call control with the number as digits and a book control`, async ({
+  test(`BA-19 ${lang}: opened cold at 360 by 640 px it shows the title, his name (and in Persian his role), the call control with the number as digits and a book control`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 640 })
@@ -257,7 +257,8 @@ for (const lang of ['fa', 'en'] as const) {
     }
     await inside(page.locator('main h1'), 'the title')
     await inside(page.locator('.top .brand b'), 'his name')
-    await inside(page.locator('.top .brand span span'), 'his role')
+    // DS-151: beside the mark the English role gives way under 480 px.
+    if (lang === 'fa') await inside(page.locator('.top .brand span span'), 'his role')
     const call = page.locator('.bar a[href^="tel:"]')
     await inside(call, 'the call control')
     expect(await call.innerText()).toMatch(/[0-9۰-۹]{2,}/)
@@ -273,9 +274,10 @@ for (const lang of ['fa', 'en'] as const) {
       'href',
       `${lp(lang)}/booking/#strabismus`,
     )
-    // Following it lands on the booking page with the strabismus reason chosen.
     await page.locator('.bar a.btn:not(.btn--line)').click()
     await expect(page).toHaveURL(new RegExp(`${lp(lang)}/booking/#strabismus$`))
+    await page.locator('label.slot:visible').first().click()
+    await page.locator('[data-continue]').click()
     await expect(
       page.locator('input[name="reason"][value="strabismus"]:visible').first(),
     ).toBeChecked()
@@ -394,14 +396,17 @@ for (const lang of CLANGS) {
         }
       }
       heights[width] = must((await header.boundingBox())?.height, 'header height')
-      // Opened: the five areas first, the squint area first, by its name, on one line.
+      // Opened: the areas, the squint area first, by its name, on one line.
       await summary.click()
-      const links = page.locator('header details.menu nav a.mgroup__h')
+      // (cr-11-T86, DS-132) Below 1024 px the areas are one closed row under the site's pages.
+      if (width < 1024) await page.locator('header details.mareas > summary').click()
+      const links = page.locator('header details.menu nav a.mgroup__h:visible')
       await expect(links.first()).toBeVisible()
       for (const [i, n] of areaNames(lang).entries())
         await expect(links.nth(i), `${String(width)} px`).toHaveText(n)
       await expect(links.first()).toHaveText(squint)
-      if (lang === 'tg')
+      // (cr-11-T86) Three columns from 1024 px: up to 1199 px the name may take two lines.
+      if (lang === 'tg' || (width >= 1024 && width < 1200))
         expect(
           await lineCount(links.first()),
           `${String(width)} px: the name on two lines at most`,

@@ -4,12 +4,14 @@ import { paths, type CoreLang, type Lang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
-import { Branch, Sketch } from '../components/drawings.js'
+import { Branch, Decor, Sketch } from '../components/drawings.js'
 import { DushanbePanel } from '../components/dushanbe.js'
-import { LanguagesLine, Phone } from '../components/footer.js'
+import { LanguagesLine, languagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Picture } from '../components/picture.js'
+import { serviceOn } from '../components/service.js'
+import { BookByPhone, bookingOff, CallTheOffice, secondAction } from '../components/cant-find.js'
 import {
   cityLine,
   formatPhone,
@@ -18,7 +20,7 @@ import {
   telHref,
   weekFromSaturday,
 } from '../format.js'
-import { coreDict, dict } from '../i18n/index.js'
+import { coreDict, dict, tellsOfDushanbe } from '../i18n/index.js'
 import { isCoreLang, keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 
@@ -31,9 +33,10 @@ const HERO_OFFICE: Record<Lang, 'city' | 'hours'> = {
   tg: 'hours',
 }
 
-/** (DS-17, S28, S29) The Arabic and Tajik role line ends with the city and country, in the
- *  page's list separator ("…, Теҳрон, Эрон"; the Arabic comma on Arabic pages). */
-const ROLE_CITY: Record<Lang, boolean> = { fa: false, en: false, ar: true, tg: true }
+/** (DS-17, S28, S29; M1, bug cr-11-sit2-regression-1) The English, Arabic and Tajik role line ends
+ *  with the city and country, in the page's list separator ("…, Теҳрон, Эрон"; the Arabic comma on
+ *  Arabic pages). */
+const ROLE_CITY: Record<Lang, boolean> = { fa: false, en: true, ar: true, tg: true }
 
 function Hero({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
@@ -131,6 +134,20 @@ function Areas({ ctx }: { ctx: PageContext }): ReactElement {
 function Booking({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
+  if (bookingOff(ctx))
+    return (
+      <section className="sec" aria-labelledby="h-book">
+        <div className="wrap">
+          <div className="band band--one on-dark">
+            {config.identity.sprig ? <Branch /> : null}
+            <div className="stack">
+              <h2 id="h-book">{t.bookingOff.heading}</h2>
+              <BookByPhone ctx={ctx} lead />
+            </div>
+          </div>
+        </div>
+      </section>
+    )
   const open = new Set(officeDays(config))
   return (
     <section className="sec" aria-labelledby="h-book">
@@ -147,7 +164,7 @@ function Booking({ ctx }: { ctx: PageContext }): ReactElement {
                 </li>
               ))}
             </ol>
-            <p>{hoursLine(config, lang)}</p>
+            <p>{`${t.home.bookHours} ${hoursLine(config, lang)}`}</p>
             <div className="btn-row">
               <a className="btn" href={paths.booking(lang)}>
                 <Icon name="calendar" />
@@ -156,30 +173,32 @@ function Booking({ ctx }: { ctx: PageContext }): ReactElement {
               </a>
             </div>
           </div>
-          {/* DS-18: Arabic and Tajik pages offer no call request (R43, manager decision 5), so
-              their band is one column. */}
-          {isCoreLang(lang) ? (
-            <div className="band__side stack">
-              <RequestRoute lang={lang} />
-            </div>
-          ) : null}
+          <CantFindASide ctx={ctx} />
         </div>
       </div>
     </section>
   )
 }
 
-function RequestRoute({ lang }: { lang: CoreLang }): ReactElement {
-  const t = coreDict(lang).home
+/** (cr-11-T84, cr-11-61; MK-85) The booking page's sentence, call link and second action, beside the
+ *  card; the hours are in the first column. In Arabic and Tajik the office's language is said. */
+function CantFindASide({ ctx }: { ctx: PageContext }): ReactElement {
+  const t = dict(ctx.lang).cant
+  const to = secondAction(ctx)
+  const spoken = languagesLine(ctx)
   return (
-    <>
-      <p>{t.requestLine}</p>
-      <div className="btn-row">
-        <a className="btn btn--line" href={`${paths.booking(lang)}#request`}>
-          {t.requestButton}
-        </a>
-      </div>
-    </>
+    <div className="band__side stack">
+      <p>{`${t.ask} ${to === null ? t.callOnly : t.ways}`}</p>
+      <CallTheOffice ctx={ctx} />
+      {spoken === null ? null : <p className="or__hours">{spoken}</p>}
+      {to === null ? null : (
+        <div className="btn-row">
+          <a className="btn btn--line" href={to}>
+            {t.go}
+          </a>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -290,14 +309,17 @@ function Reading({ ctx, lang }: { ctx: PageContext; lang: CoreLang }): ReactElem
 function Abroad({ ctx, follow }: { ctx: PageContext; follow: boolean }): ReactElement {
   const { lang } = ctx
   const t = dict(lang).home
+  const drawn = ctx.config.identity.sprig && lang === 'fa'
   return (
     // (cr-4-T15, DS-40) Directly under the Tajik Dushanbe panel it takes no space of its own above.
     <section className={follow ? 'sec sec--follow' : 'sec'} aria-labelledby="h-abroad">
       <div className="wrap">
-        <div className="abroad">
+        <div className={drawn ? 'abroad abroad--decor' : 'abroad'}>
+          {/* (cr-11-T125, DS-154) On the Persian home no other drawing is in view beside it. */}
+          {drawn ? <Decor name="bough" light /> : null}
           <div className="stack">
             <h2 id="h-abroad">{t.abroadHeading}</h2>
-            <p className="lead">{ctx.config.abroad.form_on ? t.abroadLead : t.abroadLeadNoForm}</p>
+            <p className="lead">{serviceOn(ctx, 'abroad') ? t.abroadLead : t.abroadLeadNoForm}</p>
             <LanguagesLine ctx={ctx} as="p" />
           </div>
           <a className="btn" href={paths.abroad(lang)}>
@@ -334,7 +356,7 @@ function HomeSection({
     case 'areas':
       return <Areas ctx={ctx} />
     case 'dushanbe':
-      return <DushanbePanel ctx={ctx} />
+      return tellsOfDushanbe(ctx.lang) ? <DushanbePanel ctx={ctx} lang={ctx.lang} /> : null
     case 'abroad':
       return <Abroad ctx={ctx} follow={SECTIONS[ctx.lang].indexOf('abroad') === 1} />
     case 'booking':

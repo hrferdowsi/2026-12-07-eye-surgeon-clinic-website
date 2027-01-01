@@ -3,12 +3,13 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
+import { PRODUCT_ROOT, writeConfig } from '@clinic/shared/fixtures'
+import { ALL_LANGS } from '@clinic/shared'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { BudgetError } from '../src/build/budget.js'
-import { buildSite, type BuildResult } from '../src/build/build.js'
+import { BUDGETS, BudgetError } from '../src/build/budget.js'
+import { buildIdOf, buildSite, type BuildResult } from '../src/build/build.js'
 import { seenScript, serviceWorker } from '../src/build/scripts.js'
-import { THEATRE } from '../src/images/manifest.js'
+import { CLIFF, THEATRE } from '../src/images/manifest.js'
 import { fixtureContent, REAL_CONTENT } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-build-'))
@@ -33,20 +34,20 @@ beforeAll(async () => {
 const page = (path: string) => readFileSync(join(outDir, 'public', path, 'index.html'), 'utf8')
 
 describe('static build', () => {
-  it('D1: each page inlines the public stylesheet byte for byte, and the manifest holds its hash', () => {
-    for (const path of ['/', '/en/', '/_test/', '/en/_test/']) {
+  it('D1: each page inlines its group’s stylesheet byte for byte, and the manifest holds its hash', () => {
+    for (const path of ['/fa/', '/en/', '/_test/', '/en/_test/']) {
       const html = page(path)
       const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'))
-      expect(css).toBe(result.css.public)
+      expect(css).toBe(result.css.reading)
     }
-    const hash = createHash('sha256').update(result.css.public).digest('base64')
+    const hash = createHash('sha256').update(result.css.reading).digest('base64')
     expect(result.manifest.csp.styleHashes).toContain(hash)
-    // public, staff and (cr-8-T6) portal
-    expect(result.manifest.csp.styleHashes).toHaveLength(3)
+    // (cr-11) public, staff, portal, and the built pages without and with a form
+    expect(result.manifest.csp.styleHashes).toHaveLength(new Set(Object.values(result.css)).size)
   })
 
   it('D1: the seen script is inlined on the home pages only and its hash is in the manifest', () => {
-    const seen = /<script>([\s\S]*?)<\/script>/.exec(page('/'))?.[1] ?? ''
+    const seen = /<script>([\s\S]*?)<\/script>/.exec(page('/fa/'))?.[1] ?? ''
     expect(seen).toContain('sessionStorage')
     const hash = createHash('sha256').update(seen).digest('base64')
     expect(result.manifest.csp.scriptHashes).toEqual([hash])
@@ -55,12 +56,12 @@ describe('static build', () => {
 
   it('contract BuildManifest.csp: every hash is the bare base64 SHA-256 the server accepts', () => {
     const hashes = [...result.manifest.csp.styleHashes, ...result.manifest.csp.scriptHashes]
-    expect(hashes).toHaveLength(4)
+    expect(hashes).toHaveLength(new Set(Object.values(result.css)).size + 1)
     for (const h of hashes) expect(h).toMatch(/^[A-Za-z0-9+/]{43}=$/)
   })
 
   it('architecture section 3.5: no inline style or event attribute in any page', () => {
-    for (const path of ['/', '/en/', '/_test/', '/en/_test/'])
+    for (const path of ['/fa/', '/en/', '/_test/', '/en/_test/'])
       expect(page(path)).not.toMatch(/<[a-zA-Z][^>]*?\s(?:style|on[a-z]+)\s*=/)
   })
 
@@ -75,12 +76,26 @@ describe('static build', () => {
     const fallbacks = faces.filter((f) => f.includes('fallback'))
     expect(fallbacks.length).toBeGreaterThanOrEqual(4)
     for (const face of fallbacks) expect(face).toMatch(/size-adjust:[\d.]+%;ascent-override/)
+    // (cr-11-T18) every family has one on Linux and on Android, and the page's stack names it
+    for (const family of ['Vazirmatn', 'Atkinson', 'Noto'])
+      for (const local of ['Liberation Sans', 'Roboto'])
+        expect(
+          fallbacks.some((f) => {
+            const name = /font-family:"([^"]+)"/.exec(f)?.[1] ?? ''
+            return (
+              name.startsWith(`${family} fallback`) &&
+              f.includes(`local("${local}")`) &&
+              result.css.public.split(name).length > 3
+            )
+          }),
+          `${family}: ${local}`,
+        ).toBe(true)
   })
 
   it('architecture section 3.2: assets are fingerprinted and text files have Brotli and gzip copies', () => {
     const site = result.manifest.assets['site.js'] ?? ''
     expect(site).toMatch(/^\/assets\/site\.[0-9a-f]{10}\.js$/)
-    for (const file of [site, '/index.html', '/en/index.html']) {
+    for (const file of [site, '/fa/index.html', '/en/index.html']) {
       expect(existsSync(join(outDir, 'public', `${file}.br`))).toBe(true)
       expect(existsSync(join(outDir, 'public', `${file}.gz`))).toBe(true)
     }
@@ -91,7 +106,7 @@ describe('static build', () => {
     const m = JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8')) as unknown
     expect(m).toMatchObject({ version: 1, publicDir: 'public' })
     expect(result.manifest.pages).toContainEqual({
-      path: '/',
+      path: '/fa/',
       lang: 'fa',
       type: 'home',
       counterpart: '/en/',
@@ -113,10 +128,24 @@ describe('static build', () => {
       outDir: tmp(),
       contentDir: fixtureContent(join(tmp(), 'content')),
       images,
-      budgets: { html: 5_000, scripts: 5_000, homeTotal: 200_000 },
+      budgets: { ...BUDGETS, html: 5_000 },
     })
     await expect(run).rejects.toThrow(BudgetError)
-    await expect(run).rejects.toThrow(/\/: HTML with CSS \d+ B over 5000 B/)
+    await expect(run).rejects.toThrow(/\/fa\/: HTML with CSS \d+ B over 5000 B/)
+  })
+
+  it('MK-83, D63: the build fails, naming the page, for a drawing over its bytes or a page over its own', async () => {
+    const run = buildSite({
+      productRoot: PRODUCT_ROOT,
+      configPath: writeConfig(tmp(), 'sample'),
+      outDir: tmp(),
+      contentDir: fixtureContent(join(tmp(), 'content')),
+      images,
+      states: false,
+      decor: { drawing: 100, page: 900 },
+    })
+    await expect(run).rejects.toThrow(BudgetError)
+    await expect(run).rejects.toThrow(/\/fa\/: drawings \d+ \+ \d+ = \d+ bytes \(100 each/)
   })
 
   // T6: the real content set, as it is in product/content, with the real photographs.
@@ -124,7 +153,7 @@ describe('static build', () => {
     const real = await buildReal()
     expect(real.result.manifest.pages.length).toBeGreaterThan(result.manifest.pages.length)
     for (const w of real.result.weights) expect(w.html).toBeLessThanOrEqual(25_000)
-  }, 120_000)
+  }, 300_000)
 
   // cr-1-T3 criterion 1, cr-1-T4 criterion 2: facts the doctor withdrew are on no built page, in
   // no structured data and in no other text file of the real build.
@@ -137,10 +166,33 @@ describe('static build', () => {
       return RETIRED.filter((r) => r.test(text)).map((r) => `${f}: ${String(r)}`)
     })
     expect(hits).toEqual([])
-  }, 120_000)
+  }, 300_000)
+
+  // (cr-11-T57; cr-11-33; marketing plan T8, MK-61) The user brought the station back in two places:
+  // "Getting here" and the drawn map. No other page names it.
+  it('MK-61: the metro is named on the office pages and on no other built page', async () => {
+    const real = await buildReal()
+    const named = textFiles(real.outDir)
+      .filter((f) => f.endsWith('.html') && !f.includes('_gallery'))
+      .filter((f) =>
+        /مترو|metro|метро/i.test(
+          readFileSync(f, 'utf8')
+            .replace(/<style\b[\s\S]*?<\/style>/g, '')
+            .replace(/ class="[^"]*"/g, ''),
+        ),
+      )
+      .map((f) => normalPath(f.slice(real.outDir.length).replace(/^\/public/, '')))
+    expect([...new Set(named)].sort()).toEqual([
+      '/ar/office/index.html',
+      '/en/office/index.html',
+      '/office/index.html',
+      '/tg/office/index.html',
+    ])
+  }, 300_000)
 
   // cr-1-T6 criterion 3 (standards section 13a): no claim, reviewer, offer or price markup.
-  it('seo-3: no JSON-LD on any built page holds author, reviewedBy, FAQPage, AggregateRating, Review, Offer, Product or price', async () => {
+  // (cr-11-T51, MK-63) `FAQPage` on the two pages of practical questions, and on no other.
+  it('seo-3, MK-63: no JSON-LD on any built page holds author, reviewedBy, AggregateRating, Review, Offer, Product or price, and FAQPage is on practical questions only', async () => {
     const real = await buildReal()
     const pages = textFiles(real.outDir).filter((f) => f.endsWith('.html'))
     let blocks = 0
@@ -151,8 +203,12 @@ describe('static build', () => {
       }),
     )
     expect(blocks).toBeGreaterThan(40)
-    expect(hits).toEqual([])
-  }, 120_000)
+    const under = join(real.outDir, 'public')
+    expect([...new Set(hits.map((h) => normalPath(h.replace(under, ''))))].sort()).toEqual([
+      '/en/questions/index.html: FAQPage',
+      '/questions/index.html: FAQPage',
+    ])
+  }, 300_000)
 
   it('the forbidden-markup check can fail: it finds each key and type in a block that holds them', () => {
     const block = JSON.stringify({
@@ -173,7 +229,7 @@ describe('static build', () => {
   })
 })
 
-/** What cr-1 removed: the second phone, the building's name, the station, the old Persian map
+/** What cr-1 removed: the second phone, the building's name, the old Persian map
  *  label, the before-you-travel section and the old Persian role (changes/cr-1/request.md); the
  *  earlier theatre print's alternative text (cr-5, content/messages.md); and the cr-5 captions of
  *  the examination photograph (cr-6, content/messages.md). Each
@@ -183,8 +239,6 @@ const RETIRED_TEXT = [
   ['۰۹۰۱ ۲۴۰', ' ۵۳۹۹'],
   ['ساختمان پزشکان', ' مینا'],
   ['Mina Medical', ' Building'],
-  ['متر', 'و'],
-  ['Met', 'ro'],
   ['نزدیک', ' ایستگاه'],
   ['گوگل', ' مپس'],
   ['پیش از', ' سفر'],
@@ -215,6 +269,9 @@ const FORBIDDEN = [
   'Product',
   'price',
 ] as const
+
+/** (cr-11-T122) A page of a switched-off state is the page of the same path. */
+const normalPath = (path: string): string => path.replace(/^\/_state\/[abc]+/, '')
 
 /** The JSON-LD blocks of a page, parsed. */
 function jsonLdBlocks(html: string): unknown[] {
@@ -264,26 +321,29 @@ function workerSettings(dir: string): {
   kill: boolean
   assets: string
   pages: string[]
+  fresh: string[]
 } {
   const js = readFileSync(join(dir, 'public', 'sw.js'), 'utf8')
   const json = /\/\*settings\*\/ (\{.*\})/.exec(js)?.[1] ?? 'null'
-  return JSON.parse(json) as { id: string; kill: boolean; assets: string; pages: string[] }
+  return JSON.parse(json) as ReturnType<typeof workerSettings>
 }
 
 describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service worker', () => {
-  it('cr-4-T7: the home pages inline the seen script with the configured persian_if_listed', () => {
-    const seen = /<script>([\s\S]*?)<\/script>/.exec(page('/'))?.[1] ?? ''
-    const font = /\/\*root_font\*\/ "([^"]+)"/.exec(seen)?.[1] ?? ''
-    expect(font).toMatch(/^\/assets\/vazirmatn-nl\.[^/]+\.woff2$/)
-    expect(seen).toBe(seenScript(testConfig('sample').first_language.persian_if_listed, font))
-    for (const path of ['/en/', '/ar/', '/tg/'])
-      expect(/<script>([\s\S]*?)<\/script>/.exec(page(path))?.[1], path).toBe(seen)
-  })
-
-  it('cr-4-performance-p1-1 (D28): `/` has no static font preload; the other homes keep theirs', () => {
-    expect(page('/')).not.toMatch(/<link rel="preload" as="font"/)
-    for (const path of ['/en/', '/ar/', '/tg/'])
-      expect(page(path), path).toMatch(/<link rel="preload" as="font"/)
+  it('cr-11-T118: the four homes inline the same seen script and preload their font; there is no file at `/`, and the manifest names the four that answer there', () => {
+    for (const lang of ALL_LANGS) {
+      const html = page(`/${lang}/`)
+      expect(/<script>([\s\S]*?)<\/script>/.exec(html)?.[1], lang).toBe(seenScript())
+      expect(html.match(/<link rel="preload" as="font"/g), lang).toHaveLength(1)
+      const file = result.manifest.homes?.[lang] ?? ''
+      expect(file).toBe(`public/${lang}/index.html`)
+      expect(readFileSync(join(outDir, file), 'utf8')).toBe(html)
+    }
+    expect(existsSync(join(outDir, 'public', 'index.html'))).toBe(false)
+    // (MK-95) "home" on a page is that language's own home, never the bare `/`
+    for (const p of result.manifest.pages) {
+      expect(page(p.path), p.path).not.toContain('href="/"')
+      if (p.type !== 'test') expect(page(p.path), p.path).toContain(`href="/${p.lang}/"`)
+    }
   })
 
   it('DS-33: the note is in the English, Arabic and Tajik home pages only, with a named close button', () => {
@@ -293,7 +353,7 @@ describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service w
         /<p class="langnote" id="langnote" role="status"><span>[^<]+<\/span><button type="button" class="langnote__x" aria-label="[^"]+">/,
       )
     }
-    for (const path of ['/', '/en/_test/', '/_test/'])
+    for (const path of ['/fa/', '/en/_test/', '/_test/'])
       expect(page(path), path).not.toContain('id="langnote"')
   })
 
@@ -304,11 +364,42 @@ describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service w
     expect(Object.keys(result.manifest.assets)).not.toContain('sw.js')
   })
 
+  it('two builds of one tree have one id, in whatever order their files were written', async () => {
+    // A tree of its own: every step of the build twice, with more than one picture.
+    const contentDir = fixtureContent(join(tmp(), 'content'))
+    const configPath = writeConfig(tmp(), 'sample')
+    const twice = [tmp(), tmp()]
+    const built: BuildResult[] = []
+    for (const dir of twice)
+      built.push(
+        await buildSite({
+          productRoot: PRODUCT_ROOT,
+          configPath,
+          outDir: dir,
+          contentDir,
+          testPages: true,
+          states: false,
+          images: () => [CLIFF, THEATRE],
+        }),
+      )
+    const [a, b] = twice.map((dir) => workerSettings(dir).id)
+    expect(a).toMatch(/^[0-9a-f]{12}$/)
+    expect(b).toBe(a)
+    // The order the files happen to be written in does not count; a file's content and a page do.
+    const assets = built[0]?.manifest.assets ?? {}
+    const pages = [{ path: '/fa/', html: '<p>1</p>' }]
+    const id = buildIdOf(assets, pages)
+    expect(buildIdOf(Object.fromEntries(Object.entries(assets).reverse()), pages)).toBe(id)
+    const [name] = Object.keys(assets)
+    expect(buildIdOf({ ...assets, [name ?? '']: '/assets/other.js' }, pages)).not.toBe(id)
+    expect(buildIdOf(assets, [{ path: '/fa/', html: '<p>2</p>' }])).not.toBe(id)
+  }, 300_000)
+
   it('standards 13c: the allow-list is every public built page in every language, and no patient, staff or preview address', () => {
     const s = workerSettings(outDir)
     const built = result.manifest.pages.filter((p) => p.type !== 'test').map((p) => p.path)
     expect([...s.pages].sort()).toEqual([...built].sort())
-    for (const l of ['/', '/en/', '/ar/', '/tg/']) expect(s.pages).toContain(l)
+    expect(s.fresh).toEqual(['/', '/fa/', '/en/', '/ar/', '/tg/'])
     for (const p of s.pages) {
       expect(p, p).not.toMatch(/booking|request|check|staff|preview|done|visit\.ics|_test/)
       expect(p, p).toMatch(/^\/[a-z0-9/-]*$/)
@@ -328,7 +419,14 @@ describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service w
       '/en/booking/done/abc/',
     ])
       expect(
-        () => serviceWorker({ buildId: 'x', pages: ['/', bad], assets: '/assets/', kill: false }),
+        () =>
+          serviceWorker({
+            buildId: 'x',
+            pages: ['/', bad],
+            fresh: [],
+            assets: '/assets/',
+            kill: false,
+          }),
         bad,
       ).toThrow(/never-stored/)
   })

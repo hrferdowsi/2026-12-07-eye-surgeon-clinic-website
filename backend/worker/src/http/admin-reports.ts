@@ -14,8 +14,10 @@ import {
   type FormValues,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
+import { linkedRecordsOf } from '../db/index.js'
 import {
   AUDIT_PER_PAGE,
+  auditDoctors,
   auditFilterForm,
   auditPage,
   auditRowsVM,
@@ -36,7 +38,7 @@ import {
   type UsersFilter,
 } from '../reports/users.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
-import { LANGS, notFoundIn, sessionOf } from './portal-staff.js'
+import { freshToken, LANGS, notFoundIn, sessionOf } from './portal-staff.js'
 import { answer, seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
 import { idOf, onlyMethods } from './staff-kit.js'
@@ -64,6 +66,7 @@ async function usersView(
   values: FormValues,
   errors: FieldError[] = [],
   form?: AdminUsersVM['form'],
+  reused: number | null = null,
 ): Promise<Response> {
   const locked = await lockedOf(ctx)
   let page = wanted
@@ -88,11 +91,15 @@ async function usersView(
     rows = [...one.rows, ...rows]
   }
   const set = new Set(locked)
+  const records = await linkedRecordsOf(
+    ctx.db,
+    rows.map((r) => r.id),
+  )
   return portalPage(
     status,
     portalRenderer(ctx).admin.users({
       chrome,
-      rows: rows.map((r) => userRowVM(r, lang, set)),
+      rows: rows.map((r) => userRowVM(r, lang, set, records.get(r.id) ?? [])),
       page,
       pages,
       total: found.total,
@@ -100,6 +107,8 @@ async function usersView(
       // (1.13.0, change request admin-filter-errors) [] unless the filter answered 422.
       errors,
       ...(form === undefined ? {} : { form }),
+      // (1.27.10, P12) The one-use token of the rows' "new password" forms.
+      issue: { token: freshToken(), reused },
     }),
   )
 }
@@ -112,8 +121,9 @@ export function usersWithForm(
   lang: CoreLang,
   status: number,
   form: NonNullable<AdminUsersVM['form']>,
+  reused: number | null = null,
 ): Promise<Response> {
-  return usersView(ctx, lang, status, 1, 'last', NO_FILTER, {}, [], form)
+  return usersView(ctx, lang, status, 1, 'last', NO_FILTER, {}, [], form, reused)
 }
 
 async function auditView(
@@ -138,11 +148,13 @@ async function auditView(
     page = pages
     found = await auditPage(ctx.db, filter, page)
   }
+  const rows = await auditRowsVM(ctx.db, found.lines, lang)
   return portalPage(
     status,
     portalRenderer(ctx).admin.audit({
       chrome,
-      rows: await auditRowsVM(ctx.db, found.lines, lang),
+      rows,
+      doctors: await auditDoctors(ctx.db, ctx.config, rows, lang),
       page,
       pages,
       filter: values,

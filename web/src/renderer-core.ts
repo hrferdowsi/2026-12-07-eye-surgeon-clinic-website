@@ -7,6 +7,7 @@ import {
   paths,
   type BuildManifest,
   type CoreLang,
+  type Cr11Renderer,
   type ErrorVM,
   type Lang,
   type PortalRenderer,
@@ -20,8 +21,10 @@ import {
   type StaffFindVM,
   type StaffRequestsVM,
   type StaffWeekVM,
+  type SwitchesVM,
 } from '@clinic/shared/core'
 import { createElement, type ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { RenderData } from './render-data.js'
 import type { PageContext } from './components/context.js'
 import type { FooterPlace } from './components/footer.js'
@@ -35,7 +38,9 @@ import { BookingPage } from './pages/booking.js'
 import { CheckPage } from './pages/check.js'
 import { ErrorPage, errorHeading } from './pages/error.js'
 import { FormNotices, RequestDonePage, RequestFormPage } from './pages/request.js'
+import { SwitchConfirmPage, switchQuestion, SwitchesPage } from './pages/staff/switches.js'
 import { TicketPage, ticketTitle } from './pages/ticket.js'
+import { switchesDict } from './i18n/switches.js'
 import { StaffConfirmPage } from './pages/staff/confirm.js'
 import { StaffDayPage } from './pages/staff/day.js'
 import { StaffBookingFormPage, StaffClosuresPage, StaffEditPage } from './pages/staff/forms.js'
@@ -70,15 +75,17 @@ import {
 import { PortalBookDonePage, PortalBookPage } from './pages/portal/book.js'
 import { PortalRecordPage } from './pages/portal/record.js'
 import { StaffRecordPage } from './pages/staff/record.js'
+import { StaffNewMessagePage } from './pages/staff/message-new.js'
 import { StaffMessagesPage, StaffThreadPage } from './pages/staff/messages.js'
 import { StaffFollowUpsPage } from './pages/staff/follow-ups.js'
 import { visitsDict } from './i18n/visits.js'
-import {
-  AdminActPage,
-  AdminHomePage,
-  AdminNewUserPage,
-  AdminUsersPage,
-} from './pages/admin/admin.js'
+import { AdminActPage, AdminProfilePage } from './pages/admin/act.js'
+import { AdminNewUserPage, AdminUsersPage } from './pages/admin/admin.js'
+import { ProfilePage } from './pages/account/profile.js'
+import { StaffHomePage } from './pages/staff/home.js'
+import { daysDict } from './i18n/days.js'
+import { hoursDict } from './i18n/hours.js'
+import { homeDict } from './i18n/home.js'
 import {
   AdminAuditPage,
   AdminFiguresPage,
@@ -86,14 +93,25 @@ import {
   StaffAdminRequestsPage,
   StaffChangeRequestsPage,
 } from './pages/admin/admin-2.js'
+import { AdminErasePage, AdminSealedPage, AdminSealedRecordPage } from './pages/admin/erase.js'
 import { adminDict } from './i18n/admin.js'
 import { admin2Dict } from './i18n/admin-2.js'
+import { eraseDict } from './i18n/admin-erase.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
+import { Suggestions } from './components/combo.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
+import { StaffLinkLoginPage } from './pages/staff/link-login.js'
 import { StaffLinkPage } from './pages/staff/link.js'
+import { StaffMovePage } from './pages/staff/move.js'
+import { StaffUnlinkPage } from './pages/staff/unlink.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
+import { StaffHoursPage } from './pages/staff/hours.js'
+import { withSwitches } from './components/service.js'
+import { StaffDaysPage } from './pages/staff/days.js'
+import { StaffCloseDayPage } from './pages/staff/close-day.js'
+import { StaffOpenDayPage } from './pages/staff/open-day.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -112,7 +130,9 @@ export interface StaffPagesRenderer {
   week(vm: WithChrome<StaffWeekVM>): string
 }
 /** What web/ gives the server: the contract's renderers, the staff ones widened (above). */
-export type WebRenderer = Omit<Renderer, 'staff'> & PortalRenderer & { staff: StaffPagesRenderer }
+export type WebRenderer = Omit<Renderer, 'staff'> &
+  PortalRenderer &
+  Cr11Renderer & { staff: StaffPagesRenderer }
 
 export interface RendererInputs {
   /** OUT_DIR/manifest.json, parsed: the served asset paths. */
@@ -149,22 +169,28 @@ export function createRendererFrom({
       pageType: PageType | null
       /** The same page in each language it exists in (the header's language control). */
       languages: Alternates
-      forms?: boolean
+      /** `print`: a page with a slip and no form loads forms.js alone. */
+      forms?: boolean | 'print'
       noindex?: boolean
       footer?: FooterPlace
       /** (DS-31) The menu's item for this page. */
       current?: string
+      /** (cr-11-T160, Q20) What is on in this language, for the footer and the page. */
+      switches?: SwitchesVM | undefined
     },
     body: (ctx: PageContext) => ReactElement,
   ): string {
-    const ctx = ctxOf(lang)
+    const ctx = withSwitches(ctxOf(lang), opts.switches)
     return renderDocument({
       lang,
       title: `${opts.title} | ${config.doctor.name[lang]}`,
       css: data.css.public,
       font: asset(fontFor(lang).name),
       siteScript: asset('site.js'),
-      ...(opts.forms === true ? { formsScript: asset('forms.js') } : {}),
+      ...(opts.forms === 'print' ? { formsScript: asset('forms.js') } : {}),
+      ...(opts.forms === true
+        ? { formsScript: asset('forms.js'), scripts: [asset('fields.js')].filter((s) => s !== '') }
+        : {}),
       // W8: every page the server renders (forms, outcomes, errors) is dynamic: never indexed,
       // no canonical, not in the sitemap.
       noindex: true,
@@ -192,7 +218,14 @@ export function createRendererFrom({
       )
     return page(
       lang,
-      { title: errorHeading(vm, lang), pageType: null, languages: keyAlternates(paths.home) },
+      {
+        title: errorHeading(vm, lang),
+        pageType: null,
+        languages: keyAlternates(paths.home),
+        // (BA-161) The same words whatever is switched off, as in the built 404.html and 500.html.
+        footer: 'error',
+        switches: vm.switches,
+      },
       (ctx) => createElement(ErrorPage, { ctx, vm }),
     )
   }
@@ -218,6 +251,10 @@ export function createRendererFrom({
     chrome: AnyStaffChrome,
     title: (t: StaffDict) => string,
     page: (ctx: StaffCtx) => ReactElement,
+    // (cr-11-T48) `combo` where the page has a look-up, `fields` where it has names and phones.
+    // `sees` where a message to a colleague is written.
+    more: readonly ('combo' | 'fields' | 'sees')[] = [],
+    css = data.css.portal,
   ): string => {
     const portal = isPortalChrome(chrome) ? chrome : null
     const lang: CoreLang = portal?.lang ?? 'fa'
@@ -231,10 +268,10 @@ export function createRendererFrom({
     return renderDocument({
       lang,
       title: `${title(view.t)} | ${config.doctor.name[lang]}`,
-      css: data.css.portal ?? data.css.staff,
+      css: css ?? data.css.staff,
       font: asset(fontFor(lang).name),
       formsScript: asset('forms.js'),
-      scripts: [asset('session.js')].filter((x) => x !== ''),
+      scripts: [asset('session.js'), ...more.map((n) => asset(`${n}.js`))].filter((x) => x !== ''),
       noindex: true,
       bodyClass: 'staff portal',
       children: body,
@@ -249,18 +286,19 @@ export function createRendererFrom({
     lang: CoreLang,
     title: string,
     body: (ctx: PortalCtx) => ReactElement,
-    opts: { session: boolean; account: boolean },
+    opts: { session: boolean; account: boolean; fields?: boolean; css?: string | undefined },
   ): string =>
     renderDocument({
       lang,
       title: `${title} | ${config.doctor.name[lang]}`,
-      css: data.css.portal ?? data.css.staff,
+      css: opts.css ?? data.css.portal ?? data.css.staff,
       font: asset(fontFor(lang).name),
       noindex: true,
       bodyClass: 'staff portal',
       scripts: [
         ...(opts.session ? [asset('session.js')] : []),
         ...(opts.account ? [asset('account.js')] : []),
+        ...(opts.fields === true ? [asset('fields.js')] : []),
       ].filter((s) => s !== ''),
       children: body({ config, lang }),
     })
@@ -268,7 +306,6 @@ export function createRendererFrom({
    *  "The patient page"). */
   const portalTitle = (lang: CoreLang, pick: (t: PortalDict) => string): string =>
     pick(portalDict(lang))
-  /** A page a later cr-8 task builds: the chrome, its heading and an empty main region. */
   const otp: PortalRenderer['account']['oneTimePassword'] = (vm) =>
     portalPage(
       vm.lang,
@@ -279,6 +316,13 @@ export function createRendererFrom({
 
   return {
     account: {
+      profile: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          homeDict(vm.chrome.lang).profile.title,
+          (ctx) => createElement(ProfilePage, { ctx, vm }),
+          { session: true, account: false },
+        ),
       signIn: (vm) =>
         portalPage(
           vm.lang,
@@ -291,7 +335,7 @@ export function createRendererFrom({
           vm.lang,
           portalDict(vm.lang).account.signUpTitle,
           (ctx) => createElement(SignUpPage, { ctx, vm }),
-          { session: false, account: true },
+          { session: false, account: true, fields: true },
         ),
       oneTimePassword: otp,
       password: (vm) =>
@@ -349,14 +393,14 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.change),
           (ctx) => createElement(PortalChangePage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, fields: true },
         ),
       addPerson: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.addPerson),
           (ctx) => createElement(PortalAddPersonPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, fields: true },
         ),
       // (cr-8-T28) booking from the patient page and its confirmation
       book: (vm) =>
@@ -364,28 +408,69 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.book),
           (ctx) => createElement(PortalBookPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, css: data.css.book },
         ),
       bookDone: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.bookDone),
           (ctx) => createElement(PortalBookDonePage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, css: data.css.book },
         ),
     },
     staffPortal: {
+      home: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => homeDict(vm.chrome.lang).title,
+          () => createElement(StaffHomePage, { vm }),
+        ),
+      suggest: (vm) => renderToStaticMarkup(createElement(Suggestions, { vm })),
+      linkLogin: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.rec.linkLogin.heading,
+          () => createElement(StaffLinkLoginPage, { vm }),
+          ['combo'],
+        ),
+      // (cr-11-T91) a new message to a colleague
+      newMessage: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => notesDict(vm.chrome.lang).inbox.new,
+          () => createElement(StaffNewMessagePage, { vm }),
+          ['combo', 'sees'],
+        ),
+      switches: (vm) =>
+        staffDoc(
+          // (1.27.0) The page itself says what the save changed.
+          { ...vm.chrome, notice: null },
+          () => switchesDict(vm.chrome.lang).title,
+          () => createElement(SwitchesPage, { vm }),
+          [],
+          data.css.switches,
+        ),
+      switchConfirm: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => switchQuestion(staffView(config, vm.chrome.lang, vm.chrome), vm),
+          () => createElement(SwitchConfirmPage, { vm }),
+          [],
+          data.css.switches,
+        ),
       link: (vm) =>
         staffDoc(
           vm.chrome,
           (d) => d.visit.linkHeading,
           (ctx) => createElement(StaffLinkPage, { ctx, vm }),
+          ['combo'],
         ),
       newPatient: (vm) =>
         staffDoc(
           vm.chrome,
           (d) => d.record.heading,
           () => createElement(StaffNewPatientPage, { vm }),
+          ['fields'],
         ),
       similar: (vm) =>
         staffDoc(
@@ -399,6 +484,13 @@ export function createRendererFrom({
           vm.chrome,
           (d) => d.rec.title,
           (ctx) => createElement(StaffRecordPage, { vm, ctx }),
+          vm.body.section === 'details' && vm.body.canEdit
+            ? ['fields']
+            : // the "who sees this" line of a message to a colleague (MK-43)
+              vm.body.section === 'messages'
+              ? ['sees']
+              : [],
+          data.css.record,
         ),
       // (cr-8-T35) every earlier version of a note or message
       versions: (vm) =>
@@ -451,12 +543,42 @@ export function createRendererFrom({
         ),
     },
     admin: {
+      // (cr-11-T38) a login's profile, with the reason and the start of acting
+      profile: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => homeDict(vm.chrome.lang).acting.title,
+          () => createElement(AdminProfilePage, { vm }),
+        ),
+      // (cr-11-T55) deleting a patient's information, and the locked records; no tab names a patient
+      erase: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => eraseDict(vm.chrome.lang).title,
+          () => createElement(AdminErasePage, { vm }),
+          [],
+          data.css.erase,
+        ),
+      sealed: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => eraseDict(vm.chrome.lang).sealed.title,
+          () => createElement(AdminSealedPage, { vm }),
+        ),
+      sealedRecord: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => eraseDict(vm.chrome.lang).sealed.heading,
+          (ctx) => createElement(AdminSealedRecordPage, { ctx, vm }),
+          [],
+          data.css.erase,
+        ),
       // (cr-8-T40 part 1) the admin's home, users, new staff account and acting
       home: (vm) =>
         staffDoc(
           vm.chrome,
-          () => adminDict(vm.chrome.lang).home.title,
-          () => createElement(AdminHomePage, { vm }),
+          () => homeDict(vm.chrome.lang).title,
+          () => createElement(StaffHomePage, { vm }),
         ),
       users: (vm) =>
         staffDoc(
@@ -473,8 +595,9 @@ export function createRendererFrom({
       act: (vm) =>
         staffDoc(
           vm.chrome,
-          () => adminDict(vm.chrome.lang).act.title,
+          () => homeDict(vm.chrome.lang).acting.title,
           () => createElement(AdminActPage, { vm }),
+          ['combo'],
         ),
       // (cr-8-T40 part 2) merge (BA-55), history (R88), figures (DS-81)
       merge: (vm) =>
@@ -482,6 +605,7 @@ export function createRendererFrom({
           vm.chrome,
           () => admin2Dict(vm.chrome.lang).merge.title,
           () => createElement(AdminMergePage, { vm }),
+          ['combo'],
         ),
       audit: (vm) =>
         staffDoc(
@@ -500,6 +624,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: dict(lang).forms.booking.title,
           pageType: 'booking',
           languages: keyAlternates(paths.booking),
@@ -512,7 +637,9 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: ticketTitle(vm, lang),
+          forms: 'print',
           pageType: 'booking',
           languages: keyAlternates((l) => paths.bookingDone(l, vm.viewKey)),
           noindex: true,
@@ -525,6 +652,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           // The call request exists in Persian and English only (R43; routes, cr-2-T9).
           title:
             vm.kind === 'call'
@@ -532,12 +660,14 @@ export function createRendererFrom({
               : dict(lang).forms.abroad.heading,
           pageType: vm.kind === 'call' ? 'request' : 'abroad',
           languages:
-            vm.kind === 'call' ? coreAlternates(paths.booking) : keyAlternates(paths.abroad),
+            vm.kind === 'call' ? coreAlternates(paths.request) : keyAlternates(paths.abroad),
+          // (cr-11-T19, R23) not in search results, and not in the sitemap
+          noindex: vm.kind === 'call',
           forms: true,
         },
         (ctx) =>
           vm.kind === 'call'
-            ? createElement(RequestFormPage, { ctx, form: vm.form })
+            ? createElement(RequestFormPage, { ctx, vm })
             : createElement(
                 'div',
                 { className: 'stack' },
@@ -549,6 +679,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title:
             vm.kind === 'call'
               ? coreDict(coreLang(lang)).forms.requestDone.heading
@@ -563,6 +694,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: dict(lang).forms.check.title,
           pageType: 'check',
           languages: keyAlternates(paths.check),
@@ -576,6 +708,53 @@ export function createRendererFrom({
       ),
     error,
     staff: {
+      // (cr-11-T126, cr-11-T127) working days, and the forms to close and to open one
+      days: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => {
+            const d = daysDict(vm.chrome.lang)
+            return vm.chrome.me.role === 'doctor' && vm.canChange ? d.own : d.title
+          },
+          () => createElement(StaffDaysPage, { vm }),
+        ),
+      closeDay: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => daysDict(vm.chrome.lang).close,
+          () => createElement(StaffCloseDayPage, { vm }),
+        ),
+      openDay: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => daysDict(vm.chrome.lang).open,
+          () => createElement(StaffOpenDayPage, { vm }),
+        ),
+      // (cr-11-T146) the question before a wrong link is removed
+      unlink: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.visit.wrong.remove,
+          () => createElement(StaffUnlinkPage, { vm }),
+        ),
+      // (cr-11-T133) a visit to another day, time or doctor
+      move: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.visit.time.title,
+          (ctx) => createElement(StaffMovePage, { ctx, vm }),
+        ),
+      hours: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => {
+            const h = hoursDict(vm.chrome.lang)
+            return vm.own ? h.own : h.of(vm.doctor.name)
+          },
+          () => createElement(StaffHoursPage, { vm }),
+          [],
+          data.css.hours,
+        ),
       signIn: (vm) =>
         staffPage(
           t.signIn.heading,
@@ -598,6 +777,7 @@ export function createRendererFrom({
           // every state; the cr-7 chrome keeps "Find a booking".
           (d) => (isPortalChrome(vm.chrome) ? d.patients.heading : d.find.heading),
           (ctx) => createElement(StaffFindPage, { ctx, vm }),
+          ['combo'],
         ),
       requests: (vm) =>
         staffDoc(
@@ -610,6 +790,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => (vm.requestId === null ? d.bookingForm.heading : d.bookingForm.headingRequest),
           (ctx) => createElement(StaffBookingFormPage, { ctx, vm }),
+          ['combo', 'fields'],
         ),
       confirm: (vm) =>
         staffDoc(
@@ -622,6 +803,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => (vm.target.kind === 'booking' ? d.edit.booking : d.edit.request),
           (ctx) => createElement(StaffEditPage, { ctx, vm }),
+          ['fields'],
         ),
       closures: (vm) =>
         staffDoc(

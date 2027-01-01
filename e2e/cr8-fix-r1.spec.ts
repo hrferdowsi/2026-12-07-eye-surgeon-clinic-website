@@ -21,6 +21,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { pickNumber } from './cr11-lookup-support.js'
 
 test.use({ baseURL: BASE, locale: 'en' })
 test.beforeEach(async ({ page }) => {
@@ -55,11 +56,10 @@ const lastOf = (name: string) => must(name.split(' ').at(-1), 'a last name')
 async function openDeskForm(page: Page, booking: number) {
   await signInStaff(page, SEEDED.assistant)
   await page.goto(`/en/staff/bookings/${String(booking)}/new-patient/`)
-  await expect(page.getByLabel('Last name')).not.toHaveValue('')
+  await expect(page.getByLabel('Last name', { exact: true })).not.toHaveValue('')
 }
 
 async function createRecord(page: Page) {
-  await page.getByLabel(/The patient agrees/).check()
   await page.getByRole('button', { name: 'Create the record' }).click()
 }
 
@@ -80,7 +80,7 @@ for (const view of VIEWS) {
         .check()
       await createRecord(page)
       if (account === 'with a new account') await expect(slip(page)).toBeVisible()
-      else await expect(page.getByRole('status')).toContainText('until the patient arrives')
+      else await expect(page.getByRole('status')).toContainText('Its status has not changed')
       const record = must(patientByLast(lastOf(b.name))[0], 'the new record')
       expect(visitOf(b.id).patient_id, 'the booking is linked').toBe(record.id)
       expect([null, 'booked']).toContain(visitOf(b.id).visit_state)
@@ -159,9 +159,9 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto('/en/staff/admin/merge/')
-    await page.getByLabel('Record that stays (record number)').fill(keep.number)
-    await page.getByLabel('Record merged into it (record number)').fill(other.number)
-    await page.getByRole('button', { name: 'Show side by side' }).click()
+    await pickNumber(page, 'First record', keep.number)
+    await pickNumber(page, 'Second record', other.number)
+    await page.getByRole('button', { name: 'Compare the two records' }).click()
     const cells = (name: string) =>
       page
         .getByRole('row')
@@ -191,21 +191,20 @@ for (const view of VIEWS) {
     await Promise.all([desk.close(), boss.close()])
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
-    const shown = (number: string) => `${number.slice(0, 3)} ${number.slice(3)}`
     const table = page.getByRole('table')
     const line = (action: string) => table.getByRole('row').filter({ hasText: action })
     const find = async (number: string) => {
       await page.goto('/en/staff/admin/audit/')
-      await page.getByLabel('Record number').fill(number)
+      await page.getByLabel('Patient number').fill(number)
       await page.getByRole('button', { name: 'Show', exact: true }).click()
       await expect(line('Records merged').first()).toBeVisible()
     }
     await find(old.number)
-    await expect(line('Record created')).toContainText(shown(old.number))
-    await expect(line('Records merged').filter({ hasText: shown(old.number) })).not.toHaveCount(0)
+    await expect(line('Record created')).toContainText(old.number)
+    await expect(line('Records merged').filter({ hasText: old.number })).not.toHaveCount(0)
     expect(await sideways(page)).toBe(0)
     await find(keep.number)
-    await expect(line('Records merged').filter({ hasText: shown(keep.number) })).not.toHaveCount(0)
+    await expect(line('Records merged').filter({ hasText: keep.number })).not.toHaveCount(0)
   })
 
   test(`bug cr-8-sit11-mobile-3, DS-84, R91: "Book" on a check-up keeps "Check-up after an operation" chosen, and saves that reason, ${view.name}`, async ({

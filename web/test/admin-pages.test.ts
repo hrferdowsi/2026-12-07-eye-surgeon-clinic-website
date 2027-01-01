@@ -1,6 +1,6 @@
-// (cr-8-T40 part 1) The admin's home, users, new staff account and acting (S59 to S61, DS-80;
-// R56, R58, R84; admin.fa.html #home, #users, #user-new, #act-start), from the gallery states, in
-// Persian and English.
+// (cr-8-T40 part 1) The admin's users and new staff account (S60, S61, DS-80; R56, R84;
+// admin.fa.html #users, #user-new), from the gallery states, in Persian and English. The home and
+// acting as a user are in cr-11-home.test.ts.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +8,7 @@ import { portalPaths, type CoreLang } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
+import { portalChrome } from '../src/fixtures/portal.js'
 import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { adminDict } from '../src/i18n/admin.js'
@@ -17,6 +18,7 @@ import { fixtureContent } from './support/content-fixture.js'
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-admin-'))
 const LANGS: CoreLang[] = ['fa', 'en']
 const pages = new Map<string, string>()
+let renderer: ReturnType<typeof createRenderer>
 
 beforeAll(async () => {
   const outDir = tmp()
@@ -24,15 +26,36 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
-  const renderer = createRenderer(outDir)
+  renderer = createRenderer(outDir)
   const config = testConfig('sample')
   for (const lang of LANGS)
     for (const s of portalStaffStates(config, lang))
       pages.set(`${lang}/${s.id}`, s.render(renderer))
 }, 300_000)
+
+/** The new account sent as a doctor's with `doctor` as the calendar: refused for it when empty,
+ *  else for the email. The calendar is the one of the state `admin-new-user`. */
+const calendarPage = (lang: CoreLang, doctor: string): string => {
+  const chrome = portalChrome(lang, 'admin', {}, portalPaths.admin.newUser)
+  return renderer.admin.newUser({
+    chrome,
+    calendarsWithoutLogin: [{ id: 1, name: 'Dr Sample', role: 'doctor', title: 'doctor' }],
+    form: {
+      token: 't',
+      values: { role: 'doctor', doctor },
+      errors: [
+        doctor === ''
+          ? { field: 'doctor', code: 'required' }
+          : { field: 'email', code: 'required' },
+      ],
+      problem: null,
+    },
+  })
+}
 
 const page = (lang: CoreLang, id: string) => {
   const html = pages.get(`${lang}/${id}`)
@@ -40,23 +63,6 @@ const page = (lang: CoreLang, id: string) => {
   return html
 }
 const main = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>'))
-
-describe('cr-8-T40, S59: the admin home', () => {
-  it('the open requests with kind, raiser and reason; the tasks; the admin section current', () => {
-    for (const lang of LANGS) {
-      const w = adminDict(lang)
-      const html = page(lang, 'admin-home')
-      const m = main(html)
-      expect(m).toContain(`<h1>${w.home.title}</h1>`)
-      expect(m.match(/<li class="row"/g)?.length).toBe(2)
-      expect(m).toContain(w.kinds.archive)
-      expect(m).toContain(`href="${portalPaths.admin.users(lang)}"`)
-      expect(m).toContain(`href="${portalPaths.admin.act(lang)}"`)
-      expect(html).toMatch(new RegExp(`href="${portalPaths.admin.home(lang)}" aria-current="page"`))
-      expect(main(page(lang, 'admin-home-empty'))).toContain(w.home.none)
-    }
-  })
-})
 
 describe('cr-8-T40, S60, DS-80: the users table', () => {
   it('a captioned table with column headers in a focusable, named scrolling region', () => {
@@ -84,8 +90,10 @@ describe('cr-8-T40, S60, DS-80: the users table', () => {
       const exp = new RegExp(
         `<form class="export" action="${portalPaths.admin.export(lang)}" method="post">(?:(?!</form>)[\\s\\S])*</form>`,
       ).exec(m)?.[0]
-      expect(exp).toContain(
-        `<button class="btn btn--line btn--s" type="submit">${w.users.export}</button>`,
+      expect(exp).toMatch(
+        new RegExp(
+          `<button class="btn btn--line btn--s" type="submit"><svg[\\s\\S]*?</svg>${w.users.export}</button>`,
+        ),
       )
       expect(exp).toContain('<input type="hidden" name="role" value="assistant"/>')
       expect(m).toContain('<input type="hidden" name="page" value="1"/>')
@@ -101,6 +109,21 @@ describe('cr-8-T40, S60, DS-80: the users table', () => {
         expect(m).toContain(w.statuses[k])
       expect(m).toContain(`action="${portalPaths.admin.user(lang, 6, 'enable')}"`)
       expect(m).toContain(`action="${portalPaths.admin.user(lang, 5, 'disable')}"`)
+    }
+  })
+  it('contract 1.27.9: the linked records by name, each a link; without the names, the number', () => {
+    for (const lang of LANGS) {
+      const m = main(page(lang, 'admin-users'))
+      for (const id of [42, 12])
+        expect(m).toContain(`<a href="${portalPaths.staff.section(lang, id, 'details')}"><bdi>`)
+      // DS-80, bug cr-11-sit4-mobile-2-2: after the link who it is to the account holder, then the number.
+      const said = [...m.matchAll(/<\/bdi><\/a> \(([^)]+)\)(.)[^<]*<(\w+) class="code"/g)]
+      expect(said.map((x) => x[1])).toEqual(
+        lang === 'fa' ? ['خودش', 'پدر یا مادر'] : ['own record', 'parent'],
+      )
+      const numbers = main(page(lang, 'admin-users-numbers'))
+      expect(numbers).toContain('class="code"')
+      expect(numbers).not.toContain('/staff/patients/')
     }
   })
   it('a refused date: the summary takes focus and links to the date', () => {
@@ -121,29 +144,111 @@ describe('cr-8-T40, S61, R56: a new staff account', () => {
     for (const lang of LANGS) {
       const w = adminDict(lang)
       const m = main(page(lang, 'admin-new-user'))
-      for (const name of ['name_fa', 'name_en', 'role', 'title', 'email', 'doctor', 'form_token'])
-        expect(m).toContain(`name="${name}"`)
+      const sent = [...m.slice(m.indexOf('newstaff')).matchAll(/<input[^>]* name="(\w+)"/g)].map(
+        (x) => x[1],
+      )
+      // in the page's order (admin.fa.html#user-new)
+      expect([...new Set(sent)]).toEqual([
+        'csrf',
+        'form_token',
+        'first_fa',
+        'last_fa',
+        'first_en',
+        'last_en',
+        'role',
+        'title',
+        'doctor',
+        'email',
+      ])
       const bad = main(page(lang, 'admin-new-user-refused'))
       expect(bad).toContain('data-focus="summary"')
       expect(bad).toContain(w.newUser.errors.email?.required)
+      for (const field of ['first_fa', 'last_fa', 'first_en', 'last_en'])
+        expect(bad).toMatch(new RegExp(`id="nu-${field}"[^>]*aria-invalid="true"`))
       const taken = main(page(lang, 'admin-new-user-taken'))
       expect(taken).toMatch(/role="alert" tabindex="-1" data-focus="summary"/)
       expect(taken).toContain(w.newUser.problems.email_taken)
       expect(taken).toContain('value="assistant@example.com"')
+      // the four names typed are still there
+      for (const [field, typed] of [
+        ['first_fa', 'منشی'],
+        ['last_fa', 'نمونه'],
+        ['first_en', 'Assistant'],
+        ['last_en', 'Sample'],
+      ] as const)
+        expect(taken).toMatch(new RegExp(`id="nu-${field}"[^>]*value="${typed}"`))
     }
   })
-})
-
-describe('cr-8-T40, R58: acting as a user', () => {
-  it('only staff and patients who are not admins and not closed; the reason required with its limit', () => {
+  it('cr-11-T54, Q1: each name in its own language, refused under its own field', () => {
     for (const lang of LANGS) {
-      const m = main(page(lang, 'admin-act'))
-      expect(m.match(/<option value="\d+">/g)?.length).toBe(3)
-      expect(m).not.toContain('<option value="6">')
-      expect(m).toMatch(/<textarea[^>]*name="reason"[^>]*aria-describedby="as-reason-h"/)
-      const bad = main(page(lang, 'admin-act-refused'))
-      expect(bad).toContain('data-focus="summary"')
-      expect(bad).toContain(adminDict(lang).act.errors.reason?.too_short)
+      const n = adminDict(lang).newUser
+      const m = main(page(lang, 'admin-new-user-names'))
+      for (const [field, code] of [
+        ['first_fa', 'required'],
+        ['last_fa', 'chars'],
+        ['last_en', 'required'],
+      ] as const) {
+        expect(m).toMatch(
+          new RegExp(
+            `<input(?=[^>]*id="nu-${field}")(?=[^>]*lang="${field.slice(-2)}")(?=[^>]*aria-invalid="true")(?=[^>]*aria-describedby="nu-${field}-e")`,
+          ),
+        )
+        expect(m).toContain(`href="#nu-${field}"`)
+        expect(m.split(n.errors[field]?.[code] ?? '?')).toHaveLength(3)
+      }
+      expect(m).toContain('value="Sample"')
+    }
+  })
+  it('cr-11-T54: the summary names the wrong fields in the page’s order, whatever the server’s', () => {
+    for (const lang of LANGS) {
+      const html = renderer.admin.newUser({
+        chrome: portalChrome(lang, 'admin', {}, portalPaths.admin.newUser),
+        calendarsWithoutLogin: [],
+        form: {
+          token: 't',
+          values: {},
+          errors: (['role', 'first_fa', 'email', 'last_en'] as const).map((field) => ({
+            field,
+            code: 'required',
+          })),
+          problem: null,
+        },
+      })
+      expect([...main(html).matchAll(/href="#nu-(\w+)"/g)].map((x) => x[1])).toEqual([
+        'first_fa',
+        'last_en',
+        'role',
+        'email',
+      ])
+    }
+  })
+  it('DS-112, bug cr-11-T52-regression-1, BA-105: the calendar question, nothing chosen in advance; not answering is refused in words', () => {
+    const question = (html: string) =>
+      /<fieldset class="field whichcal"[\s\S]*?<\/fieldset>/.exec(main(html))?.[0] ?? ''
+    for (const lang of LANGS) {
+      const n = adminDict(lang).newUser
+      const asked = question(page(lang, 'admin-new-user-calendar'))
+      expect(asked).toContain(`<legend class="label">${n.calendar}</legend>`)
+      expect(asked).toContain(n.calendarNew)
+      expect(asked).toContain(n.calendarHint)
+      expect(asked).toContain(
+        lang === 'fa'
+          ? 'تقویم بینایی‌سنج نمونه (۴ نوبت پیش رو)'
+          : 'Sample Optometrist’s calendar (4 upcoming bookings)',
+      )
+      expect(asked).toContain(lang === 'fa' ? '(۱ نوبت پیش رو)' : '(1 upcoming booking)')
+      expect(asked.match(/name="doctor"/g)).toHaveLength(3)
+      expect(asked).not.toContain('checked=')
+      expect(asked).toContain(n.errors.doctor?.required)
+      // `upcoming` is optional: without it the calendar has its name only
+      const plain = question(page(lang, 'admin-new-user-names'))
+      expect(plain).not.toMatch(/\([\d۰-۹]+ /)
+      // Another field refused: the new calendar stays chosen.
+      expect(plain).toMatch(/checked="" value="new"|value="new" checked=""/)
+      expect(question(calendarPage(lang, ''))).toContain('aria-invalid="true"')
+      // every calendar has an account: no question
+      expect(question(page(lang, 'admin-new-user-taken'))).toBe('')
+      expect(page(lang, 'admin-new-user-calendar')).not.toContain('Existing calendar')
     }
   })
 })

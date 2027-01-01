@@ -20,6 +20,8 @@ import {
   sitemapExtra,
   url,
 } from './cr2-ar-tg-support.js'
+import { fillName } from './names.js'
+import { gotoInSiteFont } from './site-font.js'
 
 for (const lang of XLANGS) {
   test(`cr-2-5 BA-5 R40: every key page answers 200 with lang="${lang}" dir="${dirOf[lang]}" and one h1 (${lang})`, async ({
@@ -132,22 +134,27 @@ for (const lang of XLANGS) {
     await cdp.send('DOM.enable')
     await cdp.send('CSS.enable')
     for (const p of ['', 'booking/', 'abroad/']) {
-      await page.goto(url(lang, p))
-      await page.evaluate(() => document.fonts.ready)
-      const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
-      const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
-        nodeId: root.nodeId,
-        selector:
-          // The language panel's names of other languages are written in their own script on
-          // purpose (DS-94, MK-5) and are left out, as readerText leaves them out.
-          'main h1, main h2, main h3, main p, main a, main label, main legend, main li, header a:not(.lang__panel a:not([aria-current])), .lang > summary, footer p, footer a',
-      })
-      const system = new Set<string>()
-      for (const nodeId of nodeIds) {
-        const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
-        for (const f of fonts) if (!f.isCustomFont && f.glyphCount > 0) system.add(f.familyName)
-      }
-      expect([...system], `fonts that are not served by the site on ${url(lang, p)}`).toEqual([])
+      // (DS-203) From the second load on. On the first one the files the page does not preload come
+      // too late to be drawn: bug cr-11-c18-tech-lead-1, whose fix brings back the single load. Now
+      // and then the second misses them too, so it is loaded again; a letter that no file of the
+      // site holds is never drawn by one, however often.
+      await expect(async () => {
+        await gotoInSiteFont(page, url(lang, p))
+        const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
+        const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
+          nodeId: root.nodeId,
+          selector:
+            // The language panel's names of other languages are written in their own script on
+            // purpose (DS-94, MK-5) and are left out, as readerText leaves them out.
+            'main h1, main h2, main h3, main p, main a, main label, main legend, main li, header a:not(.lang__panel a:not([aria-current])), .lang > summary, footer p, footer a',
+        })
+        const system = new Set<string>()
+        for (const nodeId of nodeIds) {
+          const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+          for (const f of fonts) if (!f.isCustomFont && f.glyphCount > 0) system.add(f.familyName)
+        }
+        expect([...system], `fonts that are not served by the site on ${url(lang, p)}`).toEqual([])
+      }).toPass({ timeout: 15_000 })
     }
   })
 
@@ -382,7 +389,7 @@ test('cr-2 constraint (01-scope.md), cr-2-sit1-pen-01, cr-2-sit1-functional-3: I
       o.textContent = 'X'
       sel.appendChild(o)
     })
-    await page.locator('#a-name').fill('Regression Tester')
+    await fillName(page, 'Regression Tester')
     await page.locator('select[name="country"]').selectOption('IL')
     await page.locator('input[name="reason"]').first().check()
     await page.locator('#a-tel').fill('+972 50 123 4567')

@@ -1,11 +1,45 @@
 // English interface strings. Wording from design/mockups/*.en.html.
 import { formsEn } from './forms-en.js'
 import { readingEn } from './reading.js'
-import type { Dict } from './types.js'
+import type { Dict, DushanbeWords } from './types.js'
 
-export const en: Dict = {
+export const en: Dict & { dushanbe: DushanbeWords } = {
   dir: 'ltr',
   listSep: ', ',
+  cant: {
+    ask: "Can't find a time that suits you?",
+    ways: 'Call the office, or request a call and the office will call you.',
+    callOnly: 'Call the office.',
+    optometrist:
+      'The optometrist has no free time at the moment. Call the office or request a call.',
+    optometristOnly: 'The optometrist has no free time at the moment. Call the office.',
+    portalOptometrist:
+      'The optometrist has no open time at the moment. Call the office or request a call.',
+    portalOptometristOnly: 'The optometrist has no open time at the moment. Call the office.',
+    call: 'Call the office:',
+    hours: 'Office hours:',
+    go: 'Request a call',
+  },
+  bookingOff: {
+    heading: 'Book your visit by phone',
+    text: 'You cannot book online here at the moment. To book a visit, call the office',
+    existing: ['Already have a booking? See it or cancel it in ', '"Check a booking"', '.'],
+    refused:
+      'This visit was not booked, because you cannot book online here at the moment. To book, call the office:',
+  },
+  abroadOff: {
+    heading: 'Call the office',
+    text: 'The question form is not on this page at the moment. Please call the office.',
+    refused:
+      'Your question was not sent, because you cannot send one from this page at the moment. Call the office:',
+    had: 'If you have already been given a reference for this question, the office has it.',
+  },
+  messageKind: {
+    information: 'Information:',
+    success: 'Done:',
+    warning: 'Warning:',
+    error: 'Error:',
+  },
   and: ' and ',
   skip: 'Skip to the page content',
   siteSections: 'Site sections',
@@ -13,18 +47,20 @@ export const en: Dict = {
   call: 'Call the office',
   book: 'Book a visit',
   callAndBook: 'Call and book',
+  langKept: 'The language you choose is remembered on this device.',
   autoNote: {
-    text: "This page is in English because of your browser's language.",
+    text: 'This page opened in English. You can choose another language here.',
     keep: 'Keep English',
   },
   dushanbe: {
     heading: 'Seeing Dr Ferdousi in Dushanbe, Tajikistan',
     lead: 'Dr Ferdousi also sees patients in Dushanbe.',
     button: 'Ask the office when he is in Dushanbe',
+    ask: 'To find out when he is next in Dushanbe, call the office:',
     map: 'Map (Google Maps)',
     callLine: (place) => [
       `If you phone ${place} directly (`,
-      '), say that you want an appointment with Dr Ahmadali Ferdousi.',
+      '), ask for an appointment with Dr Ahmadali Ferdousi.',
     ],
     sayName: 'His name in Tajik:',
     photoAlt:
@@ -40,7 +76,7 @@ export const en: Dict = {
     articlesMenu: 'Articles',
     abroad: 'Patients from abroad',
     check: 'Check a booking',
-    signIn: 'Patient sign-in',
+    signIn: 'Sign in',
     privacy: 'Privacy',
   },
   weekdays: {
@@ -58,14 +94,14 @@ export const en: Dict = {
   home: {
     portraitAlt: (name) => `${name} in a garden, beside red autumn leaves`,
     areasHeading: 'Areas of practice',
-    bookHeading: 'Book a time at the office here',
-    bookLead: 'It is kept for you. The office phones only if it has to change.',
-    requestLine: 'No time suits, or you would rather be called? Leave your number.',
-    requestButton: 'Ask to be called',
+    bookHeading: 'Book your visit online',
+    bookLead:
+      'Choose a day and time, and your visit is booked at once. The office will phone only if the time has to change.',
+    bookHours: 'Office hours:',
     aboutHeading: 'About the doctor',
     theatreAlt: (name) => `${name} in surgical cap, mask and glasses, operating`,
     alsoWritten: (spellings) => `Also written: ${spellings}`,
-    aboutLink: 'Training, posts and hospitals',
+    aboutLink: 'Training, positions and hospitals',
     officeHeading: 'The office',
     officePhone: 'Office phone',
     daysAndHours: 'Days and hours',
@@ -75,8 +111,7 @@ export const en: Dict = {
     // (cr-4-T14, MK-27) message 9 as revised in cr-4.
     abroadLead:
       'Send the office your question. Visits are in Tehran, and Dr Ferdousi also sees patients in Dushanbe.',
-    abroadLeadNoForm:
-      'Visits and operations are in Tehran. Dates on these pages are Gregorian; times are Tehran time (UTC+3:30).',
+    abroadLeadNoForm: 'Visits are in Tehran, and Dr Ferdousi also sees patients in Dushanbe.',
     abroadButton: 'Patients from abroad',
   },
   maps: {
@@ -94,17 +129,6 @@ export const en: Dict = {
       lead: 'Dr Ferdousi on:',
       instagram: { text: 'Instagram', name: 'Dr Ferdousi on Instagram' },
       linkedin: { text: 'LinkedIn', name: 'Dr Ferdousi on LinkedIn' },
-    },
-  },
-  building: {
-    slot_3: {
-      alt: () =>
-        "The office building seen from across the street, with a pharmacy sign and the doctors' panels above the entrance",
-      caption: 'No. 58 from across the street',
-    },
-    slot_4: {
-      alt: (name) => `${name}'s panel above the building's entrance`,
-      caption: 'Look for this panel above the entrance',
     },
   },
   photo: {

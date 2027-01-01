@@ -1,5 +1,5 @@
 // cr-4-T15 (BA-32 to BA-34, MK-25, MK-26, DS-39 to DS-41) and cr-4-T14 (DS-42) in Chromium: the
-// Dushanbe section in four languages, the Tajik home panel, and the photograph in its two states.
+// Dushanbe section in English, Arabic and Tajik, the Tajik home panel, and the photograph in its two states.
 // The sample and filled builds come from the global setup (consent mark set, as config/site.yaml
 // has it since cr-5: BA-36); a third build here unsets the mark in a test configuration (BA-34).
 import { mkdtempSync, writeFileSync } from 'node:fs'
@@ -19,7 +19,8 @@ import { startServer, type StaticServer } from './support/server.js'
 // One worker runs this file in order, so the photograph's build is made once.
 test.describe.configure({ mode: 'default' })
 
-const LANGS: readonly Lang[] = ['fa', 'en', 'ar', 'tg']
+/** (cr-11-T85, BA-121) Not Persian: cr-11-abroad-fa.spec.ts holds what its page is without it. */
+const LANGS: readonly Lang[] = ['en', 'ar', 'tg']
 const productRoot = fileURLToPath(new URL('../../', import.meta.url))
 
 let unset: StaticServer
@@ -92,7 +93,7 @@ test('DS-40, BA-33, BA-9: on /tg/ at 360 by 640 the first screen is unchanged an
   }
 })
 
-test('BA-34, DS-41: with the consent mark unset in a test configuration no page of the four or /tg/ draws a figure or an empty box', async ({
+test('BA-34, DS-41: with the consent mark unset in a test configuration no page of the three or /tg/ draws a figure or an empty box', async ({
   browser,
 }) => {
   for (const path of [...LANGS.map((l) => paths.abroad(l)), paths.home('tg')]) {

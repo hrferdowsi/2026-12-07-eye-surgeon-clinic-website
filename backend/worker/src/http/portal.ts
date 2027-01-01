@@ -17,6 +17,7 @@ import {
   toInstant,
   type CoreLang,
   type FieldError,
+  type FormBody,
   type FormValues,
   type PathwayStage,
   type PersonCardVM,
@@ -34,8 +35,12 @@ import {
   doctors,
   first,
   homeExtras,
+  isRemovedLogin,
   linkStatement,
+  loginById,
+  loginKept,
   loginsByIds,
+  mustHold,
   nextVisitOf,
   oldestQuestion,
   patientsOfLogin,
@@ -43,11 +48,16 @@ import {
   seenVisitOf,
   setCurrentPatientStatement,
   takeFormToken,
+  wasNotHeld,
+  personRefOf,
 } from '../db/index.js'
 import { doctorRef } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { latestSharedOf } from '../notes/index.js'
-import { createPatient } from '../records/index.js'
+import { createPatient, randomPatientNumber } from '../records/index.js'
+import { selfLinkEmailStatements } from '../records/links.js'
+import { cardsFor } from './home.js'
+import { servicesOf } from './online.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
@@ -94,10 +104,7 @@ export async function portalBase(
     rows[0] ??
     null
   const people: PersonCardVM[] = rows.map((r) => ({
-    id: r.id,
-    number: r.number,
-    first: r.first_name,
-    last: r.last_name,
+    ...personRefOf(r),
     relationship: r.relationship as Relationship,
     open: r.id === chosen?.id,
     verified: r.verified === 1,
@@ -105,12 +112,19 @@ export async function portalBase(
   return { chrome, people, open: people.find((p) => p.open) ?? null }
 }
 
+/** (contract 1.27.9, bug cr-11-sit2-functional-3-03) The hidden `record` of a form on the open
+ *  record: true when the page was drawn for another one, or names it unreadably. It is only ever
+ *  compared with the open record, so nothing is told about any other. Absent: the open record. */
+export function namesAnotherRecord(body: FormBody, open: number): boolean {
+  return Object.hasOwn(body, 'record') && parseId(one(body, 'record')) !== open
+}
+
 /** The home (R86); `status` is 200, or 409 and 422 for a satisfaction answer not stored. */
 async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
   const session = sessionOf(ctx)
   const base = await portalBase(ctx, session, lang)
   const open = base.open
-  const [visit, extras, archived, cals, shared, waiting] = await Promise.all([
+  const [visit, extras, archived, cals, shared, waiting, services] = await Promise.all([
     open === null ? Promise.resolve(null) : nextVisitOf(ctx.db, open.id, ctx.now),
     open === null
       ? Promise.resolve(null)
@@ -119,6 +133,7 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
     doctors(ctx.db),
     open === null ? Promise.resolve(null) : latestSharedOf(ctx.db, open.id),
     open === null ? Promise.resolve(null) : oldestQuestion(ctx.db, open.id),
+    servicesOf(ctx, 'portal', lang),
   ])
   // (1.20.0, DS-89, BA-89) The oldest waiting question, of the open record only.
   let question: PortalHomeVM['question'] = null
@@ -190,6 +205,9 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
       nextStep,
       satisfaction,
       latestShared,
+      // (cr-11, Q9, R98) The only count of a patient's cards is the questions waiting.
+      cards: cardsFor('patient', { messages: waiting?.n ?? 0 }),
+      switches: services.switches,
     }),
   )
 }
@@ -234,7 +252,7 @@ function registerSatisfaction(routes: RouteTable, lang: CoreLang): void {
           at: ctx.now,
           since,
         }),
-        audit(ctx, 'satisfaction_answer', { patient: seen.patient_id, afterChange: true }),
+        audit(ctx, 'satisfaction_answer', { patient: { booking: seen.id }, afterChange: true }),
       ])
       // Answered meanwhile (two sends at once): the guard stored nothing.
       if (stored?.meta.changes !== 1) return home(ctx, lang, 409)
@@ -274,7 +292,9 @@ function registerSwitch(routes: RouteTable, lang: CoreLang): void {
               id,
             )
       if (linked === null) return notFoundIn(ctx, lang)
-      await setCurrentPatientStatement(ctx.db, session.id, linked.id).run()
+      const [set] = await ctx.db.batch([setCurrentPatientStatement(ctx.db, session.id, linked.id)])
+      // Deleted since it was read (Q11 d): nothing is opened.
+      if (set?.meta.changes === 0) return notFoundIn(ctx, lang)
       const back = one(body, 'back')
       // cr-8-sit2-pen-04: own keys only (`in` also finds what every object inherits).
       return seeOther(Object.hasOwn(BACK, back) ? BACK[back as keyof typeof BACK] : BACK.home)
@@ -313,7 +333,7 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, body }) => {
       const session = sessionOf(ctx)
       const login = actorOf(session)
-      const form = addPersonForm(body, lang)
+      const form = addPersonForm(body, lang, tehranDate(instantAt(ctx.now)))
       // (1.14.0, bug cr-8-sit5-pen-01) A per-client limit with the booking form's allowance,
       // before the field rules.
       const window = limitWindows(ctx.config)['add-person']
@@ -337,12 +357,30 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
         return page(ctx, 409, { values: form.values, errors: [], problem: 'token_reused' })
       }
       const actingAdmin = actingAdminOf(session)
-      const made = await createPatient(
+      // (contract 1.27.11, Q11 d) The login may have been removed by a deletion since the session
+      // was read, or have added itself meanwhile: then no record, number or history line is left.
+      const requires = [
+        mustHold(ctx.db, loginKept('?1'), login),
+        ...(d.rel === 'self'
+          ? [
+              mustHold(
+                ctx.db,
+                `NOT EXISTS (SELECT 1 FROM login_patient WHERE login_id = ?1
+                   AND relationship = 'self')`,
+                login,
+              ),
+            ]
+          : []),
+      ]
+      const adding = createPatient(
         ctx.db,
         {
           first_name: d.first,
           last_name: d.last,
           name_key: nameKey(`${d.first}${d.last}`),
+          first_name_en: d.firstEn,
+          last_name_en: d.lastEn,
+          name_key_en: nameKey(`${d.firstEn}${d.lastEn}`),
           father_name: '',
           national_code: null,
           passport_no: null,
@@ -357,6 +395,8 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
           address: '',
           postal_code: '',
           em_name: '',
+          em_first: '',
+          em_last: '',
           em_rel: '',
           em_tel: null,
           insurer: '',
@@ -383,11 +423,25 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
             by: login,
             actingAdmin,
           }),
+          // (cr-11-T4, Q13 a) A login adding itself: its email goes on the new record.
+          ...(d.rel === 'self' ? selfLinkEmailStatements(ctx, login, { number }) : []),
           audit(ctx, 'patient_create', { patient: { number } }),
           audit(ctx, 'link_add', { patient: { number }, login }),
           noticeFor(ctx, 'person_added'),
         ],
+        randomPatientNumber,
+        requires,
       )
+      const made = await adding.catch((err: unknown) => {
+        if (wasNotHeld(err)) return null
+        throw err
+      })
+      if (made === null) {
+        const current = await loginById(ctx.db, login)
+        return current === null || isRemovedLogin(current)
+          ? notFoundIn(ctx, lang)
+          : page(ctx, 409, { values: form.values, errors: [], problem: 'self_exists' })
+      }
       await setCurrentPatientStatement(ctx.db, session.id, made.id).run()
       return seeOther(portalPaths.portal.home(lang))
     },
