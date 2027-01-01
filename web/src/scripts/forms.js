@@ -12,11 +12,14 @@
     change()
     if (anchor?.isConnected) scrollBy(0, anchor.getBoundingClientRect().top - top)
   }
-  // What the keyboard does not reach by itself (a heading, a notice) can still take the focus.
+  // What the keyboard does not reach by itself (a heading, a notice) can still take the focus. It is
+  // brought into view here: WebKit leaves it above the window where a form was sent from its foot (R25;
+  // bugs cr-11-sit11-accessibility-2-1, -2-2).
   const focus = (el) => {
     if (!el) return
     if (el.tabIndex < 0) el.tabIndex = -1
-    el.focus()
+    el.focus({ preventScroll: true })
+    el.scrollIntoView({ block: 'nearest' })
   }
   // Sets an attribute, or takes it away when there is no value.
   const mark = (el, name, value) =>
@@ -34,7 +37,7 @@
   const notice = (region, name) => {
     const el = note(name, region)
     if (!el) return
-    const at = region.matches('form') ? region : $('form', region) || region
+    const at = $('form', region) || region
     at.insertBefore(el, $(':scope > :not([type=hidden])', at))
     focus(el)
   }
@@ -79,7 +82,7 @@
   // redirect by navigating; one request at a time.
   const send = async (form, region) => {
     if (form.dataset.busy) return
-    const kind = region.dataset.formRegion === 'booking' ? 'booking' : 'request'
+    const name = region.dataset.formRegion
     if (!navigator.onLine) return void notice(region, 'offline')
     const done = busy(form, $('button[type=submit][data-sending]', form))
     try {
@@ -90,7 +93,7 @@
         location.assign(res.url)
       })
       if (!doc) return
-      const next = part(`[data-form-region="${region.dataset.formRegion}"]`, doc)
+      const next = part(`[data-form-region="${name}"]`, doc)
       done()
       if (!next) return void notice(region, 'failed')
       region.replaceWith(next)
@@ -104,7 +107,10 @@
       focus($('[data-focus]', next))
     } catch {
       done()
-      notice(region, navigator.onLine ? `uncertain-${kind}` : 'offline')
+      notice(
+        region,
+        navigator.onLine ? `uncertain-${name === 'booking' ? name : 'request'}` : 'offline',
+      )
     }
   }
 
@@ -164,9 +170,10 @@
     // so nothing they see moves. A refused form opens on the step that needs work.
     const c = chosen()
     const typed =
+      $('.optgroup[open]:not([data-kept])', details) ||
       $$('input, textarea', details).some(
         (i) => i.value !== i.defaultValue || i.checked !== i.defaultChecked,
-      ) || $('.optgroup[open]:not([data-kept])', details)
+      )
     // (bug cr-11-sit6-functional-3-02; BA-164, DS-107) So does one after Back, which site.js marks:
     // it was the browser that typed.
     const refused = $('.errsum, [data-focus], [data-back]', form)
@@ -275,8 +282,10 @@
       const out = document.getElementById(t.dataset.counter)
       const count = () => {
         // The page's digits (R2, R41; cr-9-T8): Persian on Persian pages, else Latin.
-        const digits = document.documentElement.lang === 'fa' ? 'fa-IR' : 'en'
-        const n = [...t.value].length.toLocaleString(digits, { useGrouping: false })
+        const n = [...t.value].length.toLocaleString(
+          document.documentElement.lang === 'fa' ? 'fa-IR' : 'en',
+          { useGrouping: false },
+        )
         if (out?.dataset.count) out.textContent = out.dataset.count.replace('{n}', n)
       }
       count()
@@ -284,11 +293,9 @@
     })
     $$('[name=form_token]', region).forEach((t) => {
       if (t.value) return
-      const bytes = crypto.getRandomValues(new Uint8Array(16))
-      t.value = btoa(String.fromCharCode(...bytes)).replace(
-        /[+/=]/g,
-        (c) => ({ '+': '-', '/': '_' })[c] || '',
-      )
+      // 128 random bits, in the letters that rule 12 allows.
+      const bits = crypto.getRandomValues(new Uint32Array(4))
+      t.value = Array.from(bits, (n) => n.toString(36)).join('-')
     })
     const area = decodeURIComponent(location.hash.slice(1))
     if (/^[a-z0-9-]+$/.test(area))
@@ -413,8 +420,7 @@
         again ||
         $('[role=status]', main)
       if (target) {
-        if (!open.includes(target)) target.tabIndex = -1
-        target.focus({ preventScroll: true })
+        focus(target)
         // (bug cr-11-sit3-accessibility-2-2) The page stays where it was, unless that leaves the
         // focused control outside the window. (bug cr-11-sit9-accessibility-4) Once the notice is
         // back in its line, for it pushes the page down, and WebKit does not make up for that.
@@ -426,11 +432,7 @@
     // This page's address, or the dated address of the day it shows: "Today" (/staff/day/) is
     // answered with a redirect to /staff/day/{today}/, the same list (bugs
     // cr-8-sit5-accessibility-3, -mobile-3).
-    const samePage = (path) =>
-      [
-        location.pathname,
-        ...$$('[data-page-path]', main).map((el) => el.dataset.pagePath),
-      ].includes(path)
+    const samePage = (path) => path === location.pathname || $(`[data-page-path="${path}"]`, main)
     // A row action stays on the list: fetch, and show the answer in place. A redirect to
     // another page (the link page of an unlinked booking) is followed.
     const act = async (form) => {
@@ -444,7 +446,7 @@
         // A 409 says its problem; (bug cr-8-sit10-accessibility-2) a 422 is the page with the
         // form open, its summary and what was typed.
         if (res.ok || /^4(09|22)$/.test(res.status)) {
-          if (swap(await parse(res), res.redirected ? res.url : null, row, sender)) return
+          if (swap(await parse(res), res.redirected && res.url, row, sender)) return
         }
       } catch {
         // No answer in time, or no connection: the same notice.
@@ -510,10 +512,9 @@
     // (cr-8-T15a, DS-62) The similar-patient page puts focus on its heading.
     // What the page itself has given the focus (autofocus) comes into view last: the row's scroll above
     // stops the browser's own, and left a refused form's summary off the screen.
-    if (document.activeElement === document.body) {
-      scrollTo(scrollX, y)
-      focus($('[data-focus=summary], [data-focus=heading]', main))
-    } else document.activeElement.scrollIntoView({ block: 'nearest' })
+    scrollTo(scrollX, y)
+    const at = document.activeElement
+    focus(at === document.body ? $('[data-focus=summary], [data-focus=heading]', main) : at)
   }
 
   // (cr-11-T124; R22b, DS-175) What offers to print, only where the browser can: the page's own, and
