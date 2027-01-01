@@ -37,6 +37,7 @@ import {
   LOCK_PREFIX,
   selfNameFor,
   selfNameSql,
+  selfSpellingNameSql,
   selfSpellingSql,
 } from '../db/index.js'
 import { dateRange, type DateRange } from './filter.js'
@@ -159,6 +160,8 @@ function whereOf(
       'sign_in',
       "coalesce(email, '')",
       selfNameSql('login.id'),
+      // (bug cr-11-sit11-functional-1, BA-167) The name an English page shows.
+      selfSpellingNameSql('login.id'),
     ]
     parts.push(`(${columns.map((c) => `instr(lower(${c}), ${q}) > 0`).join(' OR ')})`)
   }
