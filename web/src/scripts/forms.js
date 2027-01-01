@@ -512,10 +512,11 @@
     if (tab) {
       tab.scrollIntoView({ block: 'nearest' })
       // (bug cr-11-sit11-mobile-1) The site's font, when it comes after this, changes the widths of the
-      // names: the row alone moves, and the open one stays where it was.
+      // names: the row alone moves, and the open one stays where it was. Not once something has the focus:
+      // a scroll here stops WebKit's own to a refused form's message, and left it off the screen.
       const left = () => tab.getBoundingClientRect().left
       const x = left()
-      document.fonts.ready.then(() => tab.parentElement.scrollBy(left() - x, 0))
+      document.fonts.ready.then(() => $(':focus') || tab.parentElement.scrollBy(left() - x, 0))
     }
     // A refused staff form (phone booking, convert, correct, closures) comes back as a new page:
     // focus moves to its error summary, as on the public forms (design-spec "Accessibility";
