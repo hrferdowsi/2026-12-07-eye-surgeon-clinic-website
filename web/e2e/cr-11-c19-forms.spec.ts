@@ -5,12 +5,13 @@
 // engines where they are installed: most of these were WebKit's alone.
 import { existsSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { expect, test, webkit, type Page } from '@playwright/test'
+import { expect, test, webkit, type Locator, type Page } from '@playwright/test'
 import { BODIES, testConfig } from '@clinic/shared/fixtures'
 import { galleryStates, PERSON } from '../dist/fixtures/states.js'
 import { createRenderer } from '../dist/renderer.js'
 import { baseUrl, outDir } from './support/env.js'
 import * as fill from './support/fill.js'
+import { gotoInWebFont } from './support/web-font.js'
 
 const ENGINES = existsSync(webkit.executablePath())
   ? (['chromium', 'webkit'] as const)
@@ -34,6 +35,32 @@ function paused(lang: L): string {
     lang,
   )
 }
+
+/** The words of an element that stand on more than one line. */
+const broken = (at: Locator) =>
+  at.evaluate((el) => {
+    const out: string[] = []
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+      const text = texts.currentNode
+      for (const m of (text.textContent ?? '').matchAll(/[\p{L}\p{M}]{2,}/gu)) {
+        const word = document.createRange()
+        word.setStart(text, m.index)
+        word.setEnd(text, m.index + m[0].length)
+        const tops = [...word.getClientRects()].filter((r) => r.width > 1).map((r) => r.top)
+        if (tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 8) out.push(m[0])
+      }
+    }
+    return out
+  })
+
+/** The reader's text size, there before the page's own scripts run. */
+const textSize = (page: Page, percent: number) =>
+  page.addInitScript((x) => {
+    document.addEventListener('readystatechange', () => {
+      document.documentElement.style.fontSize = `${String(x)}%`
+    })
+  }, percent)
 
 /** The staff's server for one question: its page, and a day list whose first GET takes the notice. */
 async function office(lang: 'fa' | 'en', question: string, answers: boolean) {
@@ -236,4 +263,60 @@ for (const engine of ENGINES) {
       }
     },
   )
+
+  // ---------- cr-11-sit11-mobile-2-3 ----------
+  for (const lang of LANGS)
+    each(
+      `DS-205: the chosen-time bar breaks no word at the default text size (${lang})`,
+      async (page) => {
+        for (const width of [320, 360, 375, 390]) {
+          await page.setViewportSize({ width, height: 800 })
+          await gotoInWebFont(page, gallery(lang, 'booking'))
+          const bar = page.locator('.sticky-next p')
+          expect.soft(await broken(bar), `${String(width)}, before a time`).toEqual([])
+          // One time of every day, and every month of the year in the first one's place.
+          const days = await page.locator('[name="slot"]').evaluateAll((els) => {
+            const byDay = new Map(els.map((el) => [el.getAttribute('value')?.slice(0, 10), el]))
+            return [...byDay.values()].map((el) => el.getAttribute('value') ?? '')
+          })
+          expect(days.length).toBeGreaterThan(5)
+          for (const value of days) {
+            await page.locator(`[name="slot"][value="${value}"]`).evaluate((el) => {
+              if (!(el instanceof HTMLInputElement)) return
+              el.checked = true
+              el.dispatchEvent(new Event('change', { bubbles: true }))
+            })
+            expect.soft(await broken(bar), `${String(width)} ${value}`).toEqual([])
+          }
+          if (lang === 'en')
+            for (const say of ['Saturday 2 January, 16:30', 'Wednesday 30 September, 16:30']) {
+              await page.locator('[data-chosen-time]').evaluate((el, text) => {
+                el.textContent = text
+              }, say)
+              expect.soft(await broken(bar), `${String(width)} ${say}`).toEqual([])
+            }
+        }
+      },
+    )
+  each('DS-26, DS-44: the chosen-time bar at 200% pushes nothing sideways', async (page) => {
+    await textSize(page, 200)
+    for (const lang of LANGS)
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 800 })
+        await gotoInWebFont(page, gallery(lang, 'booking'))
+        for (const chosen of [false, true]) {
+          if (chosen) await page.locator('label.slot:visible').first().click()
+          const over = await page.evaluate(() => {
+            const inside = [...document.querySelectorAll('.sticky-next, .sticky-next *')].filter(
+              (el) => {
+                const r = el.getBoundingClientRect()
+                return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1)
+              },
+            )
+            return [document.documentElement.scrollWidth - innerWidth, inside.length]
+          })
+          expect.soft(over, `${lang} ${String(width)}`).toEqual([0, 0])
+        }
+      }
+  })
 }
