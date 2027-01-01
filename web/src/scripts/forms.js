@@ -508,7 +508,15 @@
     // (DS-204, cr-11-sit7-mobile-3) A record's sections on a phone: the row moves sideways, so that
     // the open one is in it with a part of its neighbour (portal.css). The page stays.
     const y = scrollY
-    $('.tabs--rec [aria-current]')?.scrollIntoView({ block: 'nearest' })
+    const tab = $('.tabs--rec [aria-current]')
+    if (tab) {
+      tab.scrollIntoView({ block: 'nearest' })
+      // (bug cr-11-sit11-mobile-1) The site's font, when it comes after this, changes the widths of the
+      // names: the row alone moves, and the open one stays where it was.
+      const left = () => tab.getBoundingClientRect().left
+      const x = left()
+      document.fonts.ready.then(() => tab.parentElement.scrollBy(left() - x, 0))
+    }
     // A refused staff form (phone booking, convert, correct, closures) comes back as a new page:
     // focus moves to its error summary, as on the public forms (design-spec "Accessibility";
     // bug cr-8-sit1-accessibility-2). Not when the reader has already moved into the page.

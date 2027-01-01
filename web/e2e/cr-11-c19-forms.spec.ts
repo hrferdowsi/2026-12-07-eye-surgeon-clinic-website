@@ -359,4 +359,42 @@ for (const engine of ENGINES) {
       },
       { width: 1024, height: 768 },
     )
+
+  // ---------- cr-11-sit11-mobile-1 ----------
+  for (const [lang, id, width, percent] of [
+    ['fa', 'links', 360, 100],
+    ['fa', 'path', 360, 100],
+    ['en', 'links', 360, 100],
+    ['en', 'path', 320, 200],
+    ['fa', 'path', 320, 200],
+  ] as const)
+    each(
+      `DS-204: the record's open section is whole when the font comes after the script (${lang}, ${id}, ${String(width)} px, ${String(percent)}%)`,
+      async (page) => {
+        await textSize(page, percent)
+        await page.route(/\.woff2(\?|$)/, async (route) => {
+          await new Promise((done) => setTimeout(done, 60))
+          await route.continue()
+        })
+        for (let visit = 0; visit < 5; visit += 1) {
+          await page.goto('about:blank')
+          await page.goto(gallery(lang, `record-${id}`))
+          await page.evaluate(() => document.fonts.ready.then(() => 0))
+          await page.waitForTimeout(100)
+          const at = await page.evaluate(() => {
+            const tab = document.querySelector('.tabs--rec [aria-current]')
+            const row = tab?.parentElement
+            if (!tab || !row) throw new Error('no row of sections')
+            const [t, r] = [tab.getBoundingClientRect(), row.getBoundingClientRect()]
+            return {
+              cut: Math.round(Math.max(r.left - t.left, t.right - r.right, 0)),
+              page: scrollY,
+              focus: document.activeElement?.tagName,
+            }
+          })
+          expect(at, String(visit)).toEqual({ cut: 0, page: 0, focus: 'BODY' })
+        }
+      },
+      { width },
+    )
 }
